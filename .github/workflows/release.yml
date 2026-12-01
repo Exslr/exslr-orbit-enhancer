@@ -96,10 +96,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/chrome dist/firefox
-          cp -r src icons manifest.json LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/chrome/
+          cp -r _locales src icons manifest.json LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/chrome/
           (cd dist/chrome && zip -r "../../exslr-orbit-chrome-${TAG}.zip" *)
 
-          cp -r src icons LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/firefox/
+          cp -r _locales src icons LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/firefox/
           node scripts/firefox-manifest.js dist/firefox/manifest.json
           (cd dist/firefox && zip -r "../../exslr-orbit-firefox-${TAG}.zip" *)
 

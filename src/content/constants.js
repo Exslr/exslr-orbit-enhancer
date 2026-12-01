@@ -380,6 +380,9 @@
 	/** Normalize the popup theme preference to 'device', 'light', or 'dark'. */
 	GC.normalizePopupTheme = (raw) => (raw === 'light' || raw === 'dark' ? raw : 'device');
 
+	/** Normalize the UI language preference to 'auto', 'en', or 'zh'. */
+	GC.normalizeLanguage = (raw) => (raw === 'en' || raw === 'zh' ? raw : 'auto');
+
 	// Every on-page element and preference the popup can configure.
 	GC.SETTINGS_DEFAULTS = Object.freeze({
 		tokenCounter: true,
@@ -390,7 +393,8 @@
 		usageRefresh: true,
 		defaultModel: '',
 		defaultThinkingLevel: '',
-		popupTheme: 'device'
+		popupTheme: 'device',
+		language: 'auto'
 	});
 
 	GC.CONST = Object.freeze({

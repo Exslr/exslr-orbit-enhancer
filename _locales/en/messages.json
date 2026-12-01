@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Exslr Orbit for Gemini",
+    "description": "Extension display name"
+  },
+  "extDescription": {
+    "message": "Unofficial floating outline, live token & context meter, orbital usage gauges, and default model & thinking switcher for Gemini.",
+    "description": "Extension short description shown in browser extension managers and stores"
+  }
+}

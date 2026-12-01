@@ -387,6 +387,20 @@
 	let pendingConversationRefresh = false;
 	const rolloverHandled = { session: null, weekly: null };
 
+	function syncLocale() {
+		if (typeof GC.resolveLocale !== 'function' || typeof GC.setLocale !== 'function') return;
+		const next = GC.resolveLocale(currentSettings.language, { pageLang: true });
+		if (next !== GC.getLocale?.()) {
+			GC.setLocale(next);
+			ui?.refreshLocale?.();
+			outline?.refreshLocale?.();
+		}
+	}
+
+	if (typeof GC.resolveLocale === 'function' && typeof GC.setLocale === 'function') {
+		GC.setLocale(GC.resolveLocale(currentSettings.language, { pageLang: true }));
+	}
+
 	const ui = new GC.ui.CounterUI({
 		onUsageRefresh: refreshUsage,
 		onExport: exportConversation
@@ -1892,6 +1906,7 @@
 
 	function applySettingsState(raw) {
 		currentSettings = { ...GC.SETTINGS_DEFAULTS, ...(raw || {}) };
+		syncLocale();
 		ui.applySettings(currentSettings);
 		outline?.applySettings(currentSettings);
 		const nextDefault = typeof currentSettings.defaultModel === 'string'
@@ -1977,6 +1992,7 @@
 			}
 		}
 
+		syncLocale();
 		syncModelInfo();
 
 		if (!document.hidden) {

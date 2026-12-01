@@ -107,11 +107,20 @@
 		return text.length > MAX_REPLY_CHARS ? text.slice(0, MAX_REPLY_CHARS) : text;
 	}
 
+	const tr = (key, fallback, vars) => {
+		if (typeof GC.t === 'function') return GC.t(key, vars);
+		let out = fallback;
+		if (vars && typeof vars === 'object') {
+			for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v ?? ''));
+		}
+		return out;
+	};
+
 	function formatPromptTitle(turn, index) {
 		const prompt = typeof turn?.prompt === 'string' ? turn.prompt.replace(/\s+/g, ' ').trim() : '';
 		if (prompt) return prompt.length > MAX_PROMPT_CHARS ? prompt.slice(0, MAX_PROMPT_CHARS) : prompt;
-		if (Array.isArray(turn?.files) && turn.files.length > 0) return 'Attachment';
-		return `Message ${index + 1}`;
+		if (Array.isArray(turn?.files) && turn.files.length > 0) return tr('outlineAttachment', 'Attachment');
+		return tr('outlineMessage', 'Message {n}', { n: index + 1 });
 	}
 
 	function formatReplyPreview(turn) {
@@ -165,7 +174,7 @@
 
 			this.rail = document.createElement('nav');
 			this.rail.className = 'gc-outline gc-hidden';
-			this.rail.setAttribute('aria-label', 'Conversation outline');
+			this.rail.setAttribute('aria-label', tr('outlineAriaLabel', 'Conversation outline'));
 
 			this.card = document.createElement('div');
 			this.card.className = 'gc-outline__card gc-hidden';
@@ -644,7 +653,7 @@
 			this._cardReply.classList.toggle('gc-hidden', !replyText);
 
 			const total = Math.max(this.totalTurns, entry.globalIndex + 1);
-			this._cardCount.textContent = `${entry.globalIndex + 1} of ${total}`;
+			this._cardCount.textContent = tr('outlineCounter', '{current} of {total}', { current: entry.globalIndex + 1, total });
 			const timeText = formatTime(entry.turn.createdAt);
 			this._cardTime.textContent = timeText;
 			this._cardTime.classList.toggle('gc-hidden', !timeText);
@@ -687,6 +696,13 @@
 				this._hideTimer = null;
 				this._hideCard();
 			}, HIDE_GRACE_MS);
+		}
+
+		refreshLocale() {
+			this.rail?.setAttribute?.('aria-label', tr('outlineAriaLabel', 'Conversation outline'));
+			if (this.hoveredIndex >= 0 && this.card && !this.card.classList.contains('gc-hidden')) {
+				this._showCard(this.hoveredIndex, this.dots[this.hoveredIndex]);
+			}
 		}
 
 		_hideCard() {

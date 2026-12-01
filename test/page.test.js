@@ -4,6 +4,7 @@ const { El, loadWith, run, fakeChrome, geminiPage, fixture, flush, section, t, r
 
 const CONTENT = [
 	'src/content/constants.js',
+	'src/content/i18n.js',
 	'src/content/bridge-client.js',
 	'src/vendor/o200k_base.js',
 	'src/content/conversation.js',
@@ -1598,6 +1599,50 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		});
 		const rail = ctx.document.querySelector('.gc-outline');
 		t('disabling chatOutline: false hides the rail', !!rail && rail.classList.contains('gc-hidden'));
+	}
+
+	section('bilingual i18n (Gemini page lang auto-detect & manual override)');
+	{
+		const base = fixture('hello-conversation.json')[0][0];
+		const second = JSON.parse(JSON.stringify(base));
+		second[0][1] = 'r_i18n_2';
+		const { ctx, dom, GC } = await page({
+			turns: [second, base],
+			build: (c) => {
+				c.document.documentElement.lang = 'zh-CN';
+				for (let i = 0; i < 2; i++) {
+					const el = new El('div').answers('.conversation-container');
+					el.className = 'conversation-container';
+					el._rect = { top: i * 400, left: 0, right: 800, bottom: (i + 1) * 400, width: 800, height: 400 };
+					c.document.body.appendChild(el);
+				}
+			}
+		});
+		GC.main.tick();
+		const rowText = rowOf(dom).textContent;
+		chipOf(dom).click();
+		const pop = ctx.document.body.children.find((c) => c.classList.contains('gc-popover'));
+		const rail = ctx.document.querySelector('.gc-outline');
+		const card = ctx.document.querySelector('.gc-outline__card');
+		rail.querySelectorAll('.gc-outline__dot')[0].fire('mouseenter');
+		t('auto-detects Chinese from Gemini <html lang="zh-CN"> for usage dock, popover, and outline',
+			rowText.includes('5小时:') &&
+			rowText.includes('本周:') &&
+			rowText.includes('后重置') &&
+			pop.textContent.includes('Token 明细') &&
+			card.querySelector('.gc-outline__count')?.textContent === '第 1 / 2 轮',
+			`${rowText} | ${card.querySelector('.gc-outline__count')?.textContent}`);
+	}
+	{
+		// Manual language='en' overrides Chinese page lang cleanly.
+		const { dom, GC } = await page({
+			store: { 'gc:settings': { language: 'en' } },
+			build: (c) => { c.document.documentElement.lang = 'zh-CN'; }
+		});
+		GC.main.tick();
+		t('manual language="en" overrides Gemini zh-CN page language',
+			rowOf(dom).textContent.includes('Hourly:') && rowOf(dom).textContent.includes('Weekly:'),
+			rowOf(dom).textContent);
 	}
 
 	process.exit(report('page'));

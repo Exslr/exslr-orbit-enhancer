@@ -29,8 +29,19 @@ section('load order');
 const order = manifest.content_scripts.find((c) => !c.world).js;
 const before = (a, b) => order.indexOf(a) >= 0 && order.indexOf(a) < order.indexOf(b);
 t('constants first', order[0] === 'src/content/constants.js');
+t('i18n right after constants', order[1] === 'src/content/i18n.js');
 t('tokenizer before the counter', before('src/vendor/o200k_base.js', 'src/content/conversation.js'));
 t('main last', order[order.length - 1] === 'src/content/main.js');
+
+section('i18n _locales bundles');
+t('manifest declares default_locale en', manifest.default_locale === 'en');
+for (const loc of ['en', 'zh_CN']) {
+	const msgPath = path.join(ROOT, '_locales', loc, 'messages.json');
+	const exists = fs.existsSync(msgPath);
+	const msgs = exists ? JSON.parse(fs.readFileSync(msgPath, 'utf8')) : null;
+	t(`_locales/${loc}/messages.json defines extName and extDescription`,
+		Boolean(msgs?.extName?.message && msgs?.extDescription?.message));
+}
 
 section('firefox manifest derivation');
 const { buildFirefoxManifest } = require('../scripts/firefox-manifest');

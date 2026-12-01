@@ -87,6 +87,15 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 					byId.themeGroup.append(seg);
 				}
 			}
+			// Interface language segmented buttons matching popup.html.
+			if (byId.langGroup) {
+				for (const [mode, label] of [['auto', 'Auto'], ['en', 'English'], ['zh', '中文']]) {
+					const seg = new El('button').answers('.seg-btn');
+					seg.dataset.lang = mode;
+					seg.textContent = label;
+					byId.langGroup.append(seg);
+				}
+			}
 			// The settings switches, one per data-key the page really has.
 			const boxes = [...HTML.matchAll(/data-key="(\w+)"/g)].map(([, key]) => {
 				const box = new El('input').answers('#settings input', '.opt input[data-key]');
@@ -101,7 +110,7 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			El.prototype.focus = function focus() { doc.activeElement = this; };
 			c.window.open = (url) => opened.push(url);
 		}
-	}, 'src/content/constants.js');
+	}, 'src/content/constants.js', 'src/content/i18n.js');
 	run(ctx, 'src/popup/popup.js');
 	await settle(10);
 	const items = () => byId.accountMenu.children;
@@ -394,6 +403,35 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			saved['gc:modelScan']?.done === 0 &&
 			byId.scanModelsBtn.classList.contains('is-scanning'),
 			JSON.stringify(saved['gc:modelScan']));
+	}
+
+	section('popup language selector (Auto / English / 中文)');
+	{
+		const { ctx, byId, saved } = await popup({ store: twoAccounts() });
+		const btns = byId.langGroup.children;
+		t('defaults to Auto language and resolves to English in en environment',
+			btns.find((b) => b.dataset.lang === 'auto')?.getAttribute('aria-checked') === 'true' &&
+			ctx.document.documentElement.lang === 'en' &&
+			byId.modelList.children[0]?.textContent === 'Off');
+
+		const zhBtn = btns.find((b) => b.dataset.lang === 'zh');
+		byId.langGroup.fire('click', { target: zhBtn });
+		await settle(5);
+		t('clicking 中文 switches popup to zh-CN and persists language="zh"',
+			ctx.document.documentElement.lang === 'zh-CN' &&
+			zhBtn.getAttribute('aria-checked') === 'true' &&
+			byId.modelList.children[0]?.textContent === '关闭' &&
+			byId.sessionValue.textContent === '已用 40%' &&
+			saved['gc:settings']?.language === 'zh',
+			`${ctx.document.documentElement.lang} | ${byId.modelList.children[0]?.textContent} | ${byId.sessionValue.textContent}`);
+
+		const enBtn = btns.find((b) => b.dataset.lang === 'en');
+		byId.langGroup.fire('click', { target: enBtn });
+		await settle(5);
+		t('clicking English switches back to en and persists language="en"',
+			ctx.document.documentElement.lang === 'en' &&
+			byId.modelList.children[0]?.textContent === 'Off' &&
+			saved['gc:settings']?.language === 'en');
 	}
 
 	process.exit(report('popup'));

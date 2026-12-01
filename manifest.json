@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Exslr Orbit for Gemini",
-  "version": "1.0.5",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "version": "1.1.0",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
   "optional_host_permissions": ["https://gemini.google.com/*"],
-  "description": "Unofficial floating outline, live token & context meter, orbital usage gauges, and default model & thinking switcher for Gemini.",
+  "description": "__MSG_extDescription__",
   "homepage_url": "https://orbit.exslr.com",
   "icons": {
     "16": "icons/icon16.png",
@@ -16,7 +17,7 @@
     "256": "icons/icon256.png"
   },
   "action": {
-    "default_title": "Exslr Orbit for Gemini",
+    "default_title": "__MSG_extName__",
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -32,6 +33,7 @@
       "css": ["src/styles.css"],
       "js": [
         "src/content/constants.js",
+        "src/content/i18n.js",
         "src/content/bridge-client.js",
         "src/vendor/o200k_base.js",
         "src/content/conversation.js",

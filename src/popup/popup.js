@@ -6,17 +6,72 @@
 	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-for-gemini/issues/new';
 	const DRAFT_KEY = 'gc:feedbackDraft';
 	const THEME_CACHE_KEY = 'exslr_orbit_popup_theme';
+	const LANG_CACHE_KEY = 'exslr_orbit_popup_lang';
 	const MAX_ISSUE_URL = 7000;
 	const GEMINI_ORIGIN = 'https://gemini.google.com';
 	const FORGET_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
+
+	const tr = (key, fallback, vars) => {
+		if (typeof GC.t === 'function') return GC.t(key, vars);
+		let out = fallback;
+		if (vars && typeof vars === 'object') {
+			for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v ?? ''));
+		}
+		return out;
+	};
 
 	const darkQuery = typeof window.matchMedia === 'function'
 		? window.matchMedia('(prefers-color-scheme: dark)')
 		: null;
 	let currentPopupTheme = 'device';
+	let currentLanguage = 'auto';
 	let redrawBackdrop = null;
 
 	const normalizePopupTheme = (raw) => (GC.normalizePopupTheme ? GC.normalizePopupTheme(raw) : (raw === 'light' || raw === 'dark' ? raw : 'device'));
+	const normalizeLanguage = (raw) => (GC.normalizeLanguage ? GC.normalizeLanguage(raw) : (raw === 'en' || raw === 'zh' ? raw : 'auto'));
+
+	function applyStaticI18n() {
+		if (typeof document.querySelectorAll !== 'function') return;
+		for (const el of document.querySelectorAll('[data-i18n]')) {
+			const key = el.dataset?.i18n || el.getAttribute?.('data-i18n');
+			if (key) el.textContent = tr(key, el.textContent);
+		}
+		for (const el of document.querySelectorAll('[data-i18n-tip]')) {
+			const key = el.dataset?.i18nTip || el.getAttribute?.('data-i18n-tip');
+			if (key) el.setAttribute('data-tip', tr(key, el.getAttribute?.('data-tip') || ''));
+		}
+		for (const el of document.querySelectorAll('[data-i18n-aria]')) {
+			const key = el.dataset?.i18nAria || el.getAttribute?.('data-i18n-aria');
+			if (key) el.setAttribute('aria-label', tr(key, el.getAttribute?.('aria-label') || ''));
+		}
+		for (const el of document.querySelectorAll('[data-i18n-title]')) {
+			const key = el.dataset?.i18nTitle || el.getAttribute?.('data-i18n-title');
+			if (key) el.setAttribute('title', tr(key, el.getAttribute?.('title') || ''));
+		}
+		for (const el of document.querySelectorAll('[data-i18n-placeholder]')) {
+			const key = el.dataset?.i18nPlaceholder || el.getAttribute?.('data-i18n-placeholder');
+			if (key) el.setAttribute('placeholder', tr(key, el.getAttribute?.('placeholder') || ''));
+		}
+	}
+
+	function applyPopupLanguage(mode, { cache = true } = {}) {
+		currentLanguage = normalizeLanguage(mode);
+		const resolved = typeof GC.resolveLocale === 'function'
+			? GC.resolveLocale(currentLanguage, { pageLang: false })
+			: (currentLanguage === 'zh' ? 'zh' : 'en');
+		GC.setLocale?.(resolved);
+		if (document.documentElement) {
+			document.documentElement.lang = resolved === 'zh' ? 'zh-CN' : 'en';
+		}
+		applyStaticI18n();
+		if (cache) {
+			try {
+				globalThis.localStorage?.setItem(LANG_CACHE_KEY, currentLanguage);
+			} catch {
+				// Ignore storage errors in restricted contexts.
+			}
+		}
+	}
 
 	function isPopupDark() {
 		if (currentPopupTheme === 'dark') return true;
@@ -41,12 +96,14 @@
 		}
 	}
 
-	// Apply cached popup theme synchronously before first paint (defaults to 'device' -> follows browser theme).
+	// Apply cached popup theme and language synchronously before first paint.
 	try {
 		const cachedTheme = globalThis.localStorage?.getItem(THEME_CACHE_KEY);
 		if (cachedTheme) applyPopupTheme(cachedTheme, { cache: false });
+		const cachedLang = globalThis.localStorage?.getItem(LANG_CACHE_KEY);
+		applyPopupLanguage(cachedLang || 'auto', { cache: false });
 	} catch {
-		// Ignore storage errors in non-browser harnesses.
+		applyPopupLanguage('auto', { cache: false });
 	}
 
 	// SVG horseshoe arc geometry: radius 44, circumference 276.46, 240-deg sweep 184.31
@@ -54,22 +111,27 @@
 	const ARC_SWEEP = ARC_CIRC * (240 / 360);
 
 	const sameDay = (a, b) => a.toDateString() === b.toDateString();
-	const clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-	const day = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+	const dateLocale = () => (GC.getLocale?.() === 'zh' ? 'zh-CN' : undefined);
+	const clock = (d) => d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
+	const day = (d) => d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 
 	function formatReset(iso) {
 		const ms = Date.parse(iso);
 		if (!Number.isFinite(ms)) return '';
 		const d = new Date(ms);
-		return sameDay(d, new Date()) ? `Resets at ${clock(d)}` : `Resets ${day(d)} at ${clock(d)}`;
+		return sameDay(d, new Date())
+			? tr('resetsAt', 'Resets at {time}', { time: clock(d) })
+			: tr('resetsDayAt', 'Resets {day} at {time}', { day: day(d), time: clock(d) });
 	}
 
 	function formatStamp(ms) {
 		const minutes = Math.floor((Date.now() - ms) / 60000);
-		if (minutes < 1) return 'Updated just now';
-		if (minutes < 60) return `Updated ${minutes} min ago`;
+		if (minutes < 1) return tr('updatedJustNow', 'Updated just now');
+		if (minutes < 60) return tr('updatedMinAgo', 'Updated {n} min ago', { n: minutes });
 		const d = new Date(ms);
-		return sameDay(d, new Date()) ? `Updated at ${clock(d)}` : `Updated ${day(d)} at ${clock(d)}`;
+		return sameDay(d, new Date())
+			? tr('updatedAt', 'Updated at {time}', { time: clock(d) })
+			: tr('updatedDayAt', 'Updated {day} at {time}', { day: day(d), time: clock(d) });
 	}
 
 	/** Live 3D geodesic astrolabe backdrop matching orbit.exslr.com; respects reduced motion. */
@@ -403,7 +465,7 @@
 			markerEl.hidden = true;
 		};
 		if (!win || typeof win.utilization !== 'number') {
-			blank('Not reported yet');
+			blank(tr('notReportedYet', 'Not reported yet'));
 			return false;
 		}
 		win = GC.currentWindow(win, key);
@@ -411,7 +473,7 @@
 		const rounded = Math.round(pct);
 		row.classList.remove('item--stale');
 		if (pctEl) pctEl.textContent = `${rounded}%`;
-		valueEl.textContent = `${rounded}% used`;
+		valueEl.textContent = tr('pctUsedSr', '{pct}% used', { pct: rounded });
 		resetEl.textContent = formatReset(win.resets_at);
 		const filledLen = pct > 0 ? Math.max((pct / 100) * ARC_SWEEP, 5) : 0;
 		fillEl.style.strokeDasharray = `${filledLen.toFixed(2)} ${ARC_CIRC.toFixed(2)}`;
@@ -422,7 +484,7 @@
 		return true;
 	}
 
-	const accountName = (snap) => snap?.email || `Account ${Number(snap?.account || 0) + 1}`;
+	const accountName = (snap) => snap?.email || tr('accountFallback', 'Account {n}', { n: Number(snap?.account || 0) + 1 });
 
 	// --- account picker ---------------------------------------------------------
 
@@ -588,12 +650,12 @@
 		};
 		try {
 			if (!(await requestHostAccess())) {
-				say('Refreshing needs access to Gemini');
+				say(tr('errNeedAccess', 'Refreshing needs access to Gemini'));
 				return;
 			}
 			const { signedOut, data, email } = await fetchUsage(account);
 			if (signedOut) {
-				say('Sign in to Gemini to refresh');
+				say(tr('errSignIn', 'Sign in to Gemini to refresh'));
 				return;
 			}
 			const parsed = GC.parseUsage(data);
@@ -605,7 +667,7 @@
 			if (panel === 'usage') render();
 			else renderPicker();
 		} catch {
-			say("Couldn't refresh");
+			say(tr('errRefreshFailed', "Couldn't refresh"));
 		} finally {
 			button.classList.remove('icon--busy');
 			button.removeAttribute('aria-disabled');
@@ -616,9 +678,9 @@
 	// --- panels -----------------------------------------------------------------
 
 	const PANELS = {
-		usage: { title: 'Orbit Cockpit' },
-		settings: { title: 'Workspace Settings', panel: 'settings', button: 'settingsBtn' },
-		feedback: { title: 'Send feedback', panel: 'feedback', button: 'feedbackBtn' }
+		usage: { titleKey: 'panelCockpit', titleFallback: 'Orbit Cockpit' },
+		settings: { titleKey: 'panelSettings', titleFallback: 'Workspace Settings', panel: 'settings', button: 'settingsBtn' },
+		feedback: { titleKey: 'panelFeedback', titleFallback: 'Send feedback', panel: 'feedback', button: 'feedbackBtn' }
 	};
 
 	let panel = 'usage';
@@ -632,7 +694,7 @@
 			document.getElementById(spec.panel).hidden = key !== panel;
 			document.getElementById(spec.button).setAttribute('aria-expanded', String(key === panel));
 		}
-		document.getElementById('title').textContent = PANELS[panel].title;
+		document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
 		const onUsage = panel === 'usage';
 		const viewHead = document.getElementById('viewHead');
 		if (viewHead) viewHead.hidden = onUsage;
@@ -662,12 +724,13 @@
 			// not Brave
 		}
 		if (name === 'Unknown browser') {
-			if (/\bEdgA?\//.test(ua)) name = 'Edge';
+			if (/\bFirefox\//.test(ua)) name = 'Firefox';
+			else if (/\bEdgA?\//.test(ua)) name = 'Edge';
 			else if (/\bOPR\//.test(ua)) name = 'Opera';
 			else if (/\bVivaldi\//.test(ua)) name = 'Vivaldi';
 			else if (/\bChrome\//.test(ua)) name = 'Chrome';
 		}
-		const version = (ua.match(/(?:Edg|OPR|Vivaldi|Chrome)\/(\d+)/) || [])[1];
+		const version = (ua.match(/(?:Firefox|Edg|OPR|Vivaldi|Chrome)\/(\d+)/) || [])[1];
 		const platforms = { Mac: 'macOS', Win: 'Windows', Linux: 'Linux', Android: 'Android', CrOS: 'ChromeOS' };
 		const key = (/(Mac|Win|Linux|Android|CrOS)/.exec(ua) || [])[1];
 		return [name, version, platforms[key] && `on ${platforms[key]}`].filter(Boolean).join(' ');
@@ -758,11 +821,13 @@
 		const hintEl = document.getElementById('modelHint');
 		const thinkingGroupEl = document.getElementById('thinkingGroup');
 		const themeGroupEl = document.getElementById('themeGroup');
+		const langGroupEl = document.getElementById('langGroup');
 		const savePillEl = document.getElementById('savePill');
 		const scanBtnEl = document.getElementById('scanModelsBtn');
 		let savedDefaultModel = '';
 		let savedThinkingLevel = '';
 		let savedPopupTheme = currentPopupTheme;
+		let savedLanguage = currentLanguage;
 		let knownModels = [];
 		let customMode = false;
 		let savePillTimer = null;
@@ -775,19 +840,19 @@
 			savePillEl.classList.add('is-saved');
 			clearTimeout(savePillTimer);
 			savePillTimer = setTimeout(() => {
-				savePillEl.textContent = 'Auto-save';
+				savePillEl.textContent = tr('autoSaveLabel', 'Auto-save');
 				savePillEl.classList.remove('is-saved');
 			}, 1400);
 		};
 
-		const flashSaved = () => flashPill('Saved');
+		const flashSaved = () => flashPill(tr('savedLabel', 'Saved'));
 
 		const finishScanUi = (synced = false) => {
 			clearTimeout(scanTimer);
 			scanTimer = null;
 			activeScanReq = 0;
 			scanBtnEl?.classList.remove('is-scanning');
-			if (synced) flashPill('Synced');
+			if (synced) flashPill(tr('syncedLabel', 'Synced'));
 		};
 
 		const buildNextSettings = (overrides = {}) => {
@@ -796,6 +861,7 @@
 			next.defaultModel = typeof overrides.defaultModel === 'string' ? overrides.defaultModel : savedDefaultModel;
 			next.defaultThinkingLevel = typeof overrides.defaultThinkingLevel === 'string' ? overrides.defaultThinkingLevel : savedThinkingLevel;
 			next.popupTheme = normalizePopupTheme(overrides.popupTheme !== undefined ? overrides.popupTheme : savedPopupTheme);
+			next.language = normalizeLanguage(overrides.language !== undefined ? overrides.language : savedLanguage);
 			return next;
 		};
 
@@ -804,6 +870,14 @@
 			for (const btn of [...themeGroupEl.children]) {
 				const mode = normalizePopupTheme(btn.dataset?.theme);
 				btn.setAttribute('aria-checked', String(mode === savedPopupTheme));
+			}
+		};
+
+		const renderLangButtons = () => {
+			if (!langGroupEl) return;
+			for (const btn of [...langGroupEl.children]) {
+				const mode = normalizeLanguage(btn.dataset?.lang);
+				btn.setAttribute('aria-checked', String(mode === savedLanguage));
 			}
 		};
 
@@ -827,9 +901,9 @@
 			const isCustomActive = customMode || (Boolean(savedDefaultModel) && !matchedKnown);
 
 			const entries = [
-				{ value: '', label: 'Off' },
+				{ value: '', label: tr('modelOff', 'Off') },
 				...knownModels.map((name) => ({ value: name, label: name })),
-				{ value: CUSTOM_MODEL, label: 'Custom\u2026' }
+				{ value: CUSTOM_MODEL, label: tr('modelCustom', 'Custom\u2026') }
 			];
 
 			modelListEl.replaceChildren(...entries.map((entry) => {
@@ -902,6 +976,28 @@
 				});
 		};
 
+		const persistLanguage = (value) => {
+			const normalized = normalizeLanguage(value);
+			const prev = savedLanguage;
+			savedLanguage = normalized;
+			applyPopupLanguage(normalized);
+			renderLangButtons();
+			renderModelDeck();
+			renderThinkingButtons();
+			if (panel === 'usage') render();
+			else {
+				document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
+				renderPicker();
+			}
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ language: normalized }) }))
+				.catch(() => {
+					savedLanguage = prev;
+					applyPopupLanguage(prev);
+					renderLangButtons();
+					renderModelDeck();
+				});
+		};
+
 		Promise.all([
 			GC.storageGet(GC.SETTINGS_KEY),
 			GC.KNOWN_MODELS_KEY ? GC.storageGet(GC.KNOWN_MODELS_KEY) : Promise.resolve(null)
@@ -914,6 +1010,8 @@
 				: '';
 			savedPopupTheme = normalizePopupTheme(merged.popupTheme);
 			applyPopupTheme(savedPopupTheme);
+			savedLanguage = normalizeLanguage(merged.language);
+			applyPopupLanguage(savedLanguage);
 
 			const rawModels = GC.KNOWN_MODELS_KEY ? modelItems?.[GC.KNOWN_MODELS_KEY] : null;
 			if (Array.isArray(rawModels)) {
@@ -926,6 +1024,9 @@
 			renderModelDeck();
 			renderThinkingButtons();
 			renderThemeButtons();
+			renderLangButtons();
+			if (panel === 'usage') render();
+			else document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
 		});
 
 		GC.extApi()?.storage?.onChanged?.addListener?.((changes, area) => {
@@ -953,14 +1054,14 @@
 				scanBtnEl.classList.add('is-scanning');
 				if (savePillEl) {
 					clearTimeout(savePillTimer);
-					savePillEl.textContent = 'Scanning\u2026';
+					savePillEl.textContent = tr('scanningLabel', 'Scanning\u2026');
 					savePillEl.classList.add('is-saved');
 				}
 				clearTimeout(scanTimer);
 				scanTimer = setTimeout(() => {
 					finishScanUi(false);
 					if (savePillEl) {
-						savePillEl.textContent = 'Auto-save';
+						savePillEl.textContent = tr('autoSaveLabel', 'Auto-save');
 						savePillEl.classList.remove('is-saved');
 					}
 				}, 1800);
@@ -1026,6 +1127,14 @@
 			});
 		}
 
+		if (langGroupEl) {
+			langGroupEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
+				if (!btn || !('lang' in (btn.dataset || {}))) return;
+				persistLanguage(btn.dataset.lang);
+			});
+		}
+
 		document.getElementById('settingsBtn').addEventListener('click', () => togglePanel('settings'));
 	}
 
@@ -1054,7 +1163,7 @@
 		})
 		.catch(() => {
 			render();
-			setStatus("Couldn't read saved usage");
+			setStatus(tr('errReadUsage', "Couldn't read saved usage"));
 		});
 
 	document.getElementById('back').addEventListener('click', () => showPanel('usage'));

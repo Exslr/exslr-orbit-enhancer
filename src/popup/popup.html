@@ -22,15 +22,15 @@
 				</div>
 			</div>
 			<div class="actions">
-				<button class="icon" id="refresh" type="button" aria-label="Refresh usage" data-tip="Refresh">
+				<button class="icon" id="refresh" type="button" aria-label="Refresh usage" data-i18n-aria="refreshUsageLabel" data-tip="Refresh" data-i18n-tip="tipRefresh">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
 						stroke-linejoin="round" width="17" height="17" aria-hidden="true">
 						<path d="M19 12a7 7 0 1 1-2.05-4.95" />
 						<polyline points="19 4.5 19 8.5 15 8.5" />
 					</svg>
 				</button>
-				<button class="icon" id="settingsBtn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"
-					data-tip="Settings">
+				<button class="icon" id="settingsBtn" type="button" aria-label="Settings" data-i18n-aria="tipSettings" aria-expanded="false" aria-controls="settings"
+					data-tip="Settings" data-i18n-tip="tipSettings">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
 						stroke-linejoin="round" width="17" height="17" aria-hidden="true">
 						<circle cx="12" cy="12" r="3" />
@@ -38,8 +38,8 @@
 							d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
 					</svg>
 				</button>
-				<button class="icon" id="feedbackBtn" type="button" aria-label="Send feedback" aria-expanded="false" aria-controls="feedback"
-					data-tip="Feedback">
+				<button class="icon" id="feedbackBtn" type="button" aria-label="Send feedback" data-i18n-aria="panelFeedback" aria-expanded="false" aria-controls="feedback"
+					data-tip="Feedback" data-i18n-tip="tipFeedback">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
 						stroke-linejoin="round" width="17" height="17" aria-hidden="true">
 						<path d="M4 5h16v11H8.5L4 20z" />
@@ -61,12 +61,12 @@
 					<path d="M7 10l5 5 5-5" />
 				</svg>
 			</button>
-			<div class="menu" id="accountMenu" role="menu" aria-label="Accounts" hidden></div>
+			<div class="menu" id="accountMenu" role="menu" aria-label="Accounts" data-i18n-aria="accountsAria" hidden></div>
 		</div>
 
 		<!-- Sub-view navigation header (shown for Settings & Feedback) -->
 		<div class="head" id="viewHead" hidden>
-			<button class="icon icon--back" id="back" type="button" aria-label="Back to Orbit cockpit" hidden>
+			<button class="icon icon--back" id="back" type="button" aria-label="Back to Orbit cockpit" data-i18n-aria="backToCockpit" hidden>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
 					stroke-linejoin="round" width="18" height="18" aria-hidden="true">
 					<path d="M19 12H5M11 6l-6 6 6 6" />
@@ -80,7 +80,7 @@
 			<div class="gauge-grid" id="content" hidden>
 				<article class="gauge-card" id="sessionRow">
 					<div class="gauge-card__head">
-						<span class="gauge-card__tag">5H WINDOW</span>
+						<span class="gauge-card__tag" data-i18n="window5hTag">5H WINDOW</span>
 					</div>
 					<div class="gauge-ring">
 						<svg class="gauge-svg" viewBox="0 0 112 112" aria-hidden="true">
@@ -99,7 +99,7 @@
 						</svg>
 						<div class="gauge-center">
 							<span class="gauge-pct" id="sessionPct">0%</span>
-							<span class="gauge-unit">USED</span>
+							<span class="gauge-unit" data-i18n="usedUnit">USED</span>
 							<span class="sr-only" id="sessionValue"></span>
 						</div>
 					</div>
@@ -108,7 +108,7 @@
 
 				<article class="gauge-card" id="weeklyRow">
 					<div class="gauge-card__head">
-						<span class="gauge-card__tag">WEEKLY</span>
+						<span class="gauge-card__tag" data-i18n="windowWeeklyTag">WEEKLY</span>
 					</div>
 					<div class="gauge-ring">
 						<svg class="gauge-svg" viewBox="0 0 112 112" aria-hidden="true">
@@ -127,7 +127,7 @@
 						</svg>
 						<div class="gauge-center">
 							<span class="gauge-pct" id="weeklyPct">0%</span>
-							<span class="gauge-unit">USED</span>
+							<span class="gauge-unit" data-i18n="usedUnit">USED</span>
 							<span class="sr-only" id="weeklyValue"></span>
 						</div>
 					</div>
@@ -137,39 +137,39 @@
 
 			<div class="empty-card" id="empty">
 				<span class="empty-card__dot" aria-hidden="true"></span>
-				<p class="empty-card__text">No usage reading yet. Click refresh or open Gemini to sync.</p>
+				<p class="empty-card__text" data-i18n="emptyUsageText">No usage reading yet. Click refresh or open Gemini to sync.</p>
 			</div>
 
 			<!-- Direct Default Model & Thinking Level Selector (auto-saves on click) -->
 			<section class="glass-card model-deck" id="modelDeck" aria-label="Default model and thinking level">
 				<div class="card-head">
-					<span class="card-head__label">Default model</span>
+					<span class="card-head__label" data-i18n="defaultModelLabel">Default model</span>
 					<div class="card-head__actions">
-						<button type="button" class="scan-btn" id="scanModelsBtn" title="Scan available models from open Gemini tab" aria-label="Scan available models">
+						<button type="button" class="scan-btn" id="scanModelsBtn" title="Scan available models from open Gemini tab" data-i18n-title="scanBtnTitle" aria-label="Scan available models" data-i18n-aria="scanBtnTitle">
 							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true">
 								<path d="M21 12a9 9 0 1 1-2.64-6.36" />
 								<polyline points="21 3 21 9 15 9" />
 							</svg>
-							<span>Scan</span>
+							<span data-i18n="scanBtnLabel">Scan</span>
 						</button>
-						<span class="save-pill" id="savePill">Auto-save</span>
+						<span class="save-pill" id="savePill" data-i18n="autoSaveLabel">Auto-save</span>
 					</div>
 				</div>
 				<div class="model-list" id="modelList" role="radiogroup" aria-label="Default model for new chats"></div>
 				<input id="defaultModelCustom" class="field" type="text" maxlength="48"
-					placeholder="Custom model name (e.g. 4 Neon, Pro)" aria-label="Custom default model" hidden />
-				<p class="model-hint" id="modelHint" hidden>Open gemini.google.com and click Scan to load all available models.</p>
+					placeholder="Custom model name (e.g. 4 Neon, Pro)" data-i18n-placeholder="customModelPlaceholder" aria-label="Custom default model" hidden />
+				<p class="model-hint" id="modelHint" data-i18n="modelHintText" hidden>Open gemini.google.com and click Scan to load all available models.</p>
 
 				<div class="card-divider" aria-hidden="true"></div>
 
 				<div class="card-head card-head--tight">
-					<span class="card-head__label">Thinking level</span>
+					<span class="card-head__label" data-i18n="thinkingLevelLabel">Thinking level</span>
 				</div>
 				<div class="segmented" id="thinkingGroup" role="radiogroup" aria-label="Default thinking level">
-					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-level="">Auto</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-level="Low">Low</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-level="Medium">Medium</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-level="High">High</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-level="" data-i18n="thinkingAuto">Auto</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-level="Low" data-i18n="thinkingLow">Low</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-level="Medium" data-i18n="thinkingMedium">Medium</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-level="High" data-i18n="thinkingHigh">High</button>
 				</div>
 			</section>
 
@@ -179,7 +179,7 @@
 		<!-- SETTINGS VIEW: On-page Gemini UI toggles (Hybrid Hero Rows + Usage Dock Pills) -->
 		<section id="settings" class="panel-view" hidden>
 			<div class="settings-group">
-				<span class="settings-eyebrow">Chat workspace</span>
+				<span class="settings-eyebrow" data-i18n="chatWorkspaceEyebrow">Chat workspace</span>
 				<div class="glass-card settings-card">
 					<label class="opt opt--row">
 						<input type="checkbox" role="switch" data-key="tokenCounter" />
@@ -191,8 +191,8 @@
 							</svg>
 						</span>
 						<span class="opt__text">
-							<span class="opt__title">Token counter</span>
-							<span class="opt__desc">Top-left context pill</span>
+							<span class="opt__title" data-i18n="optTokenTitle">Token counter</span>
+							<span class="opt__desc" data-i18n="optTokenDesc">Top-left context pill</span>
 						</span>
 						<span class="sw"></span>
 					</label>
@@ -207,8 +207,8 @@
 							</svg>
 						</span>
 						<span class="opt__text">
-							<span class="opt__title">Chat outline</span>
-							<span class="opt__desc">Right-side dot rail</span>
+							<span class="opt__title" data-i18n="optOutlineTitle">Chat outline</span>
+							<span class="opt__desc" data-i18n="optOutlineDesc">Right-side dot rail</span>
 						</span>
 						<span class="sw"></span>
 					</label>
@@ -222,8 +222,8 @@
 							</svg>
 						</span>
 						<span class="opt__text">
-							<span class="opt__title">Export button</span>
-							<span class="opt__desc">Markdown &amp; text download</span>
+							<span class="opt__title" data-i18n="optExportTitle">Export button</span>
+							<span class="opt__desc" data-i18n="optExportDesc">Markdown &amp; text download</span>
 						</span>
 						<span class="sw"></span>
 					</label>
@@ -232,8 +232,8 @@
 
 			<div class="glass-card dock-card">
 				<div class="dock-card__head">
-					<span class="settings-eyebrow settings-eyebrow--flush">Usage dock</span>
-					<span class="dock-card__note">Below composer</span>
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="usageDockEyebrow">Usage dock</span>
+					<span class="dock-card__note" data-i18n="usageDockNote">Below composer</span>
 				</div>
 				<div class="dock-pills">
 					<label class="opt opt--pill">
@@ -244,7 +244,7 @@
 								<path d="M12 7.5v4.8l3.2 1.8" />
 							</svg>
 						</span>
-						<span class="opt__pill-label">Hourly</span>
+						<span class="opt__pill-label" data-i18n="dockHourly">Hourly</span>
 					</label>
 					<label class="opt opt--pill">
 						<input type="checkbox" role="switch" data-key="weeklyBar" />
@@ -254,7 +254,7 @@
 								<path d="M8 3v4M16 3v4M4 10h16" />
 							</svg>
 						</span>
-						<span class="opt__pill-label">Weekly</span>
+						<span class="opt__pill-label" data-i18n="dockWeekly">Weekly</span>
 					</label>
 					<label class="opt opt--pill">
 						<input type="checkbox" role="switch" data-key="usageRefresh" />
@@ -264,20 +264,32 @@
 								<polyline points="19 4.5 19 8.5 15 8.5" />
 							</svg>
 						</span>
-						<span class="opt__pill-label">Refresh</span>
+						<span class="opt__pill-label" data-i18n="dockRefresh">Refresh</span>
 					</label>
 				</div>
 			</div>
 
 			<div class="glass-card theme-card">
 				<div class="dock-card__head">
-					<span class="settings-eyebrow settings-eyebrow--flush">Appearance</span>
-					<span class="dock-card__note">Popup theme</span>
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="appearanceEyebrow">Appearance</span>
+					<span class="dock-card__note" data-i18n="appearanceNote">Popup theme</span>
 				</div>
 				<div class="segmented segmented--3" id="themeGroup" role="radiogroup" aria-label="Popup theme">
-					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-theme="device">Device</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme="light">Light</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme="dark">Dark</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-theme="device" data-i18n="themeDevice">Device</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme="light" data-i18n="themeLight">Light</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme="dark" data-i18n="themeDark">Dark</button>
+				</div>
+			</div>
+
+			<div class="glass-card lang-card">
+				<div class="dock-card__head">
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="languageEyebrow">Language</span>
+					<span class="dock-card__note" data-i18n="languageNote">Interface language</span>
+				</div>
+				<div class="segmented segmented--3" id="langGroup" role="radiogroup" aria-label="Interface language" data-i18n-aria="languageNote">
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-lang="auto" data-i18n="langAuto">Auto</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-lang="en" data-i18n="langEnglish">English</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-lang="zh" data-i18n="langChinese">中文</button>
 				</div>
 			</div>
 		</section>
@@ -285,18 +297,19 @@
 		<!-- FEEDBACK VIEW -->
 		<section class="feedback panel-view" id="feedback" hidden>
 			<div class="glass-card feedback-card">
-				<textarea id="feedbackText" rows="4" placeholder="Describe what happened or what could be better"
+				<textarea id="feedbackText" rows="4" placeholder="Describe what happened or what could be better" data-i18n-placeholder="feedbackPlaceholder"
 					aria-label="Describe the issue" aria-describedby="feedbackNote"></textarea>
-				<p class="note" id="feedbackNote">Opens a prefilled GitHub issue for you to review first. Adds extension version, browser, plan and layout diagnostics — never chat text.</p>
+				<p class="note" id="feedbackNote" data-i18n="feedbackNote">Opens a prefilled GitHub issue for you to review first. Adds extension version, browser, plan and layout diagnostics — never chat text.</p>
 				<div class="btnRow">
-					<button class="btn" id="feedbackCancel" type="button">Cancel</button>
-					<button class="btn btn--primary" id="feedbackSend" type="button">Open issue</button>
+					<button class="btn" id="feedbackCancel" type="button" data-i18n="btnCancel">Cancel</button>
+					<button class="btn btn--primary" id="feedbackSend" type="button" data-i18n="btnOpenIssue">Open issue</button>
 				</div>
 			</div>
 		</section>
 	</main>
 
 	<script src="../content/constants.js"></script>
+	<script src="../content/i18n.js"></script>
 	<script src="popup.js"></script>
 </body>
 

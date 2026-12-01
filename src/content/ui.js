@@ -3,6 +3,15 @@
 
 	const GC = (globalThis.GeminiCounter = globalThis.GeminiCounter || {});
 
+	const tr = (key, fallback, vars) => {
+		if (typeof GC.t === 'function') return GC.t(key, vars);
+		let out = fallback;
+		if (vars && typeof vars === 'object') {
+			for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v ?? ''));
+		}
+		return out;
+	};
+
 	function formatResetCountdown(timestampMs) {
 		const diffMs = timestampMs - Date.now();
 		if (diffMs <= 0) return '0s';
@@ -18,10 +27,10 @@
 	/** "4 minutes ago", for a figure that could not be refreshed. */
 	function formatAgo(ms) {
 		const minutes = Math.max(0, Math.round((Date.now() - ms) / 60000));
-		if (minutes < 1) return 'just now';
-		if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+		if (minutes < 1) return tr('agoJustNow', 'just now');
+		if (minutes < 60) return tr('agoMinutes', '{n} minute{plural} ago', { n: minutes, plural: minutes === 1 ? '' : 's' });
 		const hours = Math.round(minutes / 60);
-		return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+		return tr('agoHours', '{n} hour{plural} ago', { n: hours, plural: hours === 1 ? '' : 's' });
 	}
 
 	const CONTEXT_PLANS = ['FREE', 'PLUS', 'PRO', 'ULTRA'];
@@ -134,7 +143,7 @@
 			clearTimeout(hideTimer);
 			hideTip(element);
 		};
-		const show = () => showTip(element, typeof text === 'function' ? text() : text, hint, action);
+		const show = () => showTip(element, typeof text === 'function' ? text() : text, typeof hint === 'function' ? hint() : hint, action);
 
 		element.addEventListener('pointerenter', (e) => {
 			if (e.pointerType !== 'mouse') return;
@@ -301,7 +310,7 @@
 			}),
 			Object.assign(document.createElement('span'), {
 				className: 'gc-arcMeter__eyebrow',
-				textContent: 'CONTEXT WINDOW'
+				textContent: tr('contextWindowEyebrow', 'CONTEXT WINDOW')
 			})
 		);
 
@@ -334,7 +343,8 @@
 			return null;
 		}
 		const resetMs = win.resets_at ? Date.parse(win.resets_at) : null;
-		span.textContent = `${label}: ${Math.round(win.utilization)}%${resetMs ? ` (resets in ${formatResetCountdown(resetMs)})` : ''}`;
+		const resetPart = resetMs ? ` (${tr('resetsIn', 'resets in {time}', { time: formatResetCountdown(resetMs) })})` : '';
+		span.textContent = `${label}: ${Math.round(win.utilization)}%${resetPart}`;
 		const pct = Math.max(0, Math.min(100, win.utilization));
 		const filledLen = pct > 0 ? Math.max((pct / 100) * MINI_ARC_SWEEP, 2.6) : 0;
 		const level = GC.usageLevel(pct);
@@ -342,13 +352,6 @@
 		fill.classList.toggle('gc-caution', level === 'caution');
 		fill.classList.toggle('gc-warn', level === 'warn');
 		return resetMs;
-	}
-
-	/** Rewrite the "(resets in ...)" tail of a usage label as the clock moves. */
-	function retimeReset(span, resetMs) {
-		const text = span?.textContent;
-		const idx = resetMs && text ? text.indexOf('(resets in') : -1;
-		if (idx !== -1) span.textContent = `${text.slice(0, idx + '(resets in '.length)}${formatResetCountdown(resetMs)})`;
 	}
 
 	/** Build an icon through the DOM, so no markup is ever parsed from a string. */
@@ -460,6 +463,7 @@
 
 			this.hasSessionData = false;
 			this.hasWeeklyData = false;
+			this.lastUsage = null;
 			this.sessionResetMs = null;
 			this.weeklyResetMs = null;
 			// Latched the moment a reading proves the nominal window length wrong, and
@@ -489,7 +493,8 @@
 			({ svg: this.chipArcSvg, fill: this.chipArcFill } = makeChipArc());
 			this.chipValue = document.createElement('span');
 			this.chipValue.className = 'gc-chip__val';
-			this.chip.append(this.chipArcSvg, srText('Token Counter: '), this.chipValue);
+			this.chipSr = srText(tr('tokenCounterSr', 'Token Counter: '));
+			this.chip.append(this.chipArcSvg, this.chipSr, this.chipValue);
 
 			this._initUsageLine();
 			this._initExportButton();
@@ -621,12 +626,16 @@
 			};
 			// Gemini's own glyphs for them: a page of text for Markdown, plain lines for text.
 			const MENU_GLYPHS = { md: 'article', txt: 'notes' };
-			for (const [format, label] of [['md', 'Markdown (.md)'], ['txt', 'Plain text (.txt)']]) {
+			this.exportMenuLabels = {};
+			for (const [format, key, fallback] of [['md', 'exportMarkdown', 'Markdown (.md)'], ['txt', 'exportPlainText', 'Plain text (.txt)']]) {
 				const item = document.createElement('button');
 				item.className = 'gc-menuItem';
 				item.type = 'button';
 				item.setAttribute('role', 'menuitem');
-				item.append(symbolIcon('gc-menuIcon', 20, MENU_GLYPHS[format], MENU_ICONS[format], 1.6), document.createTextNode(label));
+				const labelEl = document.createElement('span');
+				labelEl.textContent = tr(key, fallback);
+				this.exportMenuLabels[format] = labelEl;
+				item.append(symbolIcon('gc-menuIcon', 20, MENU_GLYPHS[format], MENU_ICONS[format], 1.6), labelEl);
 				item.addEventListener('click', (e) => {
 					e.stopPropagation();
 					this._closeExportMenu(this.exportMenu.contains(document.activeElement));
@@ -714,10 +723,10 @@
 			// Header: active model + plan badge.
 			const head = document.createElement('div');
 			head.className = 'gc-popover__head';
-			const modelLabel = this.latestModel || this.activeModel || 'Current chat';
+			const modelLabel = this.latestModel || this.activeModel || tr('currentChat', 'Current chat');
 			const planLabel = this.plan
 				? (windowLimit ? `${PLAN_LABELS[this.plan] || this.plan} \u00b7 ${compactTokens(windowLimit)}` : (PLAN_LABELS[this.plan] || this.plan))
-				: 'Context window';
+				: tr('contextWindowTitle', 'Context window');
 			head.append(
 				Object.assign(document.createElement('span'), { className: 'gc-popover__model', textContent: modelLabel }),
 				Object.assign(document.createElement('span'), {
@@ -731,16 +740,17 @@
 			if (windowLimit) {
 				const pct = (effectiveTotal / windowLimit) * 100;
 				const level = GC.usageLevel(pct);
+				const unit = tr('tokensUnit', 'tokens');
 
 				let countText;
 				if (this.totalTokens > 0) {
 					countText = `${this.truncated ? '\u2265 ' : ''}${this.totalTokens.toLocaleString()}`;
 					if (this.draftTokens > 0) countText += ` + ${this.draftTokens.toLocaleString()}`;
-					countText += ` / ${windowLimit.toLocaleString()} tokens`;
+					countText += ` / ${windowLimit.toLocaleString()} ${unit}`;
 				} else if (this.draftTokens > 0) {
-					countText = `Draft ${this.draftTokens.toLocaleString()} / ${windowLimit.toLocaleString()} tokens`;
+					countText = `${tr('draftLabel', 'Draft')} ${this.draftTokens.toLocaleString()} / ${windowLimit.toLocaleString()} ${unit}`;
 				} else {
-					countText = `0 / ${windowLimit.toLocaleString()} tokens`;
+					countText = `0 / ${windowLimit.toLocaleString()} ${unit}`;
 				}
 
 				nodes.push(makeContextArcMeter(pct, level, countText));
@@ -752,7 +762,7 @@
 				sec.className = 'gc-popover__section';
 				sec.appendChild(Object.assign(document.createElement('div'), {
 					className: 'gc-popover__sectionTitle',
-					textContent: 'Token breakdown'
+					textContent: tr('tokenBreakdown', 'Token breakdown')
 				}));
 				const addKv = (label, value, mod = '') => {
 					const row = document.createElement('div');
@@ -765,36 +775,46 @@
 					sec.appendChild(row);
 				};
 				if (this.breakdown) {
-					addKv('Prompts', this.breakdown.promptTokens.toLocaleString());
-					addKv('Replies', this.breakdown.replyTokens.toLocaleString());
+					addKv(tr('promptsLabel', 'Prompts'), this.breakdown.promptTokens.toLocaleString());
+					addKv(tr('repliesLabel', 'Replies'), this.breakdown.replyTokens.toLocaleString());
 					if (this.breakdown.docsTokens > 0) {
-						addKv('Canvas / Docs', this.breakdown.docsTokens.toLocaleString());
+						addKv(tr('canvasDocsLabel', 'Canvas / Docs'), this.breakdown.docsTokens.toLocaleString());
 					}
 				}
 				if (this.draftTokens > 0) {
-					addKv('Draft (unsent)', `+${this.draftTokens.toLocaleString()}`, 'gc-popover__kv--draft');
+					addKv(tr('draftUnsentLabel', 'Draft (unsent)'), `+${this.draftTokens.toLocaleString()}`, 'gc-popover__kv--draft');
 				}
 				if (this.breakdown && this.breakdown.thinkingTokens > 0) {
-					addKv('Thinking summary', `${this.breakdown.thinkingTokens.toLocaleString()} (not resent)`, 'gc-popover__kv--muted');
+					addKv(
+						tr('thinkingSummaryLabel', 'Thinking summary'),
+						tr('notResentSuffix', '{count} (not resent)', { count: this.breakdown.thinkingTokens.toLocaleString() }),
+						'gc-popover__kv--muted'
+					);
 				}
 				if (this.attachments.totalFiles > 0) {
 					const attParts = [];
 					if (this.attachments.imageCount > 0) {
-						const imgWord = this.attachments.imageCount === 1 ? 'image' : 'images';
+						const imgWord = this.attachments.imageCount === 1
+							? tr('imageSingular', 'image')
+							: tr('imagePlural', 'images');
 						const est = this.breakdown?.imageEstimatedTokens || 0;
 						attParts.push(est > 0
-							? `${this.attachments.imageCount} ${imgWord} (~${est.toLocaleString()} est.)`
+							? `${this.attachments.imageCount} ${imgWord} (${tr('estSuffix', '~{count} est.', { count: est.toLocaleString() })})`
 							: `${this.attachments.imageCount} ${imgWord}`);
 					}
 					if (this.attachments.otherFileCount > 0) {
-						const fileWord = this.attachments.otherFileCount === 1 ? 'file' : 'files';
-						attParts.push(`${this.attachments.otherFileCount} ${fileWord} (not counted)`);
+						const fileWord = this.attachments.otherFileCount === 1
+							? tr('fileSingular', 'file')
+							: tr('filePlural', 'files');
+						attParts.push(`${this.attachments.otherFileCount} ${fileWord} (${tr('notCountedSuffix', 'not counted')})`);
 					}
 					if (attParts.length === 0) {
-						const fileWord = this.attachments.totalFiles === 1 ? 'file' : 'files';
-						attParts.push(`${this.attachments.totalFiles} ${fileWord} (not counted)`);
+						const fileWord = this.attachments.totalFiles === 1
+							? tr('fileSingular', 'file')
+							: tr('filePlural', 'files');
+						attParts.push(`${this.attachments.totalFiles} ${fileWord} (${tr('notCountedSuffix', 'not counted')})`);
 					}
-					addKv('Attachments', attParts.join(', '), 'gc-popover__kv--muted');
+					addKv(tr('attachmentsLabel', 'Attachments'), attParts.join(', '), 'gc-popover__kv--muted');
 				}
 				nodes.push(sec);
 			}
@@ -810,13 +830,16 @@
 				sec.className = 'gc-popover__section';
 				sec.appendChild(Object.assign(document.createElement('div'), {
 					className: 'gc-popover__sectionTitle',
-					textContent: this.activeThinkingLevel ? 'Model & thinking' : 'Primary model'
+					textContent: this.activeThinkingLevel
+						? tr('modelAndThinking', 'Model & thinking')
+						: tr('primaryModel', 'Primary model')
 				}));
 				const list = document.createElement('div');
 				list.className = 'gc-popover__models';
 				if (primaryName) {
+					const turnUnit = primaryEntry?.turns === 1 ? tr('turnSingular', 'turn') : tr('turnPlural', 'turns');
 					const label = primaryEntry && primaryEntry.turns > 0
-						? `${primaryEntry.name} \u00b7 ${primaryEntry.turns} ${primaryEntry.turns === 1 ? 'turn' : 'turns'}`
+						? `${primaryEntry.name} \u00b7 ${primaryEntry.turns} ${turnUnit}`
 						: primaryName;
 					list.appendChild(Object.assign(document.createElement('span'), {
 						className: 'gc-popover__badge gc-popover__badge--model',
@@ -824,9 +847,12 @@
 					}));
 				}
 				if (this.activeThinkingLevel) {
+					const lvlLabel = typeof GC.formatThinkingLabel === 'function'
+						? GC.formatThinkingLabel(this.activeThinkingLevel)
+						: this.activeThinkingLevel;
 					list.appendChild(Object.assign(document.createElement('span'), {
 						className: 'gc-popover__badge gc-popover__badge--thinking',
-						textContent: `Thinking: ${this.activeThinkingLevel}`
+						textContent: tr('thinkingBadge', 'Thinking: {level}', { level: lvlLabel })
 					}));
 				}
 				sec.appendChild(list);
@@ -838,7 +864,7 @@
 			planSec.className = 'gc-popover__section';
 			planSec.appendChild(Object.assign(document.createElement('div'), {
 				className: 'gc-popover__sectionTitle',
-				textContent: 'Plan window'
+				textContent: tr('planWindow', 'Plan window')
 			}));
 			const strip = document.createElement('div');
 			strip.className = 'gc-popover__plans';
@@ -859,7 +885,7 @@
 			// Footer note.
 			nodes.push(Object.assign(document.createElement('div'), {
 				className: 'gc-popover__note',
-				textContent: 'Estimated locally with o200k_base. Uploaded file contents, system prompts, and tool calls are not included.'
+				textContent: tr('popoverFooterNote', 'Estimated locally with o200k_base. Uploaded file contents, system prompts, and tool calls are not included.')
 			}));
 
 			this.contextPopover.replaceChildren(...nodes);
@@ -912,22 +938,22 @@
 		_chipTooltipText() {
 			const model = this.latestModel || this.activeModel;
 			const parts = [];
-			if (model) parts.push(`Model: ${model}.`);
-			parts.push('Local o200k_base estimate of prompts, replies, and documents.');
+			if (model) parts.push(tr('chipTipModel', 'Model: {model}.', { model }));
+			parts.push(tr('chipTipBase', 'Local o200k_base estimate of prompts, replies, and documents.'));
 			if (this.attachments.totalFiles > 0) {
 				const n = this.attachments.totalFiles;
-				parts.push(`${n} attachment${n === 1 ? '' : 's'} not fully counted.`);
+				parts.push(tr('chipTipAttachments', '{count} attachment{plural} not fully counted.', { count: n, plural: n === 1 ? '' : 's' }));
 			}
 			return parts.join(' ');
 		}
 
 		_setupTooltips() {
-			setupTooltip(this.chip, () => this._chipTooltipText(), 'Click for details', (e) => this._toggleContext(e));
-			setupTooltip(this.exportBtn, 'Export as Markdown or plain text');
-			setupTooltip(this.refreshBtn, 'Refresh usage');
-			const stale = () => (this.usageStaleSince ? ` Could not refresh: these figures are from ${formatAgo(this.usageStaleSince)}.` : '');
-			setupTooltip(this.sessionGroup, () => `5-hour session window. The orbital dot shows how far through it you are.${stale()}`);
-			setupTooltip(this.weeklyGroup, () => `7-day usage window. The orbital dot shows how far through it you are.${stale()}`);
+			setupTooltip(this.chip, () => this._chipTooltipText(), () => tr('clickForDetails', 'Click for details'), (e) => this._toggleContext(e));
+			setupTooltip(this.exportBtn, () => tr('exportTip', 'Export as Markdown or plain text'));
+			setupTooltip(this.refreshBtn, () => tr('refreshUsageLabel', 'Refresh usage'));
+			const stale = () => (this.usageStaleSince ? tr('staleUsageSuffix', ' Could not refresh: these figures are from {ago}.', { ago: formatAgo(this.usageStaleSince) }) : '');
+			setupTooltip(this.sessionGroup, () => `${tr('sessionWindowTip', '5-hour session window. The orbital dot shows how far through it you are.')}${stale()}`);
+			setupTooltip(this.weeklyGroup, () => `${tr('weeklyWindowTip', '7-day usage window. The orbital dot shows how far through it you are.')}${stale()}`);
 		}
 
 		/**
@@ -1123,6 +1149,8 @@
 			// An empty conversation (a new chat before the server has it) has nothing
 			// to count unless the user is typing a draft. A chat too long to read whole
 			// is counted from its newest turns, so the figure is a floor.
+			const unit = tr('tokensUnit', 'tokens');
+			const draftWord = tr('draftLabel', 'Draft');
 			if (this.totalTokens > 0) {
 				let base = `${this.truncated ? '\u2265 ' : ''}${this.totalTokens.toLocaleString()}`;
 				if (this.draftTokens > 0) base += ` + ${this.draftTokens.toLocaleString()}`;
@@ -1132,16 +1160,16 @@
 					text = `${base} / ${compactWindow} (${formatPct(pct)})`;
 					level = GC.usageLevel(pct);
 				} else {
-					text = `${base} tokens`;
+					text = `${base} ${unit}`;
 				}
 			} else if (this.draftTokens > 0) {
 				if (windowLimit) {
 					const pct = (effectiveTotal / windowLimit) * 100;
 					pctForArc = Math.max(0, Math.min(100, pct));
-					text = `Draft ${this.draftTokens.toLocaleString()} / ${compactWindow}`;
+					text = `${draftWord} ${this.draftTokens.toLocaleString()} / ${compactWindow}`;
 					level = GC.usageLevel(pct);
 				} else {
-					text = `Draft ${this.draftTokens.toLocaleString()} tokens`;
+					text = `${draftWord} ${this.draftTokens.toLocaleString()} ${unit}`;
 				}
 			}
 
@@ -1186,12 +1214,28 @@
 		}
 
 		setUsage(usage) {
+			this.lastUsage = usage || null;
 			this.hasSessionData = typeof usage?.session?.utilization === 'number';
 			this.hasWeeklyData = typeof usage?.weekly?.utilization === 'number';
-			this.sessionResetMs = paintWindow(usage?.session, 'Hourly', this.sessionUsageSpan, this.sessionBarFill);
-			this.weeklyResetMs = paintWindow(usage?.weekly, 'Weekly', this.weeklyUsageSpan, this.weeklyBarFill);
+			this.sessionResetMs = paintWindow(usage?.session, tr('hourlyLabel', 'Hourly'), this.sessionUsageSpan, this.sessionBarFill);
+			this.weeklyResetMs = paintWindow(usage?.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyUsageSpan, this.weeklyBarFill);
 			this._syncUsageVisibility();
 			this._updateMarkers();
+		}
+
+		refreshLocale() {
+			if (this.chipSr) this.chipSr.textContent = tr('tokenCounterSr', 'Token Counter: ');
+			this.refreshBtn?.setAttribute?.('aria-label', tr('refreshUsageLabel', 'Refresh usage'));
+			this.exportBtn?.setAttribute?.('aria-label', tr('exportConversationLabel', 'Export conversation'));
+			this.contextPopover?.setAttribute?.('aria-label', tr('contextWindowTitle', 'Context window'));
+			if (this.exportMenuLabels?.md) this.exportMenuLabels.md.textContent = tr('exportMarkdown', 'Markdown (.md)');
+			if (this.exportMenuLabels?.txt) this.exportMenuLabels.txt.textContent = tr('exportPlainText', 'Plain text (.txt)');
+			this._renderChip();
+			if (this.lastUsage) {
+				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionUsageSpan, this.sessionBarFill);
+				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyUsageSpan, this.weeklyBarFill);
+			}
+			this._refreshOpenPopover();
 		}
 
 		_syncUsageVisibility() {
@@ -1295,8 +1339,10 @@
 			if (!symbolFontReady) upgradeSymbols();
 			this._ensureShown();
 			if (document.contains(this.usageLine)) this._alignToCard();
-			retimeReset(this.sessionUsageSpan, this.sessionResetMs);
-			retimeReset(this.weeklyUsageSpan, this.weeklyResetMs);
+			if (this.lastUsage) {
+				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionUsageSpan, this.sessionBarFill);
+				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyUsageSpan, this.weeklyBarFill);
+			}
 			this._alignChip();
 			// The markers move with the clock, not with usage.
 			this._updateMarkers();
