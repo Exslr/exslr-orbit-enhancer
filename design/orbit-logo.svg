@@ -1,0 +1,13 @@
+<svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="exslr-orbit-sub-grad" x1="12" y1="102" x2="112" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E44B15"/>
+      <stop offset="60%" stop-color="#F26426"/>
+      <stop offset="100%" stop-color="#FFA254"/>
+    </linearGradient>
+  </defs>
+  <path d="M 14 36 H 55 L 89 92" stroke="url(#exslr-orbit-sub-grad)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 14 64 H 44" stroke="url(#exslr-orbit-sub-grad)" stroke-width="10.5" stroke-linecap="round"/>
+  <path d="M 14 92 H 55 L 89 36" stroke="url(#exslr-orbit-sub-grad)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.52"/>
+  <path d="M 109 49 C 110.4 58.2 113.6 62.5 124 64 C 113.6 65.5 110.4 69.8 109 79 C 107.6 69.8 104.4 65.5 94 64 C 104.4 62.5 107.6 58.2 109 49 Z" fill="#F26426"/>
+</svg>

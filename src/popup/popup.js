@@ -1,0 +1,953 @@
+(() => {
+	'use strict';
+
+	// Shared with the content script: constants.js is loaded first by popup.html.
+	const GC = globalThis.GeminiCounter;
+	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-for-gemini/issues/new';
+	const DRAFT_KEY = 'gc:feedbackDraft';
+	const MAX_ISSUE_URL = 7000;
+	const GEMINI_ORIGIN = 'https://gemini.google.com';
+	const FORGET_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
+
+	// SVG horseshoe arc geometry: radius 44, circumference 276.46, 240-deg sweep 184.31
+	const ARC_CIRC = 2 * Math.PI * 44;
+	const ARC_SWEEP = ARC_CIRC * (240 / 360);
+
+	const sameDay = (a, b) => a.toDateString() === b.toDateString();
+	const clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+	const day = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+	function formatReset(iso) {
+		const ms = Date.parse(iso);
+		if (!Number.isFinite(ms)) return '';
+		const d = new Date(ms);
+		return sameDay(d, new Date()) ? `Resets at ${clock(d)}` : `Resets ${day(d)} at ${clock(d)}`;
+	}
+
+	function formatStamp(ms) {
+		const minutes = Math.floor((Date.now() - ms) / 60000);
+		if (minutes < 1) return 'Updated just now';
+		if (minutes < 60) return `Updated ${minutes} min ago`;
+		const d = new Date(ms);
+		return sameDay(d, new Date()) ? `Updated at ${clock(d)}` : `Updated ${day(d)} at ${clock(d)}`;
+	}
+
+	/** Live 3D geodesic astrolabe backdrop matching orbit.exslr.com; respects reduced motion. */
+	function initOrbitBackdrop() {
+		const canvas = document.getElementById('popupOrbitBg');
+		if (!canvas || typeof canvas.getContext !== 'function') return;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+
+		const reduced = typeof window.matchMedia === 'function'
+			&& window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const darkQuery = typeof window.matchMedia === 'function'
+			? window.matchMedia('(prefers-color-scheme: dark)')
+			: null;
+
+		const palettes = {
+			light: { p1: [242, 100, 38], p2: [255, 168, 98], p3: [70, 74, 86], core: [24, 26, 30] },
+			dark: { p1: [255, 107, 43], p2: [255, 174, 104], p3: [248, 232, 214], core: [255, 248, 240] }
+		};
+
+		// Fibonacci geodesic sphere core (64 vertices for crisp 60fps inside 356px popup).
+		const spherePts = [];
+		const golden = Math.PI * (3 - Math.sqrt(5));
+		const ptCount = 64;
+		for (let i = 0; i < ptCount; i++) {
+			const y = 1 - (i / (ptCount - 1)) * 2;
+			const rad = Math.sqrt(Math.max(0, 1 - y * y));
+			const th = golden * i;
+			spherePts.push({ x: Math.cos(th) * rad, y, z: Math.sin(th) * rad });
+		}
+		const sphereEdges = [];
+		for (let i = 0; i < spherePts.length; i++) {
+			for (let j = i + 1; j < spherePts.length; j++) {
+				if (Math.hypot(spherePts[i].x - spherePts[j].x, spherePts[i].y - spherePts[j].y, spherePts[i].z - spherePts[j].z) < 0.56) {
+					sphereEdges.push([i, j]);
+				}
+			}
+		}
+
+		// 3 tilted soft-luminous astrolabe rings with comet satellites.
+		const rings = [
+			{ r: 1.46, tx: 0.92, tz: 0.34, sp: 0.011, n: 72, sats: 2, ci: 0 },
+			{ r: 1.88, tx: -0.82, tz: -0.50, sp: -0.008, n: 80, sats: 2, ci: 1 },
+			{ r: 2.32, tx: 1.22, tz: -0.22, sp: 0.006, n: 88, sats: 3, ci: 2 }
+		];
+
+		// Drifting ambient constellation particles.
+		const field = Array.from({ length: 28 }, (_, idx) => {
+			const seed = (idx + 1) * 1.6180339;
+			const frac = (v) => v - Math.floor(v);
+			return {
+				x: (frac(Math.sin(seed * 12.9898) * 43758.5453) - 0.5) * 2.1,
+				y: (frac(Math.sin(seed * 78.233) * 19341.123) - 0.5) * 2.1,
+				z: 0.45 + frac(Math.sin(seed * 37.719) * 9182.31) * 1.2,
+				vx: (frac(Math.sin(seed * 51.13) * 12345.67) - 0.5) * 0.0007,
+				vy: (frac(Math.sin(seed * 93.71) * 54321.12) - 0.5) * 0.0007,
+				r: 1.0 + frac(Math.sin(seed * 23.41) * 7711.9) * 1.2
+			};
+		});
+
+		let width = 356;
+		let height = 420;
+		const resize = () => {
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			width = Math.max(window.innerWidth || 356, 320);
+			height = Math.max(document.documentElement?.scrollHeight || window.innerHeight || 420, 300);
+			canvas.width = Math.round(width * dpr);
+			canvas.height = Math.round(height * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		};
+		resize();
+
+		if (typeof globalThis.ResizeObserver === 'function' && document.body) {
+			try {
+				new globalThis.ResizeObserver(resize).observe(document.body);
+			} catch {
+				// Ignore observer errors in non-browser harnesses.
+			}
+		}
+
+		let mx = 0;
+		let my = 0;
+		let tmx = 0;
+		let tmy = 0;
+		let pointerX = width * 0.5;
+		let pointerY = height * 0.5;
+		let smoothPX = width * 0.5;
+		let smoothPY = height * 0.5;
+		let cursorActive = false;
+		let cursorAlpha = 0;
+		let rotY = 0;
+		let tm = 0;
+		let lastTs = 0;
+
+		window.addEventListener?.('pointermove', (e) => {
+			pointerX = e.clientX;
+			pointerY = e.clientY;
+			cursorActive = true;
+			tmx = (e.clientX / Math.max(width, 1) - 0.5) * 2;
+			tmy = (e.clientY / Math.max(height, 1) - 0.5) * 2;
+		}, { passive: true });
+		window.addEventListener?.('pointerleave', () => {
+			cursorActive = false;
+			tmx = 0;
+			tmy = 0;
+		});
+
+		const rot3 = (x, y, z, ax, ay, az) => {
+			const x1 = x * Math.cos(ay) + z * Math.sin(ay);
+			const z1 = -x * Math.sin(ay) + z * Math.cos(ay);
+			const y2 = y * Math.cos(ax) - z1 * Math.sin(ax);
+			const z2 = y * Math.sin(ax) + z1 * Math.cos(ax);
+			if (az) {
+				const x3 = x1 * Math.cos(az) - y2 * Math.sin(az);
+				const y3 = x1 * Math.sin(az) + y2 * Math.cos(az);
+				return [x3, y3, z2];
+			}
+			return [x1, y2, z2];
+		};
+
+		const draw = (ts) => {
+			const now = typeof ts === 'number' ? ts : 0;
+			const dt = lastTs && now > lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 1 / 60;
+			lastTs = now;
+			const dt60 = dt * 60;
+			const speedMul = reduced ? 0.15 : 1;
+
+			tm += 0.85 * dt * speedMul;
+			rotY += 0.30 * dt * speedMul;
+			const dampMouse = 1 - Math.exp(-6.0 * dt);
+			const dampCursor = 1 - Math.exp(-8.0 * dt);
+			mx += (tmx - mx) * dampMouse;
+			my += (tmy - my) * dampMouse;
+			smoothPX += (pointerX - smoothPX) * dampCursor;
+			smoothPY += (pointerY - smoothPY) * dampCursor;
+			cursorAlpha += ((cursorActive ? 1 : 0) - cursorAlpha) * (1 - Math.exp(-4.5 * dt));
+
+			const isDark = !!darkQuery?.matches;
+			const pal = isDark ? palettes.dark : palettes.light;
+			const cols = [pal.p1, pal.p2, pal.p3];
+			const [rc, gc, bc] = pal.core;
+
+			ctx.clearRect(0, 0, width, height);
+			ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+
+			const cx = width * 0.56 + mx * 14;
+			const cy = height * 0.44 + my * 10;
+			const minDim = Math.min(width, height);
+			const sc = minDim * 0.255;
+			const alpha = isDark ? 0.88 : 0.76;
+			const fov = Math.max(460, minDim * 1.35);
+			const camDist = Math.max(fov * 1.18, sc * 3.2);
+			const viewRotY = rotY + mx * 0.42;
+			const camX = 0.30 + my * 0.32;
+
+			// Ambient particles + lightweight magnetic lines near pointer.
+			for (let i = 0; i < field.length; i++) {
+				const f = field[i];
+				f.x += f.vx * dt60 * speedMul;
+				f.y += f.vy * dt60 * speedMul;
+				if (f.x > 1.1) f.x = -1.1;
+				if (f.x < -1.1) f.x = 1.1;
+				if (f.y > 1.1) f.y = -1.1;
+				if (f.y < -1.1) f.y = 1.1;
+				let fx = width * 0.5 + (f.x + mx * 0.08 * f.z) * width * 0.5;
+				let fy = height * 0.5 + (f.y + my * 0.08 * f.z) * height * 0.5;
+				const dist = cursorAlpha > 0.02 ? Math.hypot(smoothPX - fx, smoothPY - fy) : 9999;
+				let dotR = f.r;
+				let dotAlpha = (isDark ? 0.42 : 0.32) * alpha;
+				if (dist < 110) {
+					const pull = (1 - dist / 110) * cursorAlpha;
+					fx += (smoothPX - fx) * pull * 0.14;
+					fy += (smoothPY - fy) * pull * 0.14;
+					dotR = f.r * (1 + pull * 0.8);
+					dotAlpha = Math.min(0.88, dotAlpha + pull * 0.38);
+					ctx.strokeStyle = `rgba(${cols[0][0]},${cols[0][1]},${cols[0][2]},${(pull * (isDark ? 0.38 : 0.28)).toFixed(3)})`;
+					ctx.lineWidth = 0.7 + pull * 0.6;
+					ctx.beginPath();
+					ctx.moveTo(fx, fy);
+					ctx.lineTo(smoothPX, smoothPY);
+					ctx.stroke();
+				}
+				ctx.fillStyle = `rgba(${cols[0][0]},${cols[0][1]},${cols[0][2]},${dotAlpha.toFixed(3)})`;
+				ctx.beginPath();
+				ctx.arc(fx, fy, dotR, 0, Math.PI * 2);
+				ctx.fill();
+			}
+
+			// 3D Geodesic Core.
+			const proj = new Array(spherePts.length);
+			for (let i = 0; i < spherePts.length; i++) {
+				const sp = spherePts[i];
+				const wv = 1 + Math.sin(tm * 2.0 + sp.y * 4.5 + sp.x * 3) * 0.045;
+				const [x, y, z] = rot3(sp.x * wv, sp.y * wv, sp.z * wv, camX, viewRotY, 0);
+				const ps = fov / Math.max(80, camDist + z * sc);
+				const d = Math.max(0.18, Math.min(1, (1 - z) * 0.55 + 0.25));
+				proj[i] = { x: cx + x * sc * ps, y: cy + y * sc * ps, d, ps, z };
+			}
+			ctx.lineWidth = 0.75;
+			for (let e = 0; e < sphereEdges.length; e++) {
+				const a = proj[sphereEdges[e][0]];
+				const b = proj[sphereEdges[e][1]];
+				if (a.z > 0.55 && b.z > 0.55) continue;
+				const ec = e % 3 === 0 ? cols[0] : e % 3 === 1 ? cols[1] : [rc, gc, bc];
+				ctx.strokeStyle = `rgba(${ec[0]},${ec[1]},${ec[2]},${((a.d + b.d) * 0.5 * (isDark ? 0.28 : 0.24) * alpha).toFixed(3)})`;
+				ctx.beginPath();
+				ctx.moveTo(a.x, a.y);
+				ctx.lineTo(b.x, b.y);
+				ctx.stroke();
+			}
+			for (let i = 0; i < proj.length; i++) {
+				const p = proj[i];
+				ctx.fillStyle = `rgba(${rc},${gc},${bc},${(p.d * (isDark ? 0.72 : 0.55) * alpha).toFixed(3)})`;
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, (1.15 + p.d * 1.1) * p.ps, 0, Math.PI * 2);
+				ctx.fill();
+			}
+
+			// 3 Soft-Luminous Astrolabe Rings + Comet Satellites.
+			for (let idx = 0; idx < rings.length; idx++) {
+				const rg = rings[idx];
+				const R = rg.r;
+				const spin = tm * rg.sp * 50;
+				const col = cols[rg.ci];
+
+				ctx.beginPath();
+				for (let i = 0; i <= rg.n; i++) {
+					const a = (i / rg.n) * Math.PI * 2 + spin;
+					const [tx, ty, tz] = rot3(Math.cos(a) * R, 0, Math.sin(a) * R, rg.tx, 0, rg.tz);
+					const [x, y, z] = rot3(tx, ty, tz, camX, viewRotY * 0.65, 0);
+					const ps = fov / Math.max(80, camDist + z * sc);
+					const px = cx + x * sc * ps;
+					const py = cy + y * sc * ps;
+					if (i === 0) ctx.moveTo(px, py);
+					else ctx.lineTo(px, py);
+				}
+				ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${((isDark ? 0.20 : 0.14) * alpha).toFixed(3)})`;
+				ctx.lineWidth = 4.6;
+				ctx.stroke();
+
+				ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${((isDark ? 0.62 : 0.50) * alpha).toFixed(3)})`;
+				ctx.lineWidth = idx === 0 ? 1.5 : 1.1;
+				ctx.stroke();
+
+				for (let s = 0; s < rg.sats; s++) {
+					const headA = (s / rg.sats) * Math.PI * 2 + spin * 1.65 + idx * 1.1;
+					const dir = rg.sp >= 0 ? -1 : 1;
+					for (let tr = 8; tr >= 1; tr--) {
+						const a1 = headA + dir * tr * 0.048;
+						const a2 = headA + dir * (tr - 1) * 0.048;
+						const [u1x, u1y, u1z] = rot3(Math.cos(a1) * R, 0, Math.sin(a1) * R, rg.tx, 0, rg.tz);
+						const [u2x, u2y, u2z] = rot3(Math.cos(a2) * R, 0, Math.sin(a2) * R, rg.tx, 0, rg.tz);
+						const [x1, y1, z1] = rot3(u1x, u1y, u1z, camX, viewRotY * 0.65, 0);
+						const [x2, y2, z2] = rot3(u2x, u2y, u2z, camX, viewRotY * 0.65, 0);
+						const p1 = fov / Math.max(80, camDist + z1 * sc);
+						const p2 = fov / Math.max(80, camDist + z2 * sc);
+						ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(((9 - tr) / 9) * (isDark ? 0.70 : 0.56) * alpha).toFixed(3)})`;
+						ctx.lineWidth = (9 - tr) * 0.30;
+						ctx.beginPath();
+						ctx.moveTo(cx + x1 * sc * p1, cy + y1 * sc * p1);
+						ctx.lineTo(cx + x2 * sc * p2, cy + y2 * sc * p2);
+						ctx.stroke();
+					}
+					const [tx, ty, tz] = rot3(Math.cos(headA) * R, 0, Math.sin(headA) * R, rg.tx, 0, rg.tz);
+					const [x, y, z] = rot3(tx, ty, tz, camX, viewRotY * 0.65, 0);
+					const ps = fov / Math.max(80, camDist + z * sc);
+					const px = cx + x * sc * ps;
+					const py = cy + y * sc * ps;
+					const r = Math.max(0.8, (2.8 + (1 - z) * 1.1) * ps);
+					ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(0.32 * alpha).toFixed(3)})`;
+					ctx.beginPath();
+					ctx.arc(px, py, r * 2.7, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.fillStyle = `rgba(${rc},${gc},${bc},${(0.90 * alpha).toFixed(3)})`;
+					ctx.beginPath();
+					ctx.arc(px, py, r, 0, Math.PI * 2);
+					ctx.fill();
+				}
+			}
+
+			ctx.globalCompositeOperation = 'source-over';
+		};
+
+		draw(0);
+		if (reduced || typeof window.requestAnimationFrame !== 'function') return;
+
+		let rafId = 0;
+		const loop = (ts) => {
+			try {
+				draw(ts);
+			} catch {
+				return;
+			}
+			rafId = window.requestAnimationFrame(loop);
+		};
+		rafId = window.requestAnimationFrame(loop);
+		window.addEventListener?.('unload', () => {
+			if (rafId && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(rafId);
+		});
+	}
+
+	/** Place the elapsed-time marker dot along the 240-deg horseshoe arc (-120deg..+120deg). */
+	function placeMarker(el, resetMs, key) {
+		if (!el) return;
+		const at = GC.windowElapsed(resetMs, key);
+		el.hidden = typeof at?.pct !== 'number';
+		if (!el.hidden) {
+			const deg = -120 + (at.pct / 100) * 240;
+			el.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+		}
+	}
+
+	/** Render one orbital arc gauge; true if a reading was available. */
+	function renderWindow(win, key) {
+		const row = document.getElementById(`${key}Row`);
+		const pctEl = document.getElementById(`${key}Pct`);
+		const valueEl = document.getElementById(`${key}Value`);
+		const fillEl = document.getElementById(`${key}Fill`);
+		const resetEl = document.getElementById(`${key}Reset`);
+		const markerEl = document.getElementById(`${key}Marker`);
+		const blank = (sub) => {
+			if (pctEl) pctEl.textContent = '\u2014';
+			valueEl.textContent = '\u2014';
+			resetEl.textContent = sub;
+			fillEl.style.strokeDasharray = `0 ${ARC_CIRC.toFixed(2)}`;
+			fillEl.classList.remove('caution', 'warn');
+			row.classList.add('item--stale');
+			markerEl.hidden = true;
+		};
+		if (!win || typeof win.utilization !== 'number') {
+			blank('Not reported yet');
+			return false;
+		}
+		win = GC.currentWindow(win, key);
+		const pct = Math.max(0, Math.min(100, win.utilization));
+		const rounded = Math.round(pct);
+		row.classList.remove('item--stale');
+		if (pctEl) pctEl.textContent = `${rounded}%`;
+		valueEl.textContent = `${rounded}% used`;
+		resetEl.textContent = formatReset(win.resets_at);
+		const filledLen = pct > 0 ? Math.max((pct / 100) * ARC_SWEEP, 5) : 0;
+		fillEl.style.strokeDasharray = `${filledLen.toFixed(2)} ${ARC_CIRC.toFixed(2)}`;
+		const level = GC.usageLevel(pct);
+		fillEl.classList.toggle('caution', level === 'caution');
+		fillEl.classList.toggle('warn', level === 'warn');
+		placeMarker(markerEl, Date.parse(win.resets_at), key);
+		return true;
+	}
+
+	const accountName = (snap) => snap?.email || `Account ${Number(snap?.account || 0) + 1}`;
+
+	// --- account picker ---------------------------------------------------------
+
+	const menu = () => document.getElementById('accountMenu');
+	const menuButton = () => document.getElementById('accountBtn');
+	const picking = () => Object.keys(accounts).length > 1;
+
+	function renderPicker() {
+		const chip = document.getElementById('plan');
+		chip.textContent = current?.plan || '';
+		chip.title = current?.plan || '';
+		chip.hidden = !current?.plan;
+		const row = document.getElementById('accountRow');
+		row.hidden = !current;
+		row.classList.toggle('account--single', !picking());
+		if (picking()) {
+			menuButton().setAttribute('aria-haspopup', 'menu');
+			menuButton().setAttribute('aria-expanded', String(!menu().hidden));
+		} else {
+			menuButton().removeAttribute('aria-haspopup');
+			menuButton().removeAttribute('aria-expanded');
+		}
+		if (row.hidden || !picking()) closeMenu(false);
+		if (row.hidden) return;
+		document.getElementById('accountName').textContent = accountName(current);
+		const list = Object.values(accounts).sort((a, b) => Number(a.account) - Number(b.account));
+		menu().replaceChildren(...list.map((snap) => {
+			const item = document.createElement('button');
+			item.type = 'button';
+			item.className = 'menu__item';
+			item.setAttribute('role', 'menuitemradio');
+			item.setAttribute('aria-checked', String(snap.account === current?.account));
+			item.dataset.account = snap.account;
+			const name = document.createElement('span');
+			name.className = 'menu__name';
+			name.textContent = accountName(snap);
+			const plan = document.createElement('span');
+			plan.className = 'menu__plan';
+			plan.textContent = snap.plan || '';
+			item.append(name, plan);
+			return item;
+		}));
+	}
+
+	function openMenu() {
+		menu().hidden = false;
+		menuButton().setAttribute('aria-expanded', 'true');
+		(menu().querySelector('[aria-checked="true"]') || menu().firstElementChild)?.focus();
+	}
+
+	function closeMenu(refocus) {
+		if (menu().hidden) return;
+		menu().hidden = true;
+		menuButton().setAttribute('aria-expanded', 'false');
+		if (refocus) menuButton().focus();
+	}
+
+	function pickAccount(account) {
+		if (!accounts[account]) return;
+		current = accounts[account];
+		Promise.resolve(storage.set({ [GC.POPUP_ACCOUNT_KEY]: account })).catch(() => {});
+		closeMenu(true);
+		if (panel === 'usage') render();
+		else renderPicker();
+	}
+
+	function wirePicker() {
+		menuButton().addEventListener('click', () => {
+			if (!picking()) return;
+			if (menu().hidden) openMenu();
+			else closeMenu(true);
+		});
+		menu().addEventListener('click', (e) => {
+			const item = e.target.closest('.menu__item');
+			if (item) pickAccount(item.dataset.account);
+		});
+		menu().addEventListener('keydown', (e) => {
+			if (e.key === 'Tab') {
+				e.preventDefault();
+				closeMenu(true);
+				return;
+			}
+			if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+			e.preventDefault();
+			const items = [...menu().children];
+			const at = items.indexOf(document.activeElement);
+			items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+		});
+		document.addEventListener('click', (e) => {
+			if (!document.getElementById('accountRow').contains(e.target)) closeMenu(false);
+		});
+	}
+
+	function setStatus(problem) {
+		const el = document.getElementById('stamp');
+		const parts = [];
+		if (problem) parts.push(problem);
+		if (current?.updatedAt) parts.push(formatStamp(current.updatedAt));
+		el.textContent = parts.join('. ');
+		el.classList.toggle('status--problem', Boolean(problem));
+		el.title = current?.account && current.account !== '0' ? `gemini.google.com/u/${current.account}` : '';
+	}
+
+	function render() {
+		const empty = document.getElementById('empty');
+		const content = document.getElementById('content');
+		renderPicker();
+		const showEmpty = () => {
+			empty.hidden = false;
+			content.hidden = true;
+			setStatus('');
+		};
+		if (!current) return showEmpty();
+
+		const hasSession = renderWindow(current.session, 'session');
+		const hasWeekly = renderWindow(current.weekly, 'weekly');
+		if (!hasSession && !hasWeekly) return showEmpty();
+
+		setStatus('');
+		empty.hidden = true;
+		content.hidden = false;
+	}
+
+	// --- refresh ----------------------------------------------------------------
+
+	async function requestHostAccess() {
+		try {
+			return !!(await globalThis.chrome?.permissions?.request({ origins: [`${GEMINI_ORIGIN}/*`] }));
+		} catch {
+			return false;
+		}
+	}
+
+	async function fetchUsage(account) {
+		const prefix = account && account !== '0' ? `/u/${account}` : '';
+		const page = await fetch(`${GEMINI_ORIGIN}${prefix}/app`, { credentials: 'include' });
+		if (!page.ok) throw new Error(String(page.status));
+		if (prefix && page.url && !new URL(page.url).pathname.startsWith(`${prefix}/`)) return { signedOut: true };
+		const html = await page.text();
+		const field = (name) => (html.match(new RegExp(`"${name}":"([^"]+)"`)) || [])[1] || '';
+		const at = field('SNlM0e');
+		if (!at) return { signedOut: true };
+		const query = new URLSearchParams({ rpcids: 'jSf9Qc', 'source-path': `${prefix}/usage`, bl: field('cfb2h'), 'f.sid': field('FdrFJe'), hl: 'en', rt: 'c' });
+		const res = await fetch(`${GEMINI_ORIGIN}${prefix}/_/BardChatUi/data/batchexecute?${query}`, {
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+			body: new URLSearchParams({ 'f.req': JSON.stringify([[['jSf9Qc', '[]', null, 'generic']]]), at }).toString()
+		});
+		if (!res.ok) throw new Error(String(res.status));
+		return { data: GC.batchAnswer(await res.text(), 'jSf9Qc'), email: GC.pageEmail(html) };
+	}
+
+	async function refresh() {
+		const button = document.getElementById('refresh');
+		if (button.getAttribute('aria-disabled') === 'true') return;
+		button.classList.add('icon--busy');
+		button.setAttribute('aria-disabled', 'true');
+		document.getElementById('content').setAttribute('aria-busy', 'true');
+		const account = /^\d{1,2}$/.test(current?.account) ? current.account : '0';
+		const say = (problem) => {
+			if (!current || current.account === account) setStatus(problem);
+		};
+		try {
+			if (!(await requestHostAccess())) {
+				say('Refreshing needs access to Gemini');
+				return;
+			}
+			const { signedOut, data, email } = await fetchUsage(account);
+			if (signedOut) {
+				say('Sign in to Gemini to refresh');
+				return;
+			}
+			const parsed = GC.parseUsage(data);
+			if (!parsed) throw new Error('no usage');
+			const fresh = { ...accounts[account], account, email, session: parsed.session, weekly: parsed.weekly, updatedAt: Date.now() };
+			await storage.set({ [GC.snapshotKey(account)]: fresh });
+			accounts[account] = fresh;
+			if (!current || current.account === account) current = fresh;
+			if (panel === 'usage') render();
+			else renderPicker();
+		} catch {
+			say("Couldn't refresh");
+		} finally {
+			button.classList.remove('icon--busy');
+			button.removeAttribute('aria-disabled');
+			document.getElementById('content').removeAttribute('aria-busy');
+		}
+	}
+
+	// --- panels -----------------------------------------------------------------
+
+	const PANELS = {
+		usage: { title: 'Orbit Cockpit' },
+		settings: { title: 'Workspace Settings', panel: 'settings', button: 'settingsBtn' },
+		feedback: { title: 'Send feedback', panel: 'feedback', button: 'feedbackBtn' }
+	};
+
+	let panel = 'usage';
+
+	function showPanel(name) {
+		const from = panel;
+		panel = PANELS[name] ? name : 'usage';
+		for (const [key, spec] of Object.entries(PANELS)) {
+			if (!spec.panel) continue;
+			document.getElementById(spec.panel).hidden = key !== panel;
+			document.getElementById(spec.button).setAttribute('aria-expanded', String(key === panel));
+		}
+		document.getElementById('title').textContent = PANELS[panel].title;
+		const onUsage = panel === 'usage';
+		const viewHead = document.getElementById('viewHead');
+		if (viewHead) viewHead.hidden = onUsage;
+		document.getElementById('back').hidden = onUsage;
+		const cockpit = document.getElementById('cockpit');
+		if (cockpit) cockpit.hidden = !onUsage;
+		document.getElementById('stamp').hidden = !onUsage;
+		if (onUsage) {
+			render();
+			if (from !== 'usage') document.getElementById(PANELS[from].button).focus();
+		} else {
+			document.getElementById('content').hidden = true;
+			document.getElementById('empty').hidden = true;
+			renderPicker();
+			document.querySelector(panel === 'feedback' ? '#feedbackText' : '#settings input')?.focus();
+		}
+	}
+
+	const togglePanel = (name) => showPanel(panel === name ? 'usage' : name);
+
+	async function describeBrowser() {
+		const ua = navigator.userAgent;
+		let name = 'Unknown browser';
+		try {
+			if (navigator.brave && (await navigator.brave.isBrave())) name = 'Brave';
+		} catch {
+			// not Brave
+		}
+		if (name === 'Unknown browser') {
+			if (/\bEdgA?\//.test(ua)) name = 'Edge';
+			else if (/\bOPR\//.test(ua)) name = 'Opera';
+			else if (/\bVivaldi\//.test(ua)) name = 'Vivaldi';
+			else if (/\bChrome\//.test(ua)) name = 'Chrome';
+		}
+		const version = (ua.match(/(?:Edg|OPR|Vivaldi|Chrome)\/(\d+)/) || [])[1];
+		const platforms = { Mac: 'macOS', Win: 'Windows', Linux: 'Linux', Android: 'Android', CrOS: 'ChromeOS' };
+		const key = (/(Mac|Win|Linux|Android|CrOS)/.exec(ua) || [])[1];
+		return [name, version, platforms[key] && `on ${platforms[key]}`].filter(Boolean).join(' ');
+	}
+
+	function runtimeVersion() {
+		try {
+			return globalThis.chrome?.runtime?.getManifest().version || 'unknown';
+		} catch {
+			return 'unknown';
+		}
+	}
+
+	const yn = (v) => (v ? 'yes' : 'no');
+
+	function diagLines(d) {
+		if (!d || typeof d !== 'object') return [];
+		const lines = [
+			`Gemini build: ${d.build || 'unknown'}, theme ${d.theme || 'unknown'}`,
+			`Layout: chip=${d.chip || 'none'}, export=${d.export || d.header || 'none'}, composer=${d.composer || 'none'}`,
+			`Shown: tokens=${yn(d.tokens)} usageRow=${yn(d.usageRow)} export=${yn(d.exportBtn)}`,
+			`Usage from: ${d.usageFrom || 'unknown'}`
+		];
+		if (Array.isArray(d.floating) && d.floating.length) lines.push(`Floating, no place found: ${d.floating.join(', ')}`);
+		if (Array.isArray(d.disabled) && d.disabled.length) lines.push(`Turned off in settings: ${d.disabled.join(', ')}`);
+		if (Array.isArray(d.errors) && d.errors.length) lines.push(`Errors: ${d.errors.join('; ')}`);
+		return lines;
+	}
+
+	async function openIssue() {
+		const description = document.getElementById('feedbackText').value.trim();
+		if (!description) return;
+		const diag = (await GC.storageGet(GC.DIAG_KEY))?.[GC.DIAG_KEY];
+		const facts = [
+			`Extension: ${runtimeVersion()}`,
+			`Browser: ${await describeBrowser()}`,
+			`Plan: ${current?.plan || diag?.plan || 'unknown'}`,
+			...(diag || current ? [] : ['Seen on gemini.google.com: no (no Gemini tab has reported since install or reload)']),
+			...diagLines(diag)
+		];
+		const cut = (text, n) => Array.from(text).slice(0, n).join('');
+		const build = (text) => `${ISSUES_URL}?title=${encodeURIComponent(cut(description.split('\n')[0], 70))}&body=${encodeURIComponent(`${text}\n\n---\n${facts.join('\n')}\n`)}`;
+		let sent = description;
+		let url = build(sent);
+		while (url.length > MAX_ISSUE_URL && sent.length > 1) {
+			sent = cut(sent, Math.floor(Array.from(sent).length * 0.9));
+			url = build(`${sent}\n\n[cut to fit the link; paste the rest from the extension's feedback box]`);
+		}
+		window.open(url, '_blank', 'noopener');
+		if (sent === description) {
+			document.getElementById('feedbackText').value = '';
+			storage.remove(DRAFT_KEY);
+		}
+		showPanel('usage');
+	}
+
+	function wireFeedback() {
+		const text = document.getElementById('feedbackText');
+		const send = document.getElementById('feedbackSend');
+		const sync = () => {
+			send.disabled = !text.value.trim();
+		};
+		GC.storageGet(DRAFT_KEY).then((items) => {
+			const draft = items?.[DRAFT_KEY];
+			if (typeof draft === 'string' && draft && !text.value) text.value = draft;
+			sync();
+		});
+		let saveTimer = null;
+		text.addEventListener('input', () => {
+			sync();
+			clearTimeout(saveTimer);
+			saveTimer = setTimeout(() => Promise.resolve(storage.set({ [DRAFT_KEY]: text.value })).catch(() => {}), 250);
+		});
+		sync();
+		send.addEventListener('click', openIssue);
+		document.getElementById('feedbackCancel').addEventListener('click', () => showPanel('usage'));
+		document.getElementById('feedbackBtn').addEventListener('click', () => togglePanel('feedback'));
+	}
+
+	// --- Direct Model & Thinking Level Deck + Workspace Settings ----------------
+
+	const CUSTOM_MODEL = '__custom__';
+
+	function wireSettings() {
+		const boxes = [...document.querySelectorAll('.opt input[data-key]')];
+		const modelListEl = document.getElementById('modelList');
+		const customEl = document.getElementById('defaultModelCustom');
+		const hintEl = document.getElementById('modelHint');
+		const thinkingGroupEl = document.getElementById('thinkingGroup');
+		const savePillEl = document.getElementById('savePill');
+		let savedDefaultModel = '';
+		let savedThinkingLevel = '';
+		let knownModels = [];
+		let customMode = false;
+		let savePillTimer = null;
+
+		const flashSaved = () => {
+			if (!savePillEl) return;
+			savePillEl.textContent = 'Saved';
+			savePillEl.classList.add('is-saved');
+			clearTimeout(savePillTimer);
+			savePillTimer = setTimeout(() => {
+				savePillEl.textContent = 'Auto-save';
+				savePillEl.classList.remove('is-saved');
+			}, 1400);
+		};
+
+		const buildNextSettings = (overrides = {}) => {
+			const next = {};
+			for (const other of boxes) next[other.dataset.key] = other.checked;
+			next.defaultModel = typeof overrides.defaultModel === 'string' ? overrides.defaultModel : savedDefaultModel;
+			next.defaultThinkingLevel = typeof overrides.defaultThinkingLevel === 'string' ? overrides.defaultThinkingLevel : savedThinkingLevel;
+			return next;
+		};
+
+		const renderThinkingButtons = () => {
+			if (!thinkingGroupEl) return;
+			const buttons = [...thinkingGroupEl.children];
+			for (const btn of buttons) {
+				const lvl = btn.dataset?.level || '';
+				const active = !savedThinkingLevel
+					? lvl === ''
+					: (GC.matchThinkingLevel ? GC.matchThinkingLevel(lvl, savedThinkingLevel) : lvl === savedThinkingLevel);
+				btn.setAttribute('aria-checked', String(active));
+			}
+		};
+
+		const renderModelDeck = () => {
+			if (!modelListEl) return;
+			const matchedKnown = savedDefaultModel
+				? knownModels.find((m) => m.toLowerCase() === savedDefaultModel.toLowerCase())
+				: '';
+			const isCustomActive = customMode || (Boolean(savedDefaultModel) && !matchedKnown);
+
+			const entries = [
+				{ value: '', label: 'Off' },
+				...knownModels.map((name) => ({ value: name, label: name })),
+				{ value: CUSTOM_MODEL, label: 'Custom\u2026' }
+			];
+
+			modelListEl.replaceChildren(...entries.map((entry) => {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'model-pill';
+				btn.setAttribute('role', 'radio');
+				btn.dataset.model = entry.value;
+				const checked = entry.value === CUSTOM_MODEL
+					? isCustomActive
+					: !isCustomActive && entry.value.toLowerCase() === (matchedKnown || '').toLowerCase();
+				btn.setAttribute('aria-checked', String(checked));
+
+				const orb = document.createElement('span');
+				orb.className = 'model-pill__orb';
+				orb.setAttribute('aria-hidden', 'true');
+				const label = document.createElement('span');
+				label.className = 'model-pill__label';
+				label.textContent = entry.label;
+				label.title = entry.label;
+				btn.append(orb, label);
+				return btn;
+			}));
+
+			if (customEl) {
+				customEl.hidden = !isCustomActive;
+				if (isCustomActive && savedDefaultModel && !matchedKnown && customEl.value !== savedDefaultModel) {
+					customEl.value = savedDefaultModel;
+				}
+			}
+			if (hintEl) hintEl.hidden = knownModels.length > 0;
+		};
+
+		const persistDefaultModel = (value) => {
+			const cleaned = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+			const prev = savedDefaultModel;
+			savedDefaultModel = cleaned;
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ defaultModel: cleaned }) }))
+				.then(() => { flashSaved(); })
+				.catch(() => {
+					savedDefaultModel = prev;
+					renderModelDeck();
+				});
+		};
+
+		const persistThinkingLevel = (value) => {
+			const parsed = value && GC.parseThinkingLevel ? GC.parseThinkingLevel(value)?.canonical || '' : '';
+			const prev = savedThinkingLevel;
+			savedThinkingLevel = parsed;
+			renderThinkingButtons();
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ defaultThinkingLevel: parsed }) }))
+				.then(() => { flashSaved(); })
+				.catch(() => {
+					savedThinkingLevel = prev;
+					renderThinkingButtons();
+				});
+		};
+
+		Promise.all([
+			GC.storageGet(GC.SETTINGS_KEY),
+			GC.KNOWN_MODELS_KEY ? GC.storageGet(GC.KNOWN_MODELS_KEY) : Promise.resolve(null)
+		]).then(([settingsItems, modelItems]) => {
+			const merged = { ...GC.SETTINGS_DEFAULTS, ...(settingsItems?.[GC.SETTINGS_KEY] || {}) };
+			for (const box of boxes) box.checked = merged[box.dataset.key] !== false;
+			savedDefaultModel = typeof merged.defaultModel === 'string' ? merged.defaultModel.trim() : '';
+			savedThinkingLevel = typeof merged.defaultThinkingLevel === 'string' && GC.parseThinkingLevel
+				? GC.parseThinkingLevel(merged.defaultThinkingLevel)?.canonical || ''
+				: '';
+
+			const rawModels = GC.KNOWN_MODELS_KEY ? modelItems?.[GC.KNOWN_MODELS_KEY] : null;
+			if (Array.isArray(rawModels)) {
+				knownModels = GC.cleanModelList ? GC.cleanModelList(rawModels) : rawModels.filter((m) => typeof m === 'string' && m.trim()).map((m) => m.trim());
+				// Self-heal polluted legacy storage entries from older builds immediately.
+				if (knownModels.length !== rawModels.length || knownModels.some((v, i) => v !== rawModels[i])) {
+					Promise.resolve(storage.set({ [GC.KNOWN_MODELS_KEY]: knownModels })).catch(() => {});
+				}
+			}
+			renderModelDeck();
+			renderThinkingButtons();
+		});
+
+		globalThis.chrome?.storage?.onChanged?.addListener?.((changes, area) => {
+			if (area !== 'local') return;
+			if (GC.KNOWN_MODELS_KEY && changes[GC.KNOWN_MODELS_KEY]) {
+				const raw = changes[GC.KNOWN_MODELS_KEY].newValue;
+				if (Array.isArray(raw)) {
+					knownModels = GC.cleanModelList ? GC.cleanModelList(raw) : raw.filter((m) => typeof m === 'string' && m.trim());
+					renderModelDeck();
+				}
+			}
+		});
+
+		for (const box of boxes) {
+			box.addEventListener('change', () => {
+				Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings() })).catch(() => { box.checked = !box.checked; });
+			});
+		}
+
+		if (modelListEl) {
+			modelListEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.model-pill') : e.target;
+				if (!btn || !('model' in (btn.dataset || {}))) return;
+				const chosen = btn.dataset.model;
+				if (chosen === CUSTOM_MODEL) {
+					customMode = true;
+					renderModelDeck();
+					if (customEl) {
+						customEl.focus?.();
+						if (customEl.value?.trim()) persistDefaultModel(customEl.value);
+					}
+				} else {
+					customMode = false;
+					if (customEl) customEl.value = '';
+					savedDefaultModel = chosen;
+					renderModelDeck();
+					persistDefaultModel(chosen);
+				}
+			});
+		}
+
+		if (customEl) {
+			let customTimer = null;
+			customEl.addEventListener('input', () => {
+				clearTimeout(customTimer);
+				customTimer = setTimeout(() => persistDefaultModel(customEl.value), 250);
+			});
+			customEl.addEventListener('change', () => {
+				clearTimeout(customTimer);
+				persistDefaultModel(customEl.value);
+			});
+		}
+
+		if (thinkingGroupEl) {
+			thinkingGroupEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
+				if (!btn || !('level' in (btn.dataset || {}))) return;
+				persistThinkingLevel(btn.dataset.level);
+			});
+		}
+
+		document.getElementById('settingsBtn').addEventListener('click', () => togglePanel('settings'));
+	}
+
+	const storage = GC.getStorage();
+	let current = null;
+	const accounts = {};
+	initOrbitBackdrop();
+	if (!storage) {
+		render();
+		return;
+	}
+
+	Promise.resolve(storage.get(null))
+		.then((items) => {
+			const forgotten = [];
+			for (const [key, snap] of Object.entries(items || {})) {
+				if (!key.startsWith(`${GC.SNAPSHOT_KEY}:`) || !/^\d{1,2}$/.test(snap?.account)) continue;
+				if (!(Date.now() - (snap.updatedAt || 0) < FORGET_ACCOUNT_MS)) forgotten.push(key);
+				else accounts[snap.account] = snap;
+			}
+			if (forgotten.length) Promise.resolve(storage.remove(forgotten)).catch(() => {});
+			current = accounts[items?.[GC.POPUP_ACCOUNT_KEY]]
+				|| Object.values(accounts).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0]
+				|| null;
+			render();
+		})
+		.catch(() => {
+			render();
+			setStatus("Couldn't read saved usage");
+		});
+
+	document.getElementById('back').addEventListener('click', () => showPanel('usage'));
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && !menu().hidden) {
+			e.preventDefault();
+			closeMenu(true);
+		} else if (e.key === 'Escape' && panel !== 'usage') {
+			e.preventDefault();
+			showPanel('usage');
+		}
+	});
+	document.getElementById('refresh').addEventListener('click', () => {
+		if (panel !== 'usage') showPanel('usage');
+		refresh();
+	});
+	wirePicker();
+	wireSettings();
+	wireFeedback();
+})();

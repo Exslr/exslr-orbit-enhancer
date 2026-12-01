@@ -1,0 +1,274 @@
+(() => {
+	'use strict';
+
+	const GC = (globalThis.GeminiCounter = globalThis.GeminiCounter || {});
+
+	/*
+	 * A Gemini turn, as `hNvQHb` returns it: positional arrays, no field names.
+	 * Read off real responses on 2026-10-18 (a one-line chat, a Deep Research
+	 * chat, a chat with two PDFs):
+	 *
+	 *   turn[0]        [conversationId, responseId]
+	 *   turn[2][0][0]  the prompt text
+	 *   turn[2][0][4][0][3]  uploaded files: [_, kind, name, ..., mime at 11]
+	 *   turn[3][0]     reply drafts; turn[3][3] is the id of the one on screen
+	 *     draft[0]     its id, draft[1][0] its text
+	 *     draft[30]    documents it made (Deep Research, Canvas): [id, _, title, _, text]
+	 *     draft[37][0][0]  its thinking summary
+	 *   turn[3][21]    model name as Gemini shows it ("3.1 Pro")
+	 *   turn[4][0]     epoch seconds
+	 *
+	 * Every read goes through `at`, so a moved field reads as missing, never throws.
+	 */
+	function at(value, ...path) {
+		let v = value;
+		for (const key of path) {
+			if (!Array.isArray(v)) return undefined;
+			v = v[key];
+		}
+		return v;
+	}
+
+	const str = (v) => (typeof v === 'string' ? v : '');
+
+	function parseTurn(turn) {
+		if (!Array.isArray(turn)) return null;
+		const prompt = at(turn, 2, 0);
+		const response = at(turn, 3);
+		const drafts = Array.isArray(at(response, 0)) ? response[0] : [];
+		const chosenId = at(response, 3);
+		const draft = drafts.find((d) => at(d, 0) === chosenId) || drafts[0];
+
+		const files = (at(prompt, 4, 0, 3) || []).filter(Array.isArray).map((f) => ({
+			name: str(f[2]) || 'file',
+			mime: str(f[11])
+		}));
+		const docs = (at(draft, 30) || []).filter(Array.isArray).map((d) => ({
+			title: str(d[2]) || 'Document',
+			text: str(d[4])
+		})).filter((d) => d.text);
+		const seconds = at(turn, 4, 0);
+
+		return {
+			id: str(at(turn, 0, 1)),
+			prompt: str(at(prompt, 0)),
+			files,
+			reply: str(at(draft, 1, 0)),
+			docs,
+			thinking: str(at(draft, 37, 0, 0)),
+			model: str(at(response, 21)),
+			createdAt: typeof seconds === 'number' && Number.isFinite(seconds) ? seconds * 1000 : null
+		};
+	}
+
+	/** The bridge's `{ turns }` (newest first) as parsed turns, oldest first. */
+	function parseConversation(data) {
+		const raw = Array.isArray(data?.turns) ? data.turns : [];
+		return raw.map(parseTurn).filter(Boolean).reverse();
+	}
+
+	// Inline placeholders where a document chip sits in the reply text; the document
+	// itself is in draft[30].
+	const CHIP = /https?:\/\/googleusercontent\.com\/immersive_entry_chip\/\d+/g;
+	const cleanReply = (text) => text.replace(CHIP, '').trim();
+
+	const IMAGE_MIME = /^image\//i;
+	const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|svg)$/i;
+	const isImageFile = (f) => IMAGE_MIME.test(f?.mime || '') || IMAGE_EXT.test(f?.name || '');
+
+	// Text that merely mentions a special token ("<|endoftext|>", common in chats
+	// about models) is counted as text; by default the tokenizer throws on it, and
+	// the whole message counted 0.
+	const AS_TEXT = { disallowedSpecial: new Set() };
+
+	function countTokens(text) {
+		const tokenizer = globalThis.GPTTokenizer_o200k_base;
+		if (typeof text !== 'string' || !text) return 0;
+		if (!tokenizer?.countTokens) {
+			GC.noteError?.('tokenizer', 'missing');
+			return 0;
+		}
+		try {
+			return tokenizer.countTokens(text, AS_TEXT);
+		} catch (e) {
+			GC.noteError?.('tokenizer', e);
+			return 0;
+		}
+	}
+
+	function countDraftTokens(text) {
+		if (typeof text !== 'string' || !text) return 0;
+		return countTokens(text);
+	}
+
+	// Per-turn token cache so repeated computeMetrics calls skip unchanged turns.
+	const MAX_TURN_CACHE = 2000;
+	const turnTokenCache = new Map();
+
+	function textFingerprint(s) {
+		if (!s) return '0';
+		const len = s.length;
+		if (len <= 96) return `${len}:${s}`;
+		const mid = len >> 1;
+		return `${len}:${s.slice(0, 32)}|${s.slice(mid - 16, mid + 16)}|${s.slice(-32)}`;
+	}
+
+	function turnCacheKey(id, prompt, reply, thinking, docs, files) {
+		const docsFp = docs.length ? `${docs.length}:${docs.map((d) => textFingerprint(typeof d?.text === 'string' ? d.text : '')).join(',')}` : '0';
+		const filesFp = files.length ? `${files.length}:${files.map((f) => `${f?.name || ''}/${f?.mime || ''}`).join(',')}` : '0';
+		return `${id}\0${textFingerprint(prompt)}\0${textFingerprint(reply)}\0${textFingerprint(thinking)}\0${docsFp}\0${filesFp}`;
+	}
+
+	function measureTurn(t) {
+		const id = typeof t.id === 'string' && t.id ? t.id : '';
+		const prompt = typeof t.prompt === 'string' ? t.prompt : '';
+		const reply = typeof t.reply === 'string' ? t.reply : '';
+		const thinking = typeof t.thinking === 'string' ? t.thinking : '';
+		const docs = Array.isArray(t.docs) ? t.docs : [];
+		const files = Array.isArray(t.files) ? t.files : [];
+
+		let key = '';
+		if (id) {
+			key = turnCacheKey(id, prompt, reply, thinking, docs, files);
+			const cached = turnTokenCache.get(key);
+			if (cached) {
+				turnTokenCache.delete(key);
+				turnTokenCache.set(key, cached);
+				return cached;
+			}
+		}
+
+		const promptTokens = countTokens(prompt);
+		const replyTokens = countTokens(cleanReply(reply));
+		let docsTokens = 0;
+		for (const d of docs) docsTokens += countTokens(typeof d?.text === 'string' ? d.text : '');
+		const thinkingTokens = countTokens(thinking);
+
+		let imageCount = 0;
+		let otherFileCount = 0;
+		for (const f of files) {
+			if (isImageFile(f)) imageCount++;
+			else otherFileCount++;
+		}
+
+		const measured = { promptTokens, replyTokens, docsTokens, thinkingTokens, imageCount, otherFileCount };
+		if (key && globalThis.GPTTokenizer_o200k_base?.countTokens) {
+			if (turnTokenCache.size >= MAX_TURN_CACHE) {
+				turnTokenCache.delete(turnTokenCache.keys().next().value);
+			}
+			turnTokenCache.set(key, measured);
+		}
+		return measured;
+	}
+
+	/**
+	 * What the model reads back on the next turn, as far as the page lets us see it:
+	 * every prompt, every reply, and the documents replies made. Thinking is left out
+	 * of `totalTokens` (it is a summary, and not sent back), as are uploaded files and
+	 * images (their content never reaches the page) and Gemini's own system prompt and
+	 * tools. Thinking tokens and attachment counts/estimates are reported separately
+	 * in `breakdown` and `attachments`.
+	 */
+	function computeMetrics(turns) {
+		const list = Array.isArray(turns) ? turns : [];
+		let promptTokens = 0;
+		let replyTokens = 0;
+		let docsTokens = 0;
+		let thinkingTokens = 0;
+		let imageCount = 0;
+		let otherFileCount = 0;
+		let latestModel = '';
+		const modelCounts = new Map();
+
+		for (const t of list) {
+			if (!t || typeof t !== 'object') continue;
+			const m = measureTurn(t);
+			promptTokens += m.promptTokens;
+			replyTokens += m.replyTokens;
+			docsTokens += m.docsTokens;
+			thinkingTokens += m.thinkingTokens;
+			imageCount += m.imageCount;
+			otherFileCount += m.otherFileCount;
+
+			const model = typeof t.model === 'string' ? t.model.trim() : '';
+			if (model) {
+				latestModel = model;
+				const prev = modelCounts.get(model) || 0;
+				modelCounts.delete(model);
+				modelCounts.set(model, prev + 1);
+			}
+		}
+
+		const totalTokens = promptTokens + replyTokens + docsTokens;
+		const imageEstimatedTokens = imageCount * (GC.IMAGE_TOKEN_ESTIMATE || 258);
+		const models = Array.from(modelCounts, ([name, count]) => ({ name, turns: count })).reverse();
+
+		return {
+			totalTokens,
+			turns: list.length,
+			breakdown: {
+				promptTokens,
+				replyTokens,
+				docsTokens,
+				thinkingTokens,
+				imageEstimatedTokens
+			},
+			attachments: {
+				imageCount,
+				otherFileCount,
+				totalFiles: imageCount + otherFileCount
+			},
+			models,
+			latestModel
+		};
+	}
+
+	/**
+	 * Merge two oldest-first turn arrays by `turn.id`. Incoming turns overwrite
+	 * matching cached turns in place, existing order is preserved for older turns,
+	 * and genuinely newer turns are appended at the end. Turns without an id are
+	 * preserved without colliding.
+	 */
+	function mergeTurns(cachedTurns, incomingTurns) {
+		const cached = Array.isArray(cachedTurns) ? cachedTurns.filter(Boolean) : [];
+		const incoming = Array.isArray(incomingTurns) ? incomingTurns.filter(Boolean) : [];
+		if (!cached.length) return incoming.slice();
+		if (!incoming.length) return cached.slice();
+
+		const incomingById = new Map();
+		for (const t of incoming) {
+			if (typeof t.id === 'string' && t.id) incomingById.set(t.id, t);
+		}
+
+		const out = [];
+		const seenIds = new Set();
+		const cachedRefs = new Set();
+
+		for (const t of cached) {
+			const id = typeof t.id === 'string' && t.id ? t.id : '';
+			if (id) {
+				if (seenIds.has(id)) continue;
+				seenIds.add(id);
+				out.push(incomingById.has(id) ? incomingById.get(id) : t);
+			} else {
+				cachedRefs.add(t);
+				out.push(t);
+			}
+		}
+
+		for (const t of incoming) {
+			const id = typeof t.id === 'string' && t.id ? t.id : '';
+			if (id) {
+				if (seenIds.has(id)) continue;
+				seenIds.add(id);
+				out.push(incomingById.get(id));
+			} else if (!cachedRefs.has(t)) {
+				out.push(t);
+			}
+		}
+
+		return out;
+	}
+
+	GC.conversation = { parseConversation, computeMetrics, cleanReply, countDraftTokens, mergeTurns };
+})();
