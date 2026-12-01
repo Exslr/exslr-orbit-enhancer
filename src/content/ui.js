@@ -269,9 +269,9 @@
 			y2: '0%'
 		});
 		grad.append(
-			svgEl('stop', { offset: '0%', 'stop-color': '#E44B15' }),
-			svgEl('stop', { offset: '60%', 'stop-color': '#F26426' }),
-			svgEl('stop', { offset: '100%', 'stop-color': '#FFA254' })
+			svgEl('stop', { offset: '0%', 'stop-color': '#00849A' }),
+			svgEl('stop', { offset: '58%', 'stop-color': '#00C8DC' }),
+			svgEl('stop', { offset: '100%', 'stop-color': '#2CF5FF' })
 		);
 		defs.appendChild(grad);
 		svg.appendChild(defs);

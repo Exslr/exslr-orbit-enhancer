@@ -83,8 +83,8 @@
 			&& window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 		const palettes = {
-			light: { p1: [242, 100, 38], p2: [255, 168, 98], p3: [96, 100, 112], core: [72, 74, 82] },
-			dark: { p1: [255, 107, 43], p2: [255, 174, 104], p3: [248, 232, 214], core: [255, 248, 240] }
+			light: { p1: [0, 184, 212], p2: [56, 232, 255], p3: [96, 100, 112], core: [72, 74, 82] },
+			dark: { p1: [0, 232, 226], p2: [120, 252, 248], p3: [215, 242, 248], core: [242, 254, 255] }
 		};
 
 		// Fibonacci geodesic sphere core (64 vertices for crisp 60fps inside 356px popup).
