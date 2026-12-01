@@ -376,17 +376,17 @@
 				for (let s = 0; s < rg.sats; s++) {
 					const headA = (s / rg.sats) * Math.PI * 2 + spin * 1.65 + idx * 1.1;
 					const dir = rg.sp >= 0 ? -1 : 1;
-					for (let tr = 8; tr >= 1; tr--) {
-						const a1 = headA + dir * tr * 0.048;
-						const a2 = headA + dir * (tr - 1) * 0.048;
+					for (let seg = 8; seg >= 1; seg--) {
+						const a1 = headA + dir * seg * 0.048;
+						const a2 = headA + dir * (seg - 1) * 0.048;
 						const [u1x, u1y, u1z] = rot3(Math.cos(a1) * R, 0, Math.sin(a1) * R, rg.tx, 0, rg.tz);
 						const [u2x, u2y, u2z] = rot3(Math.cos(a2) * R, 0, Math.sin(a2) * R, rg.tx, 0, rg.tz);
 						const [x1, y1, z1] = rot3(u1x, u1y, u1z, camX, viewRotY * 0.65, 0);
 						const [x2, y2, z2] = rot3(u2x, u2y, u2z, camX, viewRotY * 0.65, 0);
 						const p1 = fov / Math.max(80, camDist + z1 * sc);
 						const p2 = fov / Math.max(80, camDist + z2 * sc);
-						ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(((9 - tr) / 9) * (isDark ? 0.70 : 0.56) * alpha).toFixed(3)})`;
-						ctx.lineWidth = (9 - tr) * 0.30;
+						ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(((9 - seg) / 9) * (isDark ? 0.70 : 0.56) * alpha).toFixed(3)})`;
+						ctx.lineWidth = (9 - seg) * 0.30;
 						ctx.beginPath();
 						ctx.moveTo(cx + x1 * sc * p1, cy + y1 * sc * p1);
 						ctx.lineTo(cx + x2 * sc * p2, cy + y2 * sc * p2);
@@ -1025,8 +1025,8 @@
 			renderThinkingButtons();
 			renderThemeButtons();
 			renderLangButtons();
-			if (panel === 'usage') render();
-			else document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
+			if (panel === 'usage' && current) render();
+			else if (panel !== 'usage') document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
 		});
 
 		GC.extApi()?.storage?.onChanged?.addListener?.((changes, area) => {
