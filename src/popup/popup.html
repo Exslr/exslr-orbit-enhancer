@@ -144,12 +144,21 @@
 			<section class="glass-card model-deck" id="modelDeck" aria-label="Default model and thinking level">
 				<div class="card-head">
 					<span class="card-head__label">Default model</span>
-					<span class="save-pill" id="savePill">Auto-save</span>
+					<div class="card-head__actions">
+						<button type="button" class="scan-btn" id="scanModelsBtn" title="Scan available models from open Gemini tab" aria-label="Scan available models">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true">
+								<path d="M21 12a9 9 0 1 1-2.64-6.36" />
+								<polyline points="21 3 21 9 15 9" />
+							</svg>
+							<span>Scan</span>
+						</button>
+						<span class="save-pill" id="savePill">Auto-save</span>
+					</div>
 				</div>
 				<div class="model-list" id="modelList" role="radiogroup" aria-label="Default model for new chats"></div>
 				<input id="defaultModelCustom" class="field" type="text" maxlength="48"
 					placeholder="Custom model name (e.g. 4 Neon, Pro)" aria-label="Custom default model" hidden />
-				<p class="model-hint" id="modelHint" hidden>Open gemini.google.com to load available models automatically.</p>
+				<p class="model-hint" id="modelHint" hidden>Open gemini.google.com and click Scan to load all available models.</p>
 
 				<div class="card-divider" aria-hidden="true"></div>
 

@@ -383,6 +383,18 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			ctx.document.documentElement.dataset.theme === 'dark' &&
 			byId.themeGroup.children.find((b) => b.dataset.theme === 'dark')?.getAttribute('aria-checked') === 'true');
 	}
+	{
+		// Model hint stays visible when fewer than 2 models are known; Scan button dispatches gc:modelScan signal.
+		const { byId, saved } = await popup({ store: { ...twoAccounts(), 'gc:knownModels': ['Neon'] } });
+		t('shows modelHint when only 1 model is cached so users know they can scan', byId.modelHint.hidden === false);
+		byId.scanModelsBtn.click();
+		await settle(5);
+		t('clicking Scan writes gc:modelScan request to storage and shows scanning state',
+			typeof saved['gc:modelScan']?.req === 'number' &&
+			saved['gc:modelScan']?.done === 0 &&
+			byId.scanModelsBtn.classList.contains('is-scanning'),
+			JSON.stringify(saved['gc:modelScan']));
+	}
 
 	process.exit(report('popup'));
 })();

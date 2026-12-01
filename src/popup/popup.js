@@ -550,7 +550,7 @@
 
 	async function requestHostAccess() {
 		try {
-			return !!(await globalThis.chrome?.permissions?.request({ origins: [`${GEMINI_ORIGIN}/*`] }));
+			return !!(await GC.extApi()?.permissions?.request?.({ origins: [`${GEMINI_ORIGIN}/*`] }));
 		} catch {
 			return false;
 		}
@@ -675,7 +675,7 @@
 
 	function runtimeVersion() {
 		try {
-			return globalThis.chrome?.runtime?.getManifest().version || 'unknown';
+			return GC.extApi()?.runtime?.getManifest?.().version || 'unknown';
 		} catch {
 			return 'unknown';
 		}
@@ -759,22 +759,35 @@
 		const thinkingGroupEl = document.getElementById('thinkingGroup');
 		const themeGroupEl = document.getElementById('themeGroup');
 		const savePillEl = document.getElementById('savePill');
+		const scanBtnEl = document.getElementById('scanModelsBtn');
 		let savedDefaultModel = '';
 		let savedThinkingLevel = '';
 		let savedPopupTheme = currentPopupTheme;
 		let knownModels = [];
 		let customMode = false;
 		let savePillTimer = null;
+		let scanTimer = null;
+		let activeScanReq = 0;
 
-		const flashSaved = () => {
+		const flashPill = (label) => {
 			if (!savePillEl) return;
-			savePillEl.textContent = 'Saved';
+			savePillEl.textContent = label;
 			savePillEl.classList.add('is-saved');
 			clearTimeout(savePillTimer);
 			savePillTimer = setTimeout(() => {
 				savePillEl.textContent = 'Auto-save';
 				savePillEl.classList.remove('is-saved');
 			}, 1400);
+		};
+
+		const flashSaved = () => flashPill('Saved');
+
+		const finishScanUi = (synced = false) => {
+			clearTimeout(scanTimer);
+			scanTimer = null;
+			activeScanReq = 0;
+			scanBtnEl?.classList.remove('is-scanning');
+			if (synced) flashPill('Synced');
 		};
 
 		const buildNextSettings = (overrides = {}) => {
@@ -847,7 +860,7 @@
 					customEl.value = savedDefaultModel;
 				}
 			}
-			if (hintEl) hintEl.hidden = knownModels.length > 0;
+			if (hintEl) hintEl.hidden = knownModels.length >= 2;
 		};
 
 		const persistDefaultModel = (value) => {
@@ -915,16 +928,47 @@
 			renderThemeButtons();
 		});
 
-		globalThis.chrome?.storage?.onChanged?.addListener?.((changes, area) => {
+		GC.extApi()?.storage?.onChanged?.addListener?.((changes, area) => {
 			if (area !== 'local') return;
 			if (GC.KNOWN_MODELS_KEY && changes[GC.KNOWN_MODELS_KEY]) {
 				const raw = changes[GC.KNOWN_MODELS_KEY].newValue;
 				if (Array.isArray(raw)) {
 					knownModels = GC.cleanModelList ? GC.cleanModelList(raw) : raw.filter((m) => typeof m === 'string' && m.trim());
 					renderModelDeck();
+					if (activeScanReq) finishScanUi(true);
+				}
+			}
+			if (GC.MODEL_SCAN_KEY && changes[GC.MODEL_SCAN_KEY]) {
+				const scan = changes[GC.MODEL_SCAN_KEY].newValue;
+				if (activeScanReq && scan?.req === activeScanReq && scan.done) {
+					finishScanUi(true);
 				}
 			}
 		});
+
+		if (scanBtnEl && GC.MODEL_SCAN_KEY) {
+			scanBtnEl.addEventListener('click', () => {
+				const req = Date.now();
+				activeScanReq = req;
+				scanBtnEl.classList.add('is-scanning');
+				if (savePillEl) {
+					clearTimeout(savePillTimer);
+					savePillEl.textContent = 'Scanning\u2026';
+					savePillEl.classList.add('is-saved');
+				}
+				clearTimeout(scanTimer);
+				scanTimer = setTimeout(() => {
+					finishScanUi(false);
+					if (savePillEl) {
+						savePillEl.textContent = 'Auto-save';
+						savePillEl.classList.remove('is-saved');
+					}
+				}, 1800);
+				Promise.resolve(storage.set({ [GC.MODEL_SCAN_KEY]: { req, done: 0 } })).catch(() => {
+					finishScanUi(false);
+				});
+			});
+		}
 
 		for (const box of boxes) {
 			box.addEventListener('change', () => {

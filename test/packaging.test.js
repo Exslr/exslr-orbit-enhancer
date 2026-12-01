@@ -32,4 +32,19 @@ t('constants first', order[0] === 'src/content/constants.js');
 t('tokenizer before the counter', before('src/vendor/o200k_base.js', 'src/content/conversation.js'));
 t('main last', order[order.length - 1] === 'src/content/main.js');
 
+section('firefox manifest derivation');
+const { buildFirefoxManifest } = require('../scripts/firefox-manifest');
+const fx = buildFirefoxManifest(manifest);
+t('firefox manifest shares the exact version', fx.version === manifest.version, `${fx.version} vs ${manifest.version}`);
+t('firefox manifest drops minimum_chrome_version', !('minimum_chrome_version' in fx));
+t('firefox manifest sets gecko id, min version 128+, and zero data collection',
+	fx.browser_specific_settings?.gecko?.id === 'orbit@exslr.com' &&
+	fx.browser_specific_settings?.gecko?.strict_min_version === '128.0' &&
+	JSON.stringify(fx.browser_specific_settings?.gecko?.data_collection_permissions) === '{"required":["none"]}',
+	JSON.stringify(fx.browser_specific_settings));
+t('firefox manifest preserves least-privilege permissions and content scripts',
+	JSON.stringify(fx.permissions) === '["storage"]' &&
+	JSON.stringify(fx.optional_host_permissions) === '["https://gemini.google.com/*"]' &&
+	JSON.stringify(fx.content_scripts) === JSON.stringify(manifest.content_scripts));
+
 process.exit(report('packaging'));

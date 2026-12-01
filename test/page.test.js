@@ -507,14 +507,17 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		t('no hardcoded Argon or Flash-Lite models appear', !popText.includes('Argon') && !popText.includes('Flash-Lite'));
 	}
 	{
-		// Passive model & thinking-level discovery: never auto-clicks picker on load; discovers cleanly when user opens menu.
+		// Automatic one-time stealth model & thinking-level discovery when gc:knownModels is incomplete:
+		// probes once cleanly without leaving menu stuck open, caches results, and never re-clicks on subsequent ticks.
 		const { ctx, GC, chrome } = await page({ pathname: '/app' });
 		const overlay = new El('div').answers('.cdk-overlay-container');
 		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
 		picker.textContent = '4 Hydrogen Medium';
 		let pickerClicks = 0;
+		let sawStealthOnProbe = false;
 		picker.addEventListener('click', () => {
 			pickerClicks++;
+			sawStealthOnProbe = sawStealthOnProbe || ctx.document.documentElement.classList.contains('gc-stealth-switch');
 			if (overlay.children.length > 0) {
 				overlay.replaceChildren();
 				return;
@@ -530,26 +533,28 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			const t2 = new El('button').answers('[role="menuitemradio"]');
 			t2.textContent = 'High Extra thorough';
 			overlay.append(o1, o2, o3, t1, t2);
+			for (const fn of [...ctx.__observers]) fn([{ type: 'childList', target: overlay }]);
 		});
 		ctx.document.body.append(picker, overlay);
 		GC.main.tick();
 		for (let i = 0; i < 6; i++) await flush();
-		t('never auto-clicks the model picker on load when no default switch is configured',
-			pickerClicks === 0 && !ctx.document.documentElement.classList.contains('gc-stealth-switch'),
-			`clicks=${pickerClicks}`);
-		// User manually opens Gemini's model picker -> passive scan captures all models & thinking levels.
-		picker.click();
-		ctx.document.fire('click', { target: picker });
-		GC.main.tick();
-		for (let i = 0; i < 6; i++) await flush();
 		const st = GC.main.readState();
-		t('passively discovers all live models and thinking levels into storage when menu opens',
+		t('runs a single stealth probe on load when known models are incomplete and closes overlay cleanly',
+			sawStealthOnProbe && overlay.children.length === 0 && !ctx.document.documentElement.classList.contains('gc-stealth-switch'),
+			`stealth=${sawStealthOnProbe}, overlayLen=${overlay.children.length}, clicks=${pickerClicks}`);
+		t('discovers all live models and thinking levels into storage without manual user click',
 			st.availableModels.join(',') === 'Auto,4 Hydrogen,4 Neon' &&
 			st.availableThinkingLevels.includes('Low') &&
 			st.availableThinkingLevels.includes('High') &&
 			Array.isArray(chrome._store['gc:knownModels']) &&
 			chrome._store['gc:knownModels'].join(',') === 'Auto,4 Hydrogen,4 Neon',
 			`${JSON.stringify(st.availableModels)} | ${JSON.stringify(st.availableThinkingLevels)}`);
+		const clicksAfterFirstProbe = pickerClicks;
+		GC.main.tick();
+		GC.main.tick();
+		t('never re-clicks the picker on subsequent ticks once models are discovered',
+			pickerClicks === clicksAfterFirstProbe,
+			`${pickerClicks} vs ${clicksAfterFirstProbe}`);
 	}
 	{
 		// Async Angular-style overlay close animation during default-model switch: holds gc-stealth-switch until pane unmounts and closes via backdrop without double-toggling picker.
@@ -1051,10 +1056,13 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			`${JSON.stringify(st.availableModels)} | ${JSON.stringify(st.availableThinkingLevels)}`);
 	}
 	{
-		// Passive discovery: opening Gemini never clicks the model picker when no switch is needed.
+		// Cached knownModels: opening Gemini never clicks the model picker when models are cached and no switch is needed.
 		const { ctx, GC } = await page({
 			pathname: '/app',
-			store: { 'gc:settings': { defaultModel: '4 Neon', defaultThinkingLevel: '' } }
+			store: {
+				'gc:knownModels': ['Auto', '4 Hydrogen', '4 Neon'],
+				'gc:settings': { defaultModel: '4 Neon', defaultThinkingLevel: '' }
+			}
 		});
 		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
 		picker.textContent = 'Neon';
@@ -1064,7 +1072,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		GC.main.tick();
 		GC.main.tick();
 		await new Promise((r) => setTimeout(r, 80));
-		t('never clicks the model picker on page load when current model already matches defaultModel', clicks === 0, String(clicks));
+		t('never clicks the model picker on page load when known models are cached and current model matches defaultModel', clicks === 0, String(clicks));
 	}
 	{
 		// Popover <gem-menu> closes cleanly via hidePopover() and expands collapsed Thinking level submenu.
@@ -1349,6 +1357,78 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			st.availableThinkingLevels.join(',') === 'Low,Medium,High' &&
 			chrome._store['gc:knownModels']?.join(',') === 'Auto,4 Hydrogen,4 Neon',
 			`clicks=${pickerClicks} | models=${JSON.stringify(st.availableModels)} | thinking=${JSON.stringify(st.availableThinkingLevels)}`);
+	}
+	{
+		// Real-DOM regression #5:
+		// Forced stealth re-scan (triggered by popup Scan button) opens popover="manual" <gem-menu>,
+		// discovers newly added models, closes cleanly via outside click without calling hidePopover(),
+		// and releases gc-stealth-switch.
+		const { ctx, GC, chrome } = await page({
+			pathname: '/app',
+			store: { 'gc:knownModels': ['Auto', '4 Hydrogen'] }
+		});
+		const popoverHost = new El('div').answers('.cdk-overlay-popover', '[popover="manual"]');
+		popoverHost.className = 'cdk-overlay-popover';
+		popoverHost.setAttribute('popover', 'manual');
+		let manualHideCalls = 0;
+		popoverHost.hidePopover = () => { manualHideCalls++; };
+		const modeMenu = new El('gem-menu').answers('gem-menu[data-test-id="gem-mode-menu"]', '#ng-menu-rescan');
+		modeMenu.setAttribute('id', 'ng-menu-rescan');
+		modeMenu.setAttribute('data-test-id', 'gem-mode-menu');
+		modeMenu.setAttribute('data-visible', 'false');
+		const mkItem = (lText, sText) => {
+			const it = new El('gem-menu-item').answers('gem-menu-item', '[role="menuitemradio"]');
+			const l = new El('span').answers('.label');
+			l.className = 'label';
+			l.textContent = lText;
+			const s = new El('div').answers('.sublabel');
+			s.className = 'sublabel';
+			s.textContent = sText;
+			it.append(l, s);
+			return it;
+		};
+		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
+		picker.setAttribute('aria-controls', 'ng-menu-rescan');
+		picker.setAttribute('aria-expanded', 'false');
+		picker.textContent = 'Hydrogen';
+		let pickerClicks = 0;
+		picker.addEventListener('click', () => {
+			pickerClicks++;
+			if (modeMenu.getAttribute('data-visible') === 'true') {
+				modeMenu.setAttribute('data-visible', 'false');
+				picker.setAttribute('aria-expanded', 'false');
+				return;
+			}
+			modeMenu.replaceChildren(
+				mkItem('Auto', 'Adapts to your needs'),
+				mkItem('Everyday help', '4 Hydrogen'),
+				mkItem('Deeper analysis', '4 Neon')
+			);
+			modeMenu.setAttribute('data-visible', 'true');
+			picker.setAttribute('aria-expanded', 'true');
+			for (const fn of [...ctx.__observers]) fn([{ type: 'attributes', attributeName: 'data-visible', target: modeMenu }]);
+		});
+		// Angular CDK closes popover="manual" menus on outside document.body click.
+		ctx.document.body.addEventListener('click', () => {
+			if (modeMenu.getAttribute('data-visible') === 'true') {
+				modeMenu.setAttribute('data-visible', 'false');
+				picker.setAttribute('aria-expanded', 'false');
+			}
+		});
+		popoverHost.append(modeMenu);
+		ctx.document.body.append(picker, popoverHost);
+		let doneCount = 0;
+		GC.main.probeModels({ force: true, onDone: (n) => { doneCount = n; } });
+		const finished = await waitFor(() =>
+			doneCount === 3 &&
+			modeMenu.getAttribute('data-visible') === 'false' &&
+			!ctx.document.documentElement.classList.contains('gc-stealth-switch'), 1000);
+		t('forced stealth re-scan discovers newly added model, closes popover="manual" cleanly without hidePopover, and finishes stealth',
+			finished &&
+			pickerClicks === 1 &&
+			manualHideCalls === 0 &&
+			chrome._store['gc:knownModels']?.join(',') === 'Auto,4 Hydrogen,4 Neon',
+			`fin=${finished}, clicks=${pickerClicks}, hide=${manualHideCalls}, models=${JSON.stringify(chrome._store['gc:knownModels'])}`);
 	}
 
 	section('floating dot-rail outline (GC.outline.ChatOutline)');

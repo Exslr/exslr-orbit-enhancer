@@ -737,6 +737,43 @@ body[data-panel='feedback'] .orbit-canvas {
 	color: var(--muted);
 }
 
+.card-head__actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.scan-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 20px;
+	padding: 0 8px;
+	border: none;
+	border-radius: 9999px;
+	background: var(--glass-soft);
+	color: var(--muted);
+	font: inherit;
+	font-size: 10.5px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color 180ms ease, color 180ms ease;
+}
+
+.scan-btn:hover {
+	background: var(--accent-soft);
+	color: var(--accent-chip-text);
+}
+
+.scan-btn.is-scanning {
+	background: var(--accent-soft);
+	color: var(--accent-chip-text);
+}
+
+.scan-btn.is-scanning svg {
+	animation: gc-spin 0.75s linear infinite;
+}
+
 .save-pill {
 	padding: 2px 8px;
 	border-radius: 9999px;

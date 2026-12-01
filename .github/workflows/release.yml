@@ -90,35 +90,42 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Chromium only (Chrome, Edge, Brave, Opera, Vivaldi, Arc): there is no
-      # Firefox build of this extension.
+      # Build both Chromium (Chrome, Edge, Brave, Opera, Vivaldi, Arc) and Firefox (128+)
+      # packages from the same source tree; the Firefox manifest is derived from manifest.json.
       - name: Build Artifacts
         run: |
           set -euo pipefail
-          mkdir -p dist/chrome
+          mkdir -p dist/chrome dist/firefox
           cp -r src icons manifest.json LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/chrome/
           (cd dist/chrome && zip -r "../../exslr-orbit-chrome-${TAG}.zip" *)
+
+          cp -r src icons LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/firefox/
+          node scripts/firefox-manifest.js dist/firefox/manifest.json
+          (cd dist/firefox && zip -r "../../exslr-orbit-firefox-${TAG}.zip" *)
 
       - name: Check the artifacts are sane
         run: |
           set -euo pipefail
-          ZIP="exslr-orbit-chrome-${TAG}.zip"
-          test -s "$ZIP" || { echo "::error::$ZIP is missing or empty"; exit 1; }
-          # Tests, node_modules, screenshots and design sources must never reach a
-          # published zip.
-          if unzip -l "$ZIP" | grep -qE "node_modules|/test/|img/|design/"; then
-            echo "::error::a non-extension directory leaked into the artifact"
-            exit 1
-          fi
-          # Publishing a zip whose manifest disagrees with the tag would be worse
-          # than failing the release.
-          unzip -p "$ZIP" manifest.json |
-            jq -e --arg v "${TAG#v}" '.version == $v' > /dev/null
+          CHROME_ZIP="exslr-orbit-chrome-${TAG}.zip"
+          FIREFOX_ZIP="exslr-orbit-firefox-${TAG}.zip"
+          for ZIP in "$CHROME_ZIP" "$FIREFOX_ZIP"; do
+            test -s "$ZIP" || { echo "::error::$ZIP is missing or empty"; exit 1; }
+            # Tests, build scripts, node_modules, screenshots and design sources must never reach a published zip.
+            if unzip -l "$ZIP" | grep -qE "node_modules|/test/|scripts/|img/|design/"; then
+              echo "::error::a non-extension directory leaked into $ZIP"
+              exit 1
+            fi
+            # Publishing a zip whose manifest disagrees with the tag would be worse than failing the release.
+            unzip -p "$ZIP" manifest.json |
+              jq -e --arg v "${TAG#v}" '.version == $v' > /dev/null
+          done
+          unzip -p "$FIREFOX_ZIP" manifest.json |
+            jq -e '.browser_specific_settings.gecko.id == "orbit@exslr.com" and .browser_specific_settings.gecko.strict_min_version == "128.0" and (.minimum_chrome_version == null)' > /dev/null
 
       - name: Record checksums
         run: |
           set -euo pipefail
-          sha256sum exslr-orbit-chrome-*.zip | tee SHA256SUMS.txt
+          sha256sum exslr-orbit-chrome-*.zip exslr-orbit-firefox-*.zip | tee SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
@@ -127,6 +134,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: |
             exslr-orbit-chrome-*.zip
+            exslr-orbit-firefox-*.zip
             SHA256SUMS.txt
           generate_release_notes: true
 

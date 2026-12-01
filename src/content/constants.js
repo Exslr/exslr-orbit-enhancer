@@ -71,6 +71,7 @@
 	GC.SETTINGS_KEY = 'gc:settings';
 	GC.KNOWN_MODELS_KEY = 'gc:knownModels';
 	GC.KNOWN_THINKING_KEY = 'gc:knownThinkingLevels';
+	GC.MODEL_SCAN_KEY = 'gc:modelScan';
 	GC.DIAG_KEY = 'gc:diag';
 	// One usage reading per signed-in account, `gc:usageSnapshot:1` for `/u/1`.
 	GC.SNAPSHOT_KEY = 'gc:usageSnapshot';
@@ -80,9 +81,18 @@
 
 	// This file is also loaded by the popup, so what both sides need lives here once.
 
+	// Cross-browser WebExtension namespace: Firefox exposes Promise-native `browser`, Chromium exposes `chrome`.
+	GC.extApi = () => {
+		try {
+			return globalThis.browser || globalThis.chrome || null;
+		} catch {
+			return null;
+		}
+	};
+
 	GC.getStorage = () => {
 		try {
-			return globalThis.chrome?.storage?.local || null;
+			return GC.extApi()?.storage?.local || null;
 		} catch {
 			return null;
 		}

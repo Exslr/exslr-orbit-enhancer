@@ -378,6 +378,11 @@
 	let defaultSwitchTimer = null;
 	let cancelDefaultSwitch = null;
 	let liveMenuScanned = false;
+	let knownModelsLoaded = false;
+	let probingModels = false;
+	let probeCompletedForVisit = false;
+	let probeAttempts = 0;
+	let cancelModelProbe = null;
 	let pendingUsageRefresh = false;
 	let pendingConversationRefresh = false;
 	const rolloverHandled = { session: null, weekly: null };
@@ -438,33 +443,37 @@
 	}
 
 	async function loadKnownModels() {
-		if (!GC.KNOWN_MODELS_KEY) return;
-		const stored = (await GC.storageGet(GC.KNOWN_MODELS_KEY))?.[GC.KNOWN_MODELS_KEY];
-		if (Array.isArray(stored)) {
-			const cleaned = (GC.cleanModelList ? GC.cleanModelList([...availableModels, ...stored]) : stored).slice(0, AVAILABLE_MODELS_MAX);
-			const differsFromStored = cleaned.length !== stored.length || cleaned.some((v, i) => v !== stored[i]);
-			const differsFromLocal = cleaned.length !== availableModels.length || cleaned.some((v, i) => v !== availableModels[i]);
-			if (differsFromLocal) {
-				availableModels.length = 0;
-				availableModels.push(...cleaned);
-			}
-			// Self-heal polluted legacy lists immediately in storage.
-			if (differsFromStored) {
-				lastPersistedModels = '';
-				persistKnownModels();
-			} else {
-				lastPersistedModels = JSON.stringify(availableModels);
-			}
-		}
-		if (GC.KNOWN_THINKING_KEY) {
-			const storedThinking = (await GC.storageGet(GC.KNOWN_THINKING_KEY))?.[GC.KNOWN_THINKING_KEY];
-			if (Array.isArray(storedThinking)) {
-				for (const raw of storedThinking) {
-					const parsed = GC.parseThinkingLevel ? GC.parseThinkingLevel(raw) : null;
-					if (parsed && !availableThinkingLevels.includes(parsed.canonical)) availableThinkingLevels.push(parsed.canonical);
+		try {
+			if (!GC.KNOWN_MODELS_KEY) return;
+			const stored = (await GC.storageGet(GC.KNOWN_MODELS_KEY))?.[GC.KNOWN_MODELS_KEY];
+			if (Array.isArray(stored)) {
+				const cleaned = (GC.cleanModelList ? GC.cleanModelList([...availableModels, ...stored]) : stored).slice(0, AVAILABLE_MODELS_MAX);
+				const differsFromStored = cleaned.length !== stored.length || cleaned.some((v, i) => v !== stored[i]);
+				const differsFromLocal = cleaned.length !== availableModels.length || cleaned.some((v, i) => v !== availableModels[i]);
+				if (differsFromLocal) {
+					availableModels.length = 0;
+					availableModels.push(...cleaned);
 				}
-				lastPersistedThinking = JSON.stringify(availableThinkingLevels);
+				// Self-heal polluted legacy lists immediately in storage.
+				if (differsFromStored) {
+					lastPersistedModels = '';
+					persistKnownModels();
+				} else {
+					lastPersistedModels = JSON.stringify(availableModels);
+				}
 			}
+			if (GC.KNOWN_THINKING_KEY) {
+				const storedThinking = (await GC.storageGet(GC.KNOWN_THINKING_KEY))?.[GC.KNOWN_THINKING_KEY];
+				if (Array.isArray(storedThinking)) {
+					for (const raw of storedThinking) {
+						const parsed = GC.parseThinkingLevel ? GC.parseThinkingLevel(raw) : null;
+						if (parsed && !availableThinkingLevels.includes(parsed.canonical)) availableThinkingLevels.push(parsed.canonical);
+					}
+					lastPersistedThinking = JSON.stringify(availableThinkingLevels);
+				}
+			}
+		} finally {
+			knownModelsLoaded = true;
 		}
 	}
 
@@ -785,6 +794,249 @@
 		}
 	}
 
+	function abortModelProbe() {
+		if (cancelModelProbe) {
+			const cancel = cancelModelProbe;
+			cancelModelProbe = null;
+			cancel();
+		}
+	}
+
+	function probeModelOptions({ force = false, onDone = null } = {}) {
+		const notifyDone = () => {
+			if (typeof onDone === 'function') {
+				try {
+					onDone(availableModels.length);
+				} catch {
+					// Ignore callback errors.
+				}
+			}
+		};
+		if (document.hidden || isReplyBusy() || defaultSwitching || probingModels) {
+			if (force) notifyDone();
+			return;
+		}
+		if (!force) {
+			if (!knownModelsLoaded || liveMenuScanned || probeCompletedForVisit || availableModels.length >= 2) return;
+		}
+		if (!GC.DOM.MODEL_PICKER) {
+			if (force) notifyDone();
+			return;
+		}
+
+		const picker = findModelPicker();
+		if (!picker) {
+			if (!force) {
+				probeAttempts++;
+				if (probeAttempts >= 10) probeCompletedForVisit = true;
+			} else {
+				notifyDone();
+			}
+			return;
+		}
+
+		// If Gemini already mounted <gem-menu> in the DOM (even while closed), read passively with zero clicks.
+		const preScan = scanMenuNodes();
+		if (!force && preScan.modelItems.length >= 2) {
+			syncModelInfo();
+			probeCompletedForVisit = true;
+			return;
+		}
+
+		// If the user currently has the model menu open, just read passively and never close their menu.
+		if (isModeMenuCurrentlyOpen(picker)) {
+			syncModelInfo();
+			probeCompletedForVisit = true;
+			notifyDone();
+			return;
+		}
+
+		probingModels = true;
+		probeCompletedForVisit = true;
+		let settled = false;
+		let doneNotified = false;
+		let observer = null;
+		let fallbackTimer = null;
+		let closeFallbackTimer = null;
+		let cancelOverlayWait = null;
+		let failsafeTimer = null;
+
+		const finishNotify = () => {
+			if (doneNotified) return;
+			doneNotified = true;
+			notifyDone();
+		};
+
+		const clearProbeTimers = () => {
+			if (observer) {
+				try {
+					observer.disconnect();
+				} catch {
+					// Ignore observer teardown errors.
+				}
+				observer = null;
+			}
+			clearTimeout(fallbackTimer);
+			fallbackTimer = null;
+			clearTimeout(closeFallbackTimer);
+			closeFallbackTimer = null;
+			if (cancelOverlayWait) {
+				cancelOverlayWait();
+				cancelOverlayWait = null;
+			}
+			clearTimeout(failsafeTimer);
+			failsafeTimer = null;
+		};
+
+		const dismissProbeMenu = ({ syncFallback = false } = {}) => {
+			if (!hasOverlayContent()) return;
+			const hasGemMenu = !!findModeMenu(picker);
+			try {
+				closeModelMenu(picker, { allowPickerToggle: syncFallback || !hasGemMenu });
+			} catch {
+				// Ignore close errors.
+			}
+			if (!syncFallback && hasGemMenu && isModeMenuCurrentlyOpen(picker)) {
+				clearTimeout(closeFallbackTimer);
+				closeFallbackTimer = setTimeout(() => {
+					closeFallbackTimer = null;
+					if (isModeMenuCurrentlyOpen(picker)) {
+						try {
+							picker?.click?.();
+						} catch {
+							// Ignore fallback toggle errors.
+						}
+					}
+				}, CLOSE_FALLBACK_DELAY_MS);
+			}
+		};
+
+		const releaseProbeStealth = () => {
+			if (cancelOverlayWait) {
+				cancelOverlayWait();
+				cancelOverlayWait = null;
+			}
+			clearTimeout(closeFallbackTimer);
+			closeFallbackTimer = null;
+			clearTimeout(failsafeTimer);
+			failsafeTimer = null;
+			setStealthSwitch(false);
+			probingModels = false;
+			if (cancelModelProbe === cancel) cancelModelProbe = null;
+			finishNotify();
+		};
+
+		const cancel = () => {
+			if (!settled) {
+				settled = true;
+				clearProbeTimers();
+				dismissProbeMenu({ syncFallback: true });
+			} else {
+				clearProbeTimers();
+			}
+			setStealthSwitch(false);
+			probingModels = false;
+			if (cancelModelProbe === cancel) cancelModelProbe = null;
+			finishNotify();
+		};
+		cancelModelProbe = cancel;
+
+		const finishProbeNow = ({ closeMenu = false } = {}) => {
+			if (settled) return;
+			settled = true;
+			clearProbeTimers();
+			if (closeMenu) dismissProbeMenu({ syncFallback: true });
+			setStealthSwitch(false);
+			probingModels = false;
+			if (cancelModelProbe === cancel) cancelModelProbe = null;
+			finishNotify();
+		};
+
+		failsafeTimer = setTimeout(() => {
+			failsafeTimer = null;
+			if (!settled) {
+				finishProbeNow({ closeMenu: true });
+			} else {
+				releaseProbeStealth();
+			}
+		}, DEFAULT_SWITCH_FAILSAFE_MS);
+
+		const tryCollect = () => {
+			if (settled) return;
+			if (document.hidden || isReplyBusy()) {
+				finishProbeNow({ closeMenu: true });
+				return;
+			}
+			if (!isModeMenuCurrentlyOpen(picker)) return;
+			const { nodes, modelItems, thinkingItems } = scanMenuNodes();
+			const hasInteractable = modelItems.some((m) => m.interactable) ||
+				thinkingItems.some((th) => th.interactable) ||
+				!!findThinkingSubmenuTrigger(nodes, { onlyInteractable: true });
+			if (!hasInteractable) return;
+
+			settled = true;
+			if (observer) {
+				try {
+					observer.disconnect();
+				} catch {
+					// Ignore observer teardown errors.
+				}
+				observer = null;
+			}
+			clearTimeout(fallbackTimer);
+			fallbackTimer = null;
+
+			syncModelInfo();
+			dismissProbeMenu({ syncFallback: false });
+			focusComposer();
+			clearTimeout(failsafeTimer);
+			failsafeTimer = null;
+			if (hasOverlayContent()) {
+				failsafeTimer = setTimeout(() => {
+					failsafeTimer = null;
+					releaseProbeStealth();
+				}, DEFAULT_SWITCH_FAILSAFE_MS);
+				cancelOverlayWait = waitForOverlayClear(releaseProbeStealth);
+			} else {
+				releaseProbeStealth();
+			}
+		};
+
+		if (typeof MutationObserver === 'function' && document.body) {
+			try {
+				observer = new MutationObserver(() => {
+					tryCollect();
+				});
+				observer.observe(document.body, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					attributeFilter: ['data-visible', 'aria-expanded', 'aria-checked', 'style', 'class']
+				});
+			} catch {
+				observer = null;
+			}
+		}
+
+		setStealthSwitch(true);
+		try {
+			picker.click?.();
+		} catch {
+			finishProbeNow({ closeMenu: false });
+			return;
+		}
+
+		const scheduleFallback = (step) => {
+			if (settled || step >= DEFAULT_SWITCH_FALLBACK_DELAYS.length) return;
+			fallbackTimer = setTimeout(() => {
+				fallbackTimer = null;
+				tryCollect();
+				if (!settled) scheduleFallback(step + 1);
+			}, DEFAULT_SWITCH_FALLBACK_DELAYS[step]);
+		};
+		scheduleFallback(0);
+	}
+
 	function hasDefaultPreference() {
 		return !!(defaultModel || defaultThinkingLevel);
 	}
@@ -833,6 +1085,7 @@
 			return;
 		}
 
+		abortModelProbe();
 		defaultSwitching = true;
 		const hadMenuOpen = isModeMenuCurrentlyOpen(picker);
 		let settled = false;
@@ -1667,8 +1920,23 @@
 		applySettingsState((await GC.storageGet(GC.SETTINGS_KEY))?.[GC.SETTINGS_KEY]);
 	}
 
-	globalThis.chrome?.storage?.onChanged?.addListener?.((changes, area) => {
-		if (area === 'local' && changes[GC.SETTINGS_KEY]) applySettingsState(changes[GC.SETTINGS_KEY].newValue);
+	GC.extApi()?.storage?.onChanged?.addListener?.((changes, area) => {
+		if (area !== 'local') return;
+		if (changes[GC.SETTINGS_KEY]) applySettingsState(changes[GC.SETTINGS_KEY].newValue);
+		if (GC.MODEL_SCAN_KEY && changes[GC.MODEL_SCAN_KEY]) {
+			const req = changes[GC.MODEL_SCAN_KEY].newValue;
+			if (req && req.req && !req.done && !document.hidden) {
+				probeModelOptions({
+					force: true,
+					onDone: (count) => {
+						const storage = GC.getStorage();
+						if (storage) {
+							Promise.resolve(storage.set({ [GC.MODEL_SCAN_KEY]: { req: req.req, done: Date.now(), count } })).catch(() => {});
+						}
+					}
+				});
+			}
+		}
 	});
 
 	// --- diagnostics ----------------------------------------------------------
@@ -1713,6 +1981,7 @@
 
 		if (!document.hidden) {
 			if (!defaultSwitchTimer) maybeApplyDefaultModel();
+			if (!defaultSwitching && !defaultSwitchTimer) probeModelOptions();
 			syncDraftTokens();
 			if (checkReplyState) checkReplyState();
 			ui.tick();
@@ -1764,6 +2033,7 @@
 		handleReplyEnd,
 		refreshUsage,
 		applyDefaultModel: maybeApplyDefaultModel,
+		probeModels: probeModelOptions,
 		readState: () => ({
 			usage: usageState,
 			seeded: usageIsSeeded,
