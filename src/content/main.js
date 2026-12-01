@@ -336,11 +336,7 @@
 	let defaultSwitching = false;
 	let defaultSwitchTimer = null;
 	let cancelDefaultSwitch = null;
-	let menuProbedThisLoad = false;
-	let probeAttempts = 0;
 	let liveMenuScanned = false;
-	let probeSwitching = false;
-	let cancelModelProbe = null;
 	let pendingUsageRefresh = false;
 	let pendingConversationRefresh = false;
 	const rolloverHandled = { session: null, weekly: null };
@@ -448,7 +444,6 @@
 		if (nextThinking) rememberThinkingLevels([nextThinking]);
 		if (modelItems.length >= 2) {
 			liveMenuScanned = true;
-			menuProbedThisLoad = true;
 			rememberModels(modelItems.map((m) => m.name), { replace: true });
 		} else {
 			if (pickerState.model && !liveMenuScanned) rememberModels([pickerState.model]);
@@ -477,6 +472,24 @@
 		return score >= 1 && Array.from(String(target || '')).some((ch) => ch.codePointAt(0) > 127);
 	}
 
+	function isElementVisible(el) {
+		if (!el) return false;
+		if (el.hidden) return false;
+		if (el.getAttribute?.('data-visible') === 'false' || el.getAttribute?.('aria-hidden') === 'true') return false;
+		if (typeof el.matches === 'function') {
+			try {
+				if (el.matches(':popover-open')) return true;
+			} catch {
+				// Ignore unsupported :popover-open selector in minimal harnesses.
+			}
+		}
+		if (typeof el.getBoundingClientRect === 'function') {
+			const rect = el.getBoundingClientRect();
+			if (rect && (rect.width > 0 || rect.height > 0)) return true;
+		}
+		return el.getAttribute?.('data-visible') === 'true';
+	}
+
 	function hasOverlayContent() {
 		const picker = findModelPicker();
 		if (picker?.getAttribute?.('aria-expanded') === 'true') return true;
@@ -484,6 +497,7 @@
 		if (modeMenu) {
 			if (modeMenu.getAttribute?.('data-visible') === 'true') return true;
 			if (modeMenu.getAttribute?.('data-visible') === 'false') return false;
+			return isElementVisible(modeMenu);
 		}
 		if (readModelOptionNodes().length > 0) return true;
 		const overlay = GC.DOM.OVERLAY_CONTAINER && document.querySelector?.(GC.DOM.OVERLAY_CONTAINER);
@@ -524,34 +538,82 @@
 
 	function closeModelMenu(picker) {
 		if (!hasOverlayContent()) return;
+		const modeMenu = findModeMenu(picker);
+
+		// 1. Composed Escape keydown across activeElement, menu, and document (handles Shadow DOM & Angular CDK).
+		try {
+			const KeyEvent = globalThis.KeyboardEvent;
+			if (typeof KeyEvent === 'function') {
+				const init = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, composed: true };
+				const targets = [document.activeElement, modeMenu, document].filter(Boolean);
+				const seen = new Set();
+				for (const target of targets) {
+					if (seen.has(target)) continue;
+					seen.add(target);
+					target.dispatchEvent?.(new KeyEvent('keydown', init));
+				}
+			}
+		} catch {
+			// Fall through to popover/backdrop/outside-click dismissal.
+		}
+		if (!hasOverlayContent()) return;
+
+		// 2. Native HTML Popover API (Gemini's <gem-menu> / .cdk-overlay-popover).
+		const popovers = [];
+		if (modeMenu) popovers.push(modeMenu);
+		if (typeof document.querySelectorAll === 'function') {
+			try {
+				for (const p of document.querySelectorAll('.cdk-overlay-popover:popover-open, [popover]:popover-open')) {
+					popovers.push(p);
+				}
+			} catch {
+				// Ignore unsupported :popover-open selector in non-browser harnesses.
+			}
+		}
+		for (const p of popovers) {
+			try {
+				if (typeof p.hidePopover === 'function') p.hidePopover();
+			} catch {
+				// Element may not currently be an open popover.
+			}
+		}
+		if (!hasOverlayContent()) return;
+
+		// 3. Click any CDK overlay backdrop and verify dismissal.
 		const backdrop = typeof document.querySelector === 'function'
 			? document.querySelector('.cdk-overlay-backdrop')
 			: null;
 		if (backdrop) {
 			try {
 				backdrop.click?.();
-				return;
 			} catch {
-				// Fall through to Escape / picker toggle.
+				// Fall through to outside click / picker toggle.
 			}
+			if (!hasOverlayContent()) return;
 		}
-		const modeMenu = findModeMenu(picker);
-		try {
-			const KeyEvent = globalThis.KeyboardEvent;
-			if (typeof KeyEvent === 'function') {
-				const target = modeMenu || document;
-				target?.dispatchEvent?.(new KeyEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+
+		// 4. Outside pointerdown/mousedown/click on document.body for Angular outside-click listeners.
+		if (document.body) {
+			try {
+				const PtrEvent = globalThis.PointerEvent;
+				if (typeof PtrEvent === 'function') {
+					document.body.dispatchEvent?.(new PtrEvent('pointerdown', { bubbles: true, cancelable: true, composed: true }));
+				}
+				const MseEvent = globalThis.MouseEvent;
+				if (typeof MseEvent === 'function') {
+					document.body.dispatchEvent?.(new MseEvent('mousedown', { bubbles: true, cancelable: true, composed: true }));
+				}
+				document.body.click?.();
+			} catch {
+				// Ignore synthetic event errors in restricted harnesses.
 			}
-		} catch {
-			// Fallback to toggling the picker button below.
+			if (!hasOverlayContent()) return;
 		}
-		if (modeMenu) {
-			if (modeMenu.getAttribute?.('data-visible') === 'true' || picker?.getAttribute?.('aria-expanded') === 'true') {
-				picker?.click?.();
-			}
-			return;
+
+		// 5. Final fallback: toggle the picker only if the menu is genuinely still open.
+		if (isModeMenuCurrentlyOpen(picker)) {
+			picker?.click?.();
 		}
-		if (readModelOptionNodes().length > 0) picker?.click?.();
 	}
 
 	function pickBestOption(items, target) {
@@ -580,6 +642,30 @@
 			if (GC.matchThinkingLevel(item.canonical, target)) return item.el;
 		}
 		return null;
+	}
+
+	function findThinkingSubmenuTrigger(nodes) {
+		for (const el of nodes || []) {
+			if (isThinkingSubmenuTrigger(el)) return el;
+		}
+		return null;
+	}
+
+	function triggerSubmenuOpen(el) {
+		if (!el) return;
+		try {
+			const PtrEvent = globalThis.PointerEvent;
+			if (typeof PtrEvent === 'function') {
+				el.dispatchEvent?.(new PtrEvent('pointerenter', { bubbles: true, composed: true }));
+			}
+			const MseEvent = globalThis.MouseEvent;
+			if (typeof MseEvent === 'function') {
+				el.dispatchEvent?.(new MseEvent('mouseenter', { bubbles: true, composed: true }));
+			}
+			el.click?.();
+		} catch {
+			// Ignore submenu trigger errors.
+		}
 	}
 
 	function setStealthSwitch(active) {
@@ -653,6 +739,7 @@
 			const vis = modeMenu.getAttribute?.('data-visible');
 			if (vis === 'true') return true;
 			if (vis === 'false') return false;
+			return isElementVisible(modeMenu);
 		}
 		return readModelOptionNodes().length > 0;
 	}
@@ -662,7 +749,6 @@
 		if (!hasDefaultPreference() || currentConversationId || defaultAppliedForVisit || defaultSwitching) return;
 		if (document.hidden || isReplyBusy()) return;
 		if (!GC.DOM.MODEL_PICKER) return;
-		abortModelProbe();
 
 		const picker = findModelPicker();
 		if (!picker) {
@@ -783,7 +869,6 @@
 		// Hard failsafe: guarantees .cdk-overlay-container can NEVER remain hidden.
 		failsafeTimer = setTimeout(() => {
 			if (!settled) {
-				menuProbedThisLoad = true;
 				finishNow({ markApplied: true, closeMenu: true });
 			} else {
 				releaseStealth();
@@ -799,7 +884,6 @@
 			const { nodes, modelItems, checkedThinking } = scanMenuNodes();
 			if (nodes.length === 0) return;
 
-			menuProbedThisLoad = true;
 			settled = true;
 			if (observer) {
 				try {
@@ -845,15 +929,32 @@
 					return false;
 				};
 
-				// If the menu stayed open (or we only needed thinking level), click it right now.
+				const expandThinkingSubmenuAndSelect = () => {
+					const latest = scanMenuNodes();
+					const trigger = findThinkingSubmenuTrigger(latest.nodes);
+					if (!trigger) return false;
+					triggerSubmenuOpen(trigger);
+					thinkingTimer = setTimeout(() => {
+						thinkingTimer = null;
+						applyThinkingStep();
+						if (!defaultAppliedForVisit) completeAfterSelection(true);
+					}, THINKING_FOLLOWUP_DELAY_MS);
+					return true;
+				};
+
+				// If the thinking options are already rendered, click the target right now.
 				if (applyThinkingStep()) return;
+
+				// If the menu stayed open with a collapsed "Thinking level >" submenu, expand it now.
+				if (!clickedModel && expandThinkingSubmenuAndSelect()) return;
 
 				// If clicking the model closed or re-rendered the menu, re-probe once briefly under stealth.
 				if (clickedModel) {
 					thinkingTimer = setTimeout(() => {
 						thinkingTimer = null;
 						if (applyThinkingStep()) return;
-						if (readModelOptionNodes().length === 0 && !hadMenuOpen) {
+						if (expandThinkingSubmenuAndSelect()) return;
+						if (!isModeMenuCurrentlyOpen(picker) && !hadMenuOpen) {
 							try {
 								picker.click?.();
 							} catch {
@@ -862,8 +963,9 @@
 							}
 							thinkingTimer = setTimeout(() => {
 								thinkingTimer = null;
-								applyThinkingStep();
-								if (!defaultAppliedForVisit) completeAfterSelection(true);
+								if (applyThinkingStep()) return;
+								if (expandThinkingSubmenuAndSelect()) return;
+								completeAfterSelection(true);
 							}, THINKING_FOLLOWUP_DELAY_MS);
 							return;
 						}
@@ -871,15 +973,10 @@
 					}, THINKING_FOLLOWUP_DELAY_MS);
 					return;
 				}
-
-				if (clickedModel) {
-					completeAfterSelection(false);
-					return;
-				}
 			}
 
 			if (clickedModel) {
-				completeAfterSelection(false);
+				completeAfterSelection(true);
 				return;
 			}
 
@@ -940,162 +1037,6 @@
 		}
 	}
 
-	function abortModelProbe() {
-		if (cancelModelProbe) {
-			const cancel = cancelModelProbe;
-			cancelModelProbe = null;
-			cancel();
-		}
-	}
-
-	/**
-	 * Silently probe Gemini's model picker once per page load under opacity:0 stealth so
-	 * the popup always lists live selectable models and thinking levels automatically
-	 * without requiring the user to click Gemini's dropdown first.
-	 */
-	function maybeProbeModelOptions() {
-		if (menuProbedThisLoad || probeSwitching || defaultSwitching) return;
-		if (document.hidden || isReplyBusy() || !GC.DOM.MODEL_PICKER) return;
-		// If a default preference is pending on a new chat, let maybeApplyDefaultModel scan it in one pass.
-		if (hasDefaultPreference() && !currentConversationId && !defaultAppliedForVisit) return;
-
-		const picker = findModelPicker();
-		if (!picker) return;
-
-		// If the menu is already open, scan directly without touching the picker.
-		if (readModelOptionNodes().length > 0) {
-			syncModelInfo();
-			menuProbedThisLoad = true;
-			return;
-		}
-
-		probeAttempts++;
-		if (probeAttempts >= 2) menuProbedThisLoad = true;
-		probeSwitching = true;
-		let settled = false;
-		let observer = null;
-		let fallbackTimer = null;
-		let cancelOverlayWait = null;
-		let failsafeTimer = null;
-
-		const clearAll = () => {
-			if (observer) {
-				try {
-					observer.disconnect();
-				} catch {
-					// Ignore teardown errors.
-				}
-				observer = null;
-			}
-			clearTimeout(fallbackTimer);
-			fallbackTimer = null;
-			if (cancelOverlayWait) {
-				cancelOverlayWait();
-				cancelOverlayWait = null;
-			}
-			clearTimeout(failsafeTimer);
-			failsafeTimer = null;
-		};
-
-		const release = () => {
-			clearAll();
-			setStealthSwitch(false);
-			probeSwitching = false;
-			if (cancelModelProbe === cancel) cancelModelProbe = null;
-		};
-
-		const finish = (closeMenu) => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(failsafeTimer);
-			failsafeTimer = null;
-			if (observer) {
-				try {
-					observer.disconnect();
-				} catch {
-					// Ignore teardown errors.
-				}
-				observer = null;
-			}
-			clearTimeout(fallbackTimer);
-			fallbackTimer = null;
-			if (closeMenu) {
-				try {
-					closeModelMenu(picker);
-				} catch {
-					// Ignore close errors.
-				}
-			}
-			focusComposer();
-			cancelOverlayWait = waitForOverlayClear(release);
-		};
-
-		const cancel = () => {
-			if (!settled) {
-				settled = true;
-				try {
-					closeModelMenu(picker);
-				} catch {
-					// Ignore close errors.
-				}
-			}
-			release();
-		};
-		cancelModelProbe = cancel;
-
-		failsafeTimer = setTimeout(() => {
-			if (!settled) {
-				syncModelInfo();
-				finish(true);
-			} else {
-				release();
-			}
-		}, DEFAULT_SWITCH_FAILSAFE_MS);
-
-		const tryRead = () => {
-			if (settled) return;
-			if (document.hidden || isReplyBusy()) {
-				finish(true);
-				return;
-			}
-			const { modelItems } = scanMenuNodes();
-			// Wait until at least 2 model options are rendered so a partially hydrated menu never closes early.
-			if (modelItems.length < 2) return;
-			menuProbedThisLoad = true;
-			syncModelInfo();
-			finish(true);
-		};
-
-		if (typeof MutationObserver === 'function' && document.body) {
-			try {
-				observer = new MutationObserver(() => {
-					tryRead();
-				});
-				observer.observe(document.body, { childList: true, subtree: true });
-			} catch {
-				observer = null;
-			}
-		}
-
-		setStealthSwitch(true);
-		try {
-			picker.click?.();
-		} catch {
-			release();
-			return;
-		}
-
-		const scheduleFallback = (step) => {
-			if (settled || step >= DEFAULT_SWITCH_FALLBACK_DELAYS.length) return;
-			fallbackTimer = setTimeout(() => {
-				fallbackTimer = null;
-				tryRead();
-				if (!settled) scheduleFallback(step + 1);
-			}, DEFAULT_SWITCH_FALLBACK_DELAYS[step]);
-		};
-		scheduleFallback(0);
-	}
-
 	function scheduleModelCheck() {
 		clearTimeout(modelCheckTimer);
 		clearTimeout(modelCheckFollowupTimer);
@@ -1117,10 +1058,7 @@
 			const hitPicker = GC.DOM.MODEL_PICKER && el.closest(GC.DOM.MODEL_PICKER);
 			const hitOption = (GC.DOM.MODEL_OPTION && el.closest(GC.DOM.MODEL_OPTION)) ||
 				(GC.DOM.MODE_MENU && el.closest(GC.DOM.MODE_MENU));
-			if ((hitPicker || hitOption) && !probeSwitching && !defaultSwitching) {
-				abortModelProbe();
-			}
-			if (hitOption && !defaultSwitching && !probeSwitching) {
+			if (hitOption && !defaultSwitching) {
 				// Respect a manual model selection on a new chat and never override it.
 				clearDefaultSwitchTimer();
 				defaultAppliedForVisit = true;
@@ -1473,7 +1411,6 @@
 		const previous = currentConversationId;
 		currentConversationId = getConversationId();
 		abortDefaultSwitch();
-		abortModelProbe();
 		if (!currentConversationId) {
 			defaultAppliedForVisit = false;
 			defaultApplyAttempts = 0;
@@ -1512,13 +1449,11 @@
 			defaultThinkingLevel = parsedThinking;
 			if (hasDefaultPreference() && !currentConversationId) {
 				abortDefaultSwitch();
-				abortModelProbe();
 				defaultAppliedForVisit = false;
 				defaultApplyAttempts = 0;
 				maybeApplyDefaultModel();
 			} else if (!hasDefaultPreference()) {
 				abortDefaultSwitch();
-				abortModelProbe();
 			}
 		}
 	}
@@ -1573,7 +1508,6 @@
 
 		if (!document.hidden) {
 			if (!defaultSwitchTimer) maybeApplyDefaultModel();
-			if (!menuProbedThisLoad && !defaultSwitching) maybeProbeModelOptions();
 			syncDraftTokens();
 			if (checkReplyState) checkReplyState();
 			ui.tick();

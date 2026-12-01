@@ -1041,6 +1041,70 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			st.availableThinkingLevels.includes('High'),
 			`${JSON.stringify(st.availableModels)} | ${JSON.stringify(st.availableThinkingLevels)}`);
 	}
+	{
+		// Passive discovery: opening Gemini never clicks the model picker when no switch is needed.
+		const { ctx, GC } = await page({
+			pathname: '/app',
+			store: { 'gc:settings': { defaultModel: '4 Neon', defaultThinkingLevel: '' } }
+		});
+		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
+		picker.textContent = 'Neon';
+		let clicks = 0;
+		picker.addEventListener('click', () => { clicks++; });
+		ctx.document.body.appendChild(picker);
+		GC.main.tick();
+		GC.main.tick();
+		await new Promise((r) => setTimeout(r, 80));
+		t('never clicks the model picker on page load when current model already matches defaultModel', clicks === 0, String(clicks));
+	}
+	{
+		// Popover <gem-menu> closes cleanly via hidePopover() and expands collapsed Thinking level submenu.
+		const { ctx, GC } = await page({
+			pathname: '/app',
+			store: { 'gc:settings': { defaultModel: '4 Neon', defaultThinkingLevel: 'High' } }
+		});
+		const modeMenu = new El('gem-menu').answers('gem-menu[data-test-id="gem-mode-menu"]', '#gem-mode-menu-test');
+		modeMenu.setAttribute('id', 'gem-mode-menu-test');
+		modeMenu._rect = { width: 0, height: 0 };
+		let hidePopoverCalls = 0;
+		modeMenu.hidePopover = () => {
+			hidePopoverCalls++;
+			modeMenu._rect = { width: 0, height: 0 };
+		};
+		const subMenu = new El('gem-menu').answers('#thinking-sub-test');
+		subMenu.setAttribute('id', 'thinking-sub-test');
+		let pickedThinking = '';
+		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
+		picker.setAttribute('aria-controls', 'gem-mode-menu-test');
+		picker.textContent = 'Neon';
+		picker.addEventListener('click', () => {
+			modeMenu._rect = { width: 220, height: 280 };
+			const optNeon = new El('gem-menu-item').answers('gem-menu-item');
+			optNeon.setAttribute('aria-checked', 'true');
+			optNeon.textContent = 'Deeper analysis\n4 Neon';
+			const trigger = new El('gem-menu-item').answers('gem-menu-item');
+			trigger.setAttribute('value', 'thinking_level');
+			trigger.setAttribute('aria-haspopup', 'true');
+			trigger.setAttribute('aria-controls', 'thinking-sub-test');
+			trigger.textContent = 'Thinking level';
+			trigger.addEventListener('click', () => {
+				const highItem = new El('gem-menu-item').answers('gem-menu-item');
+				highItem.textContent = 'High';
+				highItem.addEventListener('click', () => {
+					pickedThinking = 'High';
+					highItem.setAttribute('aria-checked', 'true');
+				});
+				subMenu.replaceChildren(highItem);
+			});
+			modeMenu.replaceChildren(optNeon, trigger);
+			for (const fn of [...ctx.__observers]) fn([{ type: 'childList', target: modeMenu }]);
+		});
+		ctx.document.body.append(picker, modeMenu, subMenu);
+		GC.main.tick();
+		t('expands collapsed Thinking level submenu, selects target, and closes Popover menu via hidePopover',
+			await waitFor(() => pickedThinking === 'High' && hidePopoverCalls >= 1 && !ctx.document.documentElement.classList.contains('gc-stealth-switch'), 1000),
+			`picked=${pickedThinking}, hidePopover=${hidePopoverCalls}, stealth=${ctx.document.documentElement.classList.contains('gc-stealth-switch')}`);
+	}
 
 	section('floating dot-rail outline (GC.outline.ChatOutline)');
 	{
