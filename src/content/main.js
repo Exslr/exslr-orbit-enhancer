@@ -579,17 +579,17 @@
 		}
 		if (!hasOverlayContent()) return;
 
-		// 3. Click any CDK overlay backdrop and verify dismissal.
+		// 3. Click any CDK overlay backdrop (return immediately so async CDK close animations are never double-toggled).
 		const backdrop = typeof document.querySelector === 'function'
 			? document.querySelector('.cdk-overlay-backdrop')
 			: null;
 		if (backdrop) {
 			try {
 				backdrop.click?.();
+				return;
 			} catch {
 				// Fall through to outside click / picker toggle.
 			}
-			if (!hasOverlayContent()) return;
 		}
 
 		// 4. Outside pointerdown/mousedown/click on document.body for Angular outside-click listeners.

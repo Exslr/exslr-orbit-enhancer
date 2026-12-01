@@ -507,14 +507,14 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		t('no hardcoded Argon or Flash-Lite models appear', !popText.includes('Argon') && !popText.includes('Flash-Lite'));
 	}
 	{
-		// Automatic silent model & thinking-level discovery on load without any user click.
+		// Passive model & thinking-level discovery: never auto-clicks picker on load; discovers cleanly when user opens menu.
 		const { ctx, GC, chrome } = await page({ pathname: '/app' });
 		const overlay = new El('div').answers('.cdk-overlay-container');
 		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
 		picker.textContent = '4 Hydrogen Medium';
-		let sawStealthProbe = false;
+		let pickerClicks = 0;
 		picker.addEventListener('click', () => {
-			sawStealthProbe = sawStealthProbe || ctx.document.documentElement.classList.contains('gc-stealth-switch');
+			pickerClicks++;
 			if (overlay.children.length > 0) {
 				overlay.replaceChildren();
 				return;
@@ -530,27 +530,33 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			const t2 = new El('button').answers('[role="menuitemradio"]');
 			t2.textContent = 'High Extra thorough';
 			overlay.append(o1, o2, o3, t1, t2);
-			for (const fn of [...ctx.__observers]) fn([{ type: 'childList', target: overlay }]);
 		});
 		ctx.document.body.append(picker, overlay);
 		GC.main.tick();
 		for (let i = 0; i < 6; i++) await flush();
+		t('never auto-clicks the model picker on load when no default switch is configured',
+			pickerClicks === 0 && !ctx.document.documentElement.classList.contains('gc-stealth-switch'),
+			`clicks=${pickerClicks}`);
+		// User manually opens Gemini's model picker -> passive scan captures all models & thinking levels.
+		picker.click();
+		ctx.document.fire('click', { target: picker });
+		GC.main.tick();
+		for (let i = 0; i < 6; i++) await flush();
 		const st = GC.main.readState();
-		t('auto-probes picker silently under gc-stealth-switch on load without user click', sawStealthProbe);
-		t('auto-discovers all live models and thinking levels into storage',
+		t('passively discovers all live models and thinking levels into storage when menu opens',
 			st.availableModels.join(',') === 'Auto,4 Hydrogen,4 Neon' &&
 			st.availableThinkingLevels.includes('Low') &&
 			st.availableThinkingLevels.includes('High') &&
 			Array.isArray(chrome._store['gc:knownModels']) &&
 			chrome._store['gc:knownModels'].join(',') === 'Auto,4 Hydrogen,4 Neon',
 			`${JSON.stringify(st.availableModels)} | ${JSON.stringify(st.availableThinkingLevels)}`);
-		t('closes menu and clears gc-stealth-switch cleanly after auto-probe',
-			overlay.children.length === 0 &&
-			await waitFor(() => !ctx.document.documentElement.classList.contains('gc-stealth-switch'), 500));
 	}
 	{
-		// Async Angular-style overlay close animation: holds gc-stealth-switch until pane unmounts and closes via backdrop without double-toggling picker.
-		const { ctx, GC } = await page({ pathname: '/app' });
+		// Async Angular-style overlay close animation during default-model switch: holds gc-stealth-switch until pane unmounts and closes via backdrop without double-toggling picker.
+		const { ctx, GC } = await page({
+			pathname: '/app',
+			store: { 'gc:settings': { defaultModel: 'Nonexistent Tier' } }
+		});
 		const overlay = new El('div').answers('.cdk-overlay-container');
 		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
 		picker.textContent = '4 Hydrogen';
@@ -586,8 +592,11 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		// - Reads Auto from .label and 4 Hydrogen / 4 Neon from .sublabel
 		// - Excludes upsell/locked 4 Carbon (data-mode-id="upsell_*" + lock icon)
 		// - Extracts Low/Medium/High and active aria-checked="true" thinking level from nested submenu
-		// - Skips hidden 0x0 picker
-		const { ctx, GC, chrome } = await page({ pathname: '/app' });
+		// - Skips hidden 0x0 picker when switching defaultModel
+		const { ctx, GC, chrome } = await page({
+			pathname: '/app',
+			store: { 'gc:settings': { defaultModel: '4 Neon' } }
+		});
 		const hiddenPicker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
 		hiddenPicker._rect = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
 		hiddenPicker.textContent = 'Hidden';
@@ -673,7 +682,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		GC.main.tick();
 		for (let i = 0; i < 6; i++) await flush();
 		const st = GC.main.readState();
-		t('skips hidden 0x0 picker and probes the visible picker', clickedVisible);
+		t('skips hidden 0x0 picker and opens the visible picker when switching defaultModel', clickedVisible);
 		t('extracts exact available models from <gem-menu> while excluding locked upsell 4 Carbon and dialog Not now',
 			st.availableModels.join(',') === 'Auto,4 Hydrogen,4 Neon' &&
 			!st.availableModels.includes('4 Carbon') &&
