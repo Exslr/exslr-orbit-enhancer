@@ -30,10 +30,15 @@
 	const DEFAULT_SWITCH_SETTLE_MS = 250;
 	const STEALTH_SWITCH_CLASS = 'gc-stealth-switch';
 	const DEFAULT_SWITCH_FAILSAFE_MS = 600;
+	const DEFAULT_SWITCH_MULTI_STEP_FAILSAFE_MS = 1000;
 	const STEALTH_CLOSE_DELAY_MS = 45;
 	const STEALTH_OVERLAY_POLL_MS = 25;
 	const STEALTH_OVERLAY_WAIT_MAX_MS = 450;
+	const POST_SELECT_CLOSE_GRACE_MS = 90;
+	const CLOSE_FALLBACK_DELAY_MS = 60;
 	const THINKING_FOLLOWUP_DELAY_MS = 45;
+	const THINKING_POLL_MS = 30;
+	const THINKING_SUBMENU_WAIT_MAX_MS = 240;
 	// Fallback poll steps (cumulative: 40ms, 120ms, 250ms, 450ms) when MutationObserver does not fire.
 	const DEFAULT_SWITCH_FALLBACK_DELAYS = [40, 80, 130, 200];
 
@@ -288,6 +293,41 @@
 		});
 	}
 
+	function isNodeHidden(el) {
+		let cur = el;
+		while (cur && cur !== document.body && cur !== document.documentElement) {
+			if (cur.hidden === true) return true;
+			if (cur.getAttribute?.('data-visible') === 'false' || cur.getAttribute?.('aria-hidden') === 'true') return true;
+			const inlineDisplay = String(cur.style?.display || '').trim().toLowerCase();
+			const inlineVisibility = String(cur.style?.visibility || '').trim().toLowerCase();
+			if (inlineDisplay === 'none' || inlineVisibility === 'hidden') return true;
+			const styleAttr = cur.getAttribute?.('style');
+			if (styleAttr && (/\bdisplay\s*:\s*none\b/i.test(styleAttr) || /\bvisibility\s*:\s*hidden\b/i.test(styleAttr))) return true;
+			if (typeof window.getComputedStyle === 'function') {
+				try {
+					const cs = window.getComputedStyle(cur);
+					if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return true;
+				} catch {
+					// Ignore computed-style errors on detached or non-Element nodes.
+				}
+			}
+			const nextParent = cur.parentElement;
+			if (nextParent) {
+				cur = nextParent;
+			} else if (typeof cur.getRootNode === 'function') {
+				const root = cur.getRootNode();
+				cur = root && root !== cur && root.host ? root.host : null;
+			} else {
+				cur = null;
+			}
+		}
+		return false;
+	}
+
+	function isOptionInteractable(el) {
+		return !!el && !isNodeHidden(el);
+	}
+
 	function scanMenuNodes() {
 		const nodes = readModelOptionNodes();
 		const modelItems = [];
@@ -298,11 +338,12 @@
 			const entry = classifyOptionNode(el);
 			if (!entry) continue;
 			const isChecked = el.getAttribute?.('aria-checked') === 'true';
+			const interactable = isOptionInteractable(el);
 			if (entry.kind === 'thinking') {
-				thinkingItems.push({ el, canonical: entry.canonical, label: entry.label, checked: isChecked });
+				thinkingItems.push({ el, canonical: entry.canonical, label: entry.label, checked: isChecked, interactable });
 				if (isChecked) checkedThinking = entry.canonical;
 			} else if (entry.kind === 'model') {
-				modelItems.push({ el, name: entry.name, checked: isChecked });
+				modelItems.push({ el, name: entry.name, checked: isChecked, interactable });
 				if (isChecked) checkedModel = entry.name;
 			}
 		}
@@ -431,7 +472,11 @@
 		let uiChanged = false;
 		const pickerState = readDomPickerState();
 		const { modelItems, thinkingItems, checkedModel, checkedThinking } = scanMenuNodes();
-		const nextModel = checkedModel || pickerState.model;
+		const menuOpen = isModeMenuCurrentlyOpen();
+		// Prefer checkedModel when it agrees with the button (e.g. "4 Hydrogen" vs "Hydrogen") or when the
+		// menu is actively open; fall back to the live picker label if a closed menu holds stale state.
+		const useCheckedModel = !!checkedModel && (!pickerState.model || menuOpen || isModelMatched(checkedModel, pickerState.model));
+		const nextModel = useCheckedModel ? checkedModel : (pickerState.model || checkedModel);
 		if (nextModel && nextModel !== activeModel) {
 			activeModel = nextModel;
 			uiChanged = true;
@@ -490,16 +535,35 @@
 		return el.getAttribute?.('data-visible') === 'true';
 	}
 
+	function hasOpenSubmenu(modeMenu) {
+		if (!modeMenu) return false;
+		for (const item of queryAllWithShadow(modeMenu, '[aria-controls]', true)) {
+			const subId = item.getAttribute?.('aria-controls');
+			if (!subId) continue;
+			const subMenu = findById(subId);
+			if (!subMenu) continue;
+			if (subMenu.getAttribute?.('data-visible') === 'true' && !isNodeHidden(subMenu)) return true;
+		}
+		return false;
+	}
+
+	function isManualPopover(el) {
+		if (!el) return false;
+		if (String(el.getAttribute?.('popover') || '').toLowerCase() === 'manual') return true;
+		return !!el.closest?.('[popover="manual"]');
+	}
+
 	function hasOverlayContent() {
 		const picker = findModelPicker();
 		if (picker?.getAttribute?.('aria-expanded') === 'true') return true;
 		const modeMenu = findModeMenu(picker);
 		if (modeMenu) {
-			if (modeMenu.getAttribute?.('data-visible') === 'true') return true;
+			if (modeMenu.getAttribute?.('data-visible') === 'true') return !isNodeHidden(modeMenu);
+			if (hasOpenSubmenu(modeMenu)) return true;
 			if (modeMenu.getAttribute?.('data-visible') === 'false') return false;
 			return isElementVisible(modeMenu);
 		}
-		if (readModelOptionNodes().length > 0) return true;
+		if (readModelOptionNodes().some((el) => isOptionInteractable(el))) return true;
 		const overlay = GC.DOM.OVERLAY_CONTAINER && document.querySelector?.(GC.DOM.OVERLAY_CONTAINER);
 		if (overlay && overlay.children && overlay.children.length > 0) return true;
 		if (typeof document.querySelector === 'function') {
@@ -536,7 +600,7 @@
 		};
 	}
 
-	function closeModelMenu(picker) {
+	function closeModelMenu(picker, { allowPickerToggle = true } = {}) {
 		if (!hasOverlayContent()) return;
 		const modeMenu = findModeMenu(picker);
 
@@ -554,32 +618,11 @@
 				}
 			}
 		} catch {
-			// Fall through to popover/backdrop/outside-click dismissal.
+			// Fall through to backdrop/outside-click dismissal.
 		}
 		if (!hasOverlayContent()) return;
 
-		// 2. Native HTML Popover API (Gemini's <gem-menu> / .cdk-overlay-popover).
-		const popovers = [];
-		if (modeMenu) popovers.push(modeMenu);
-		if (typeof document.querySelectorAll === 'function') {
-			try {
-				for (const p of document.querySelectorAll('.cdk-overlay-popover:popover-open, [popover]:popover-open')) {
-					popovers.push(p);
-				}
-			} catch {
-				// Ignore unsupported :popover-open selector in non-browser harnesses.
-			}
-		}
-		for (const p of popovers) {
-			try {
-				if (typeof p.hidePopover === 'function') p.hidePopover();
-			} catch {
-				// Element may not currently be an open popover.
-			}
-		}
-		if (!hasOverlayContent()) return;
-
-		// 3. Click any CDK overlay backdrop (return immediately so async CDK close animations are never double-toggled).
+		// 2. Click any CDK overlay backdrop (return immediately so async CDK close animations are never double-toggled).
 		const backdrop = typeof document.querySelector === 'function'
 			? document.querySelector('.cdk-overlay-backdrop')
 			: null;
@@ -592,7 +635,7 @@
 			}
 		}
 
-		// 4. Outside pointerdown/mousedown/click on document.body for Angular outside-click listeners.
+		// 3. Outside pointerdown/mousedown/click on document.body for Angular CDK outside-pointer listeners.
 		if (document.body) {
 			try {
 				const PtrEvent = globalThis.PointerEvent;
@@ -610,8 +653,30 @@
 			if (!hasOverlayContent()) return;
 		}
 
-		// 5. Final fallback: toggle the picker only if the menu is genuinely still open.
-		if (isModeMenuCurrentlyOpen(picker)) {
+		// 4. Native HTML Popover API ONLY for non-manual popovers. Calling hidePopover() on Angular CDK's
+		// popover="manual" hides the top layer without resetting Angular's internal data-visible/aria-expanded state.
+		const popovers = [];
+		if (modeMenu && !isManualPopover(modeMenu)) popovers.push(modeMenu);
+		if (typeof document.querySelectorAll === 'function') {
+			try {
+				for (const p of document.querySelectorAll('.cdk-overlay-popover:popover-open, [popover]:popover-open')) {
+					if (!isManualPopover(p)) popovers.push(p);
+				}
+			} catch {
+				// Ignore unsupported :popover-open selector in non-browser harnesses.
+			}
+		}
+		for (const p of popovers) {
+			try {
+				if (typeof p.hidePopover === 'function') p.hidePopover();
+			} catch {
+				// Element may not currently be an open popover.
+			}
+		}
+		if (!hasOverlayContent()) return;
+
+		// 5. Final fallback: toggle the picker only when explicitly permitted and the menu is genuinely still open.
+		if (allowPickerToggle && isModeMenuCurrentlyOpen(picker)) {
 			picker?.click?.();
 		}
 	}
@@ -644,9 +709,11 @@
 		return null;
 	}
 
-	function findThinkingSubmenuTrigger(nodes) {
+	function findThinkingSubmenuTrigger(nodes, { onlyInteractable = false } = {}) {
 		for (const el of nodes || []) {
-			if (isThinkingSubmenuTrigger(el)) return el;
+			if (!isThinkingSubmenuTrigger(el)) continue;
+			if (onlyInteractable && !isOptionInteractable(el)) continue;
+			return el;
 		}
 		return null;
 	}
@@ -737,11 +804,12 @@
 		const modeMenu = findModeMenu(picker);
 		if (modeMenu) {
 			const vis = modeMenu.getAttribute?.('data-visible');
-			if (vis === 'true') return true;
+			if (vis === 'true') return !isNodeHidden(modeMenu);
+			if (hasOpenSubmenu(modeMenu)) return true;
 			if (vis === 'false') return false;
 			return isElementVisible(modeMenu);
 		}
-		return readModelOptionNodes().length > 0;
+		return readModelOptionNodes().some((el) => isOptionInteractable(el));
 	}
 
 	function maybeApplyDefaultModel() {
@@ -771,6 +839,8 @@
 		let observer = null;
 		let fallbackTimer = null;
 		let thinkingTimer = null;
+		let postSelectCloseTimer = null;
+		let closeFallbackTimer = null;
 		let cancelOverlayWait = null;
 		let failsafeTimer = null;
 
@@ -787,6 +857,10 @@
 			fallbackTimer = null;
 			clearTimeout(thinkingTimer);
 			thinkingTimer = null;
+			clearTimeout(postSelectCloseTimer);
+			postSelectCloseTimer = null;
+			clearTimeout(closeFallbackTimer);
+			closeFallbackTimer = null;
 			if (cancelOverlayWait) {
 				cancelOverlayWait();
 				cancelOverlayWait = null;
@@ -795,17 +869,34 @@
 			failsafeTimer = null;
 		};
 
+		const dismissOpenMenu = ({ syncFallback = false } = {}) => {
+			if (hadMenuOpen || !hasOverlayContent()) return;
+			const hasGemMenu = !!findModeMenu(picker);
+			try {
+				closeModelMenu(picker, { allowPickerToggle: syncFallback || !hasGemMenu });
+			} catch {
+				// Ignore close errors.
+			}
+			if (!syncFallback && hasGemMenu && isModeMenuCurrentlyOpen(picker)) {
+				clearTimeout(closeFallbackTimer);
+				closeFallbackTimer = setTimeout(() => {
+					closeFallbackTimer = null;
+					if (isModeMenuCurrentlyOpen(picker)) {
+						try {
+							picker?.click?.();
+						} catch {
+							// Ignore fallback toggle errors.
+						}
+					}
+				}, CLOSE_FALLBACK_DELAY_MS);
+			}
+		};
+
 		const cancel = () => {
 			if (!settled) {
 				settled = true;
 				clearTimersAndObserver();
-				if (!hadMenuOpen) {
-					try {
-						closeModelMenu(picker);
-					} catch {
-						// Ignore close errors.
-					}
-				}
+				dismissOpenMenu({ syncFallback: true });
 			} else {
 				clearTimersAndObserver();
 			}
@@ -822,58 +913,67 @@
 			}
 			clearTimeout(thinkingTimer);
 			thinkingTimer = null;
+			clearTimeout(postSelectCloseTimer);
+			postSelectCloseTimer = null;
+			clearTimeout(closeFallbackTimer);
+			closeFallbackTimer = null;
 			clearTimeout(failsafeTimer);
 			failsafeTimer = null;
 			setStealthSwitch(false);
 			defaultSwitching = false;
 			if (cancelDefaultSwitch === cancel) cancelDefaultSwitch = null;
+		};
+
+		const armFailsafe = (ms) => {
+			clearTimeout(failsafeTimer);
+			failsafeTimer = setTimeout(() => {
+				failsafeTimer = null;
+				if (!settled) {
+					finishNow({ markApplied: true, closeMenu: true });
+				} else {
+					releaseStealth();
+				}
+			}, ms);
 		};
 
 		const finishNow = ({ markApplied = false, closeMenu = false } = {}) => {
 			if (settled) return;
 			settled = true;
 			clearTimersAndObserver();
-			if (closeMenu && !hadMenuOpen) {
-				try {
-					closeModelMenu(picker);
-				} catch {
-					// Ignore close errors.
-				}
-			}
+			if (closeMenu) dismissOpenMenu({ syncFallback: true });
 			setStealthSwitch(false);
 			defaultSwitching = false;
 			if (markApplied) defaultAppliedForVisit = true;
 			if (cancelDefaultSwitch === cancel) cancelDefaultSwitch = null;
 		};
 
-		const completeAfterSelection = (shouldCloseIfOpen) => {
-			clearTimeout(failsafeTimer);
-			failsafeTimer = null;
-			if (shouldCloseIfOpen && !hadMenuOpen) {
-				try {
-					closeModelMenu(picker);
-				} catch {
-					// Ignore close errors.
-				}
-			}
+		const completeAfterSelection = (shouldCloseIfOpen, { clickedOption = true } = {}) => {
 			defaultAppliedForVisit = true;
 			scheduleModelCheck();
 			focusComposer();
-			if (!hadMenuOpen) {
-				cancelOverlayWait = waitForOverlayClear(releaseStealth);
-			} else {
+			if (hadMenuOpen) {
 				releaseStealth();
+				return;
 			}
+			if (shouldCloseIfOpen && hasOverlayContent()) {
+				if (clickedOption) {
+					// Give Angular a brief grace period to finish its own async menu close after an item click,
+					// preventing synthetic Escape/picker.click() from bouncing the closing menu back open.
+					clearTimeout(postSelectCloseTimer);
+					postSelectCloseTimer = setTimeout(() => {
+						postSelectCloseTimer = null;
+						if (hasOverlayContent()) dismissOpenMenu({ syncFallback: false });
+					}, POST_SELECT_CLOSE_GRACE_MS);
+				} else {
+					dismissOpenMenu({ syncFallback: false });
+				}
+			}
+			armFailsafe(DEFAULT_SWITCH_MULTI_STEP_FAILSAFE_MS);
+			cancelOverlayWait = waitForOverlayClear(releaseStealth);
 		};
 
 		// Hard failsafe: guarantees .cdk-overlay-container can NEVER remain hidden.
-		failsafeTimer = setTimeout(() => {
-			if (!settled) {
-				finishNow({ markApplied: true, closeMenu: true });
-			} else {
-				releaseStealth();
-			}
-		}, DEFAULT_SWITCH_FAILSAFE_MS);
+		armFailsafe(DEFAULT_SWITCH_FAILSAFE_MS);
 
 		const trySelect = () => {
 			if (settled) return;
@@ -881,8 +981,14 @@
 				finishNow({ markApplied: false, closeMenu: true });
 				return;
 			}
-			const { nodes, modelItems, checkedThinking } = scanMenuNodes();
-			if (nodes.length === 0) return;
+			// Never click options inside a pre-mounted closed <gem-menu data-visible="false">.
+			if (!hadMenuOpen && !isModeMenuCurrentlyOpen(picker)) return;
+
+			const { nodes, modelItems, thinkingItems, checkedModel, checkedThinking } = scanMenuNodes();
+			const interactableModels = modelItems.filter((item) => item.interactable);
+			const interactableThinking = thinkingItems.filter((item) => item.interactable);
+			const hasInteractableTrigger = !!findThinkingSubmenuTrigger(nodes, { onlyInteractable: true });
+			if (interactableModels.length === 0 && interactableThinking.length === 0 && !hasInteractableTrigger) return;
 
 			settled = true;
 			if (observer) {
@@ -899,8 +1005,9 @@
 			syncModelInfo();
 
 			let clickedModel = false;
-			if (!modelAlreadyOk && defaultModel) {
-				const modelMatch = pickBestOption(modelItems, defaultModel);
+			const modelMatchesChecked = !!(checkedModel && defaultModel && isModelMatched(checkedModel, defaultModel));
+			if (!modelAlreadyOk && !modelMatchesChecked && defaultModel) {
+				const modelMatch = pickBestOption(interactableModels, defaultModel);
 				if (modelMatch) {
 					try {
 						modelMatch.click?.();
@@ -911,19 +1018,24 @@
 				}
 			}
 
-			const thinkingMatchesChecked = checkedThinking && GC.matchThinkingLevel && GC.matchThinkingLevel(checkedThinking, defaultThinkingLevel);
+			const thinkingMatchesChecked = !!(checkedThinking && GC.matchThinkingLevel && GC.matchThinkingLevel(checkedThinking, defaultThinkingLevel));
 			const needThinking = !!defaultThinkingLevel && !thinkingAlreadyOk && !thinkingMatchesChecked;
 			if (needThinking) {
 				const applyThinkingStep = () => {
 					const latest = scanMenuNodes();
-					const thinkingMatch = pickThinkingOption(latest.thinkingItems, defaultThinkingLevel);
+					if (latest.checkedThinking && GC.matchThinkingLevel?.(latest.checkedThinking, defaultThinkingLevel)) {
+						completeAfterSelection(true, { clickedOption: clickedModel });
+						return true;
+					}
+					const visibleThinking = latest.thinkingItems.filter((item) => item.interactable);
+					const thinkingMatch = pickThinkingOption(visibleThinking, defaultThinkingLevel);
 					if (thinkingMatch) {
 						try {
 							thinkingMatch.click?.();
 						} catch {
 							// Ignore handler errors.
 						}
-						completeAfterSelection(true);
+						completeAfterSelection(true, { clickedOption: true });
 						return true;
 					}
 					return false;
@@ -931,66 +1043,78 @@
 
 				const expandThinkingSubmenuAndSelect = () => {
 					const latest = scanMenuNodes();
-					const trigger = findThinkingSubmenuTrigger(latest.nodes);
+					const trigger = findThinkingSubmenuTrigger(latest.nodes, { onlyInteractable: true });
 					if (!trigger) return false;
+					armFailsafe(DEFAULT_SWITCH_MULTI_STEP_FAILSAFE_MS);
 					triggerSubmenuOpen(trigger);
+					const deadline = Date.now() + THINKING_SUBMENU_WAIT_MAX_MS;
+					const waitSubmenu = () => {
+						if (currentConversationId || document.hidden || isReplyBusy()) {
+							completeAfterSelection(true, { clickedOption: false });
+							return;
+						}
+						if (applyThinkingStep()) return;
+						if (Date.now() >= deadline) {
+							completeAfterSelection(true, { clickedOption: false });
+							return;
+						}
+						thinkingTimer = setTimeout(() => {
+							thinkingTimer = null;
+							waitSubmenu();
+						}, THINKING_POLL_MS);
+					};
 					thinkingTimer = setTimeout(() => {
 						thinkingTimer = null;
-						applyThinkingStep();
-						if (!defaultAppliedForVisit) completeAfterSelection(true);
+						waitSubmenu();
 					}, THINKING_FOLLOWUP_DELAY_MS);
 					return true;
 				};
 
-				// If the thinking options are already rendered, click the target right now.
+				// Only click thinking options directly if they are genuinely visible/interactable (not display:none).
 				if (applyThinkingStep()) return;
 
-				// If the menu stayed open with a collapsed "Thinking level >" submenu, expand it now.
+				// If the menu stayed open with a collapsed "Thinking level >" submenu, expand it first.
 				if (!clickedModel && expandThinkingSubmenuAndSelect()) return;
 
 				// If clicking the model closed or re-rendered the menu, re-probe once briefly under stealth.
 				if (clickedModel) {
+					armFailsafe(DEFAULT_SWITCH_MULTI_STEP_FAILSAFE_MS);
 					thinkingTimer = setTimeout(() => {
 						thinkingTimer = null;
 						if (applyThinkingStep()) return;
-						if (expandThinkingSubmenuAndSelect()) return;
+						if (isModeMenuCurrentlyOpen(picker) && expandThinkingSubmenuAndSelect()) return;
 						if (!isModeMenuCurrentlyOpen(picker) && !hadMenuOpen) {
 							try {
 								picker.click?.();
 							} catch {
-								completeAfterSelection(false);
+								completeAfterSelection(false, { clickedOption: true });
 								return;
 							}
 							thinkingTimer = setTimeout(() => {
 								thinkingTimer = null;
 								if (applyThinkingStep()) return;
 								if (expandThinkingSubmenuAndSelect()) return;
-								completeAfterSelection(true);
+								completeAfterSelection(true, { clickedOption: false });
 							}, THINKING_FOLLOWUP_DELAY_MS);
 							return;
 						}
-						completeAfterSelection(true);
+						completeAfterSelection(true, { clickedOption: true });
 					}, THINKING_FOLLOWUP_DELAY_MS);
 					return;
 				}
 			}
 
 			if (clickedModel) {
-				completeAfterSelection(true);
+				completeAfterSelection(true, { clickedOption: true });
 				return;
 			}
 
-			if (!hadMenuOpen) {
-				try {
-					closeModelMenu(picker);
-				} catch {
-					// Ignore close errors.
-				}
-			}
+			dismissOpenMenu({ syncFallback: false });
 			clearTimeout(failsafeTimer);
 			failsafeTimer = null;
 			defaultAppliedForVisit = true;
 			if (!hadMenuOpen && hasOverlayContent()) {
+				armFailsafe(DEFAULT_SWITCH_MULTI_STEP_FAILSAFE_MS);
 				cancelOverlayWait = waitForOverlayClear(releaseStealth);
 			} else {
 				releaseStealth();
@@ -1002,7 +1126,12 @@
 				observer = new MutationObserver(() => {
 					trySelect();
 				});
-				observer.observe(document.body, { childList: true, subtree: true });
+				observer.observe(document.body, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					attributeFilter: ['data-visible', 'aria-expanded', 'aria-checked', 'style', 'class']
+				});
 			} catch {
 				observer = null;
 			}
@@ -1050,14 +1179,57 @@
 		}, 350);
 	}
 
+	function isModelMenuMutationNode(node) {
+		if (!node) return false;
+		const tag = String(node.tagName || '').toUpperCase();
+		if (tag === 'GEM-MENU' || tag === 'GEM-MENU-ITEM' || tag === 'BARD-MODE-SWITCHER' || tag === 'BARD-MODE-SWITCHER-MENU') return true;
+		if (node.classList) {
+			if (
+				node.classList.contains('cdk-overlay-container') ||
+				node.classList.contains('cdk-overlay-pane') ||
+				node.classList.contains('cdk-overlay-popover') ||
+				node.classList.contains('mat-mdc-menu-panel') ||
+				node.classList.contains('bard-mode-list-button')
+			) return true;
+		}
+		const testId = String(node.getAttribute?.('data-test-id') || '');
+		if (testId === 'gem-mode-menu' || testId === 'bard-mode-menu-button' || testId.startsWith('bard-mode-option')) return true;
+		if (typeof node.matchesSel === 'function') {
+			if (
+				(GC.DOM.MODE_MENU && node.matchesSel(GC.DOM.MODE_MENU)) ||
+				(GC.DOM.MODEL_PICKER && node.matchesSel(GC.DOM.MODEL_PICKER)) ||
+				(GC.DOM.MODEL_OPTION && node.matchesSel(GC.DOM.MODEL_OPTION)) ||
+				node.matchesSel('.cdk-overlay-container') ||
+				node.matchesSel('.cdk-overlay-pane')
+			) return true;
+		}
+		return false;
+	}
+
 	function watchModelPicker() {
+		let passiveSyncQueued = false;
+		const queuePassiveSync = () => {
+			if (passiveSyncQueued) return;
+			passiveSyncQueued = true;
+			Promise.resolve().then(() => {
+				passiveSyncQueued = false;
+				syncModelInfo();
+			});
+		};
+
 		document.addEventListener('click', (e) => {
-			const target = e?.target;
-			const el = target?.closest ? target : target?.parentElement;
-			if (!el?.closest) return;
-			const hitPicker = GC.DOM.MODEL_PICKER && el.closest(GC.DOM.MODEL_PICKER);
-			const hitOption = (GC.DOM.MODEL_OPTION && el.closest(GC.DOM.MODEL_OPTION)) ||
-				(GC.DOM.MODE_MENU && el.closest(GC.DOM.MODE_MENU));
+			const path = typeof e?.composedPath === 'function' ? e.composedPath() : [e?.target];
+			let hitPicker = false;
+			let hitOption = false;
+			for (const node of path) {
+				const el = node?.closest ? node : node?.parentElement;
+				if (!el?.closest) continue;
+				if (!hitPicker && GC.DOM.MODEL_PICKER && el.closest(GC.DOM.MODEL_PICKER)) hitPicker = true;
+				if (!hitOption && ((GC.DOM.MODEL_OPTION && el.closest(GC.DOM.MODEL_OPTION)) || (GC.DOM.MODE_MENU && el.closest(GC.DOM.MODE_MENU)))) {
+					hitOption = true;
+				}
+				if (hitPicker && hitOption) break;
+			}
 			if (hitOption && !defaultSwitching) {
 				// Respect a manual model selection on a new chat and never override it.
 				clearDefaultSwitchTimer();
@@ -1068,6 +1240,39 @@
 				scheduleModelCheck();
 			}
 		}, true);
+
+		// Lightweight passive observer: captures full model & thinking-level lists the instant
+		// Gemini mounts or opens <gem-menu> (even on fast sub-second or keyboard interactions),
+		// with zero unsolicited clicks.
+		if (typeof MutationObserver === 'function' && document.body) {
+			try {
+				const passiveObserver = new MutationObserver((records) => {
+					for (const rec of records || []) {
+						if (!rec) continue;
+						if (isModelMenuMutationNode(rec.target)) {
+							queuePassiveSync();
+							return;
+						}
+						if (rec.type === 'childList' && rec.addedNodes) {
+							for (const added of rec.addedNodes) {
+								if (isModelMenuMutationNode(added)) {
+									queuePassiveSync();
+									return;
+								}
+							}
+						}
+					}
+				});
+				passiveObserver.observe(document.body, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					attributeFilter: ['data-visible', 'aria-expanded', 'aria-checked']
+				});
+			} catch {
+				// Ignore passive observer errors in minimal harnesses.
+			}
+		}
 	}
 
 	// --- usage ----------------------------------------------------------------

@@ -251,7 +251,7 @@
 
 	const GENERIC_OR_HEADER_RE = /^(model|models|choose|choose a model|choose model|select|select model|menu|more|options|settings|switch|switch model|mode|upgrade|learn more|new|beta|default|off|custom|custom\.{0,3}|custom\u2026|thinking level|thinking levels|reasoning level|reasoning effort|effort|思考级别|思考深度|推理深度|选择模型|切换模型|模型|更多|设置|升级|了解更多|默认|关闭|自定义)$/i;
 
-	const SUBTITLE_NOISE_RE = /^(adapts to your needs|everyday help|deeper analysis|code and complex work|fast and efficient|balanced depth|extra thorough|fast all-around help|answers quickly|solves complex problems|advanced math and code|reasoning, math & code|helps with everyday tasks|complex tasks|best for complex tasks|quick answers|根据你的需求自动调整|根据您的需求自动调整|日常协助|日常帮助|深度分析|代码与复杂任务|快速高效|均衡深度|极致深入|快速回答|复杂推理|高级数学和代码)$/i;
+	const SUBTITLE_NOISE_RE = /^(adapts to your needs|everyday help|deeper analysis|code and complex work|fast and efficient|balanced depth|extra thorough|fast all-around help|answers quickly|solves complex problems|advanced math and code|reasoning, math & code|helps with everyday tasks|complex tasks|best for complex tasks|quick answers|根据你的需求自动调整|根据您的需求自动调整|日常协助|日常帮助|深度分析|深入分析|代码与复杂任务|快速高效|快速且高效|均衡深度|平衡深度|极致深入|特别深入|全面深入|快速回答|复杂推理|高级数学和代码)$/i;
 
 	const SENTENCE_NOISE_RE = /\b(?:and|for|with|to|of|the|your|helps?|tasks?|work|depth|analysis|efficient|thorough|everyday|quickly|complex)\b/i;
 

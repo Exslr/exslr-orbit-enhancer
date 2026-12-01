@@ -1114,6 +1114,242 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			await waitFor(() => pickedThinking === 'High' && hidePopoverCalls >= 1 && !ctx.document.documentElement.classList.contains('gc-stealth-switch'), 1000),
 			`picked=${pickedThinking}, hidePopover=${hidePopoverCalls}, stealth=${ctx.document.documentElement.classList.contains('gc-stealth-switch')}`);
 	}
+	{
+		// Real-DOM regression #1 & #2:
+		// - Pre-mounted closed <gem-menu data-visible="false"> is NEVER clicked before picker opens it
+		// - Attribute-only flip (data-visible="false" -> "true") triggers switch without childList mutations
+		// - Async Angular close (35ms after clicking 4 Neon) never triggers picker bounce-back or hidePopover() on popover="manual"
+		const { ctx, GC } = await page({
+			pathname: '/app',
+			store: { 'gc:settings': { defaultModel: '4 Neon' } }
+		});
+		const popoverHost = new El('div').answers('.cdk-overlay-popover', '[popover="manual"]');
+		popoverHost.className = 'cdk-overlay-popover';
+		popoverHost.setAttribute('popover', 'manual');
+		let manualHidePopoverCalls = 0;
+		popoverHost.hidePopover = () => { manualHidePopoverCalls++; };
+		const modeMenu = new El('gem-menu').answers('gem-menu[data-test-id="gem-mode-menu"]', '#ng-menu-premounted');
+		modeMenu.setAttribute('id', 'ng-menu-premounted');
+		modeMenu.setAttribute('data-test-id', 'gem-mode-menu');
+		modeMenu.setAttribute('data-visible', 'false');
+		const mkOpt = (labelText, subText, checked = false) => {
+			const item = new El('gem-menu-item').answers('gem-menu-item', '[role="menuitemradio"]');
+			item.setAttribute('aria-checked', String(checked));
+			const l = new El('span').answers('.label');
+			l.className = 'label';
+			l.textContent = labelText;
+			const s = new El('div').answers('.sublabel');
+			s.className = 'sublabel';
+			s.textContent = subText;
+			item.append(l, s);
+			return item;
+		};
+		const optHyd = mkOpt('Everyday help', '4 Hydrogen', true);
+		const optNeon = mkOpt('Deeper analysis', '4 Neon', false);
+		let neonClicks = 0;
+		let clickedWhileClosed = false;
+		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
+		picker.setAttribute('aria-controls', 'ng-menu-premounted');
+		picker.setAttribute('aria-expanded', 'false');
+		picker.textContent = 'Hydrogen';
+		optNeon.addEventListener('click', () => {
+			neonClicks++;
+			if (modeMenu.getAttribute('data-visible') !== 'true') clickedWhileClosed = true;
+			optHyd.setAttribute('aria-checked', 'false');
+			optNeon.setAttribute('aria-checked', 'true');
+			picker.textContent = 'Neon';
+			// Simulate Angular closing the menu asynchronously ~35ms after click.
+			setTimeout(() => {
+				modeMenu.setAttribute('data-visible', 'false');
+				picker.setAttribute('aria-expanded', 'false');
+			}, 35);
+		});
+		let pickerClicks = 0;
+		picker.addEventListener('click', () => {
+			pickerClicks++;
+			// Fire an unrelated DOM mutation BEFORE menu opens to verify closed data-visible="false" is ignored.
+			for (const fn of [...ctx.__observers]) fn([{ type: 'childList', target: ctx.document.body }]);
+			if (modeMenu.getAttribute('data-visible') === 'true') {
+				modeMenu.setAttribute('data-visible', 'false');
+				picker.setAttribute('aria-expanded', 'false');
+				return;
+			}
+			// Open asynchronously via attribute-only flip (no childList mutation).
+			setTimeout(() => {
+				modeMenu.setAttribute('data-visible', 'true');
+				picker.setAttribute('aria-expanded', 'true');
+				for (const fn of [...ctx.__observers]) fn([{ type: 'attributes', attributeName: 'data-visible', target: modeMenu }]);
+			}, 15);
+		});
+		modeMenu.append(optHyd, optNeon);
+		popoverHost.append(modeMenu);
+		ctx.document.body.append(picker, popoverHost);
+		GC.main.tick();
+		const done = await waitFor(() =>
+			neonClicks === 1 &&
+			modeMenu.getAttribute('data-visible') === 'false' &&
+			!ctx.document.documentElement.classList.contains('gc-stealth-switch'), 1000);
+		await new Promise((r) => setTimeout(r, 120));
+		t('ignores pre-mounted data-visible="false" menu until attribute flip opens it',
+			done && !clickedWhileClosed && neonClicks === 1,
+			`done=${done}, closedClick=${clickedWhileClosed}, neonClicks=${neonClicks}`);
+		t('waits for async Angular close without bouncing picker back open or calling hidePopover on popover="manual"',
+			pickerClicks === 1 && manualHidePopoverCalls === 0 && modeMenu.getAttribute('data-visible') === 'false',
+			`pickerClicks=${pickerClicks}, manualHide=${manualHidePopoverCalls}, visible=${modeMenu.getAttribute('data-visible')}`);
+	}
+	{
+		// Real-DOM regression #3:
+		// Pre-mounted thinking submenu wrapped in style="display: none;" + data-visible="false"
+		// must NEVER be clicked while hidden; Orbit expands "Thinking level >" first, then clicks High.
+		const { ctx, GC } = await page({
+			pathname: '/app',
+			store: { 'gc:settings': { defaultModel: '4 Neon', defaultThinkingLevel: 'High' } }
+		});
+		const modeMenu = new El('gem-menu').answers('gem-menu[data-test-id="gem-mode-menu"]', '#ng-menu-main-sub');
+		modeMenu.setAttribute('id', 'ng-menu-main-sub');
+		modeMenu.setAttribute('data-test-id', 'gem-mode-menu');
+		modeMenu.setAttribute('data-visible', 'false');
+		const subWrap = new El('div');
+		subWrap.className = 'submenu-container';
+		subWrap.style.display = 'none';
+		const subMenu = new El('gem-menu').answers('#ng-menu-sub-hidden');
+		subMenu.setAttribute('id', 'ng-menu-sub-hidden');
+		subMenu.setAttribute('data-visible', 'false');
+		const mkLvl = (labelText, checked = false) => {
+			const item = new El('gem-menu-item').answers('gem-menu-item', '[role="menuitemradio"]');
+			item.setAttribute('aria-checked', String(checked));
+			const l = new El('span').answers('.label');
+			l.className = 'label';
+			l.textContent = labelText;
+			item.append(l);
+			return item;
+		};
+		const lvlLow = mkLvl('Low', true);
+		const lvlHigh = mkLvl('High', false);
+		subMenu.append(lvlLow, lvlHigh);
+		subWrap.append(subMenu);
+
+		const optNeon = new El('gem-menu-item').answers('gem-menu-item', '[role="menuitemradio"]');
+		optNeon.setAttribute('aria-checked', 'true');
+		const neonLbl = new El('span').answers('.label');
+		neonLbl.className = 'label';
+		neonLbl.textContent = 'Deeper analysis';
+		const neonSub = new El('div').answers('.sublabel');
+		neonSub.className = 'sublabel';
+		neonSub.textContent = '4 Neon';
+		optNeon.append(neonLbl, neonSub);
+
+		const trigger = new El('gem-menu-item').answers('gem-menu-item');
+		trigger.setAttribute('value', 'thinking_level');
+		trigger.setAttribute('aria-haspopup', 'true');
+		trigger.setAttribute('aria-controls', 'ng-menu-sub-hidden');
+		const trigLbl = new El('span').answers('.label');
+		trigLbl.className = 'label';
+		trigLbl.textContent = 'Thinking level';
+		trigger.append(trigLbl);
+		modeMenu.append(optNeon, trigger);
+
+		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
+		picker.setAttribute('aria-controls', 'ng-menu-main-sub');
+		picker.setAttribute('aria-expanded', 'false');
+		picker.textContent = 'Neon';
+
+		let pickerClicks = 0;
+		let triggerClicks = 0;
+		let hiddenHighClicks = 0;
+		let visibleHighClicks = 0;
+		picker.addEventListener('click', () => {
+			pickerClicks++;
+			const open = modeMenu.getAttribute('data-visible') !== 'true';
+			modeMenu.setAttribute('data-visible', String(open));
+			picker.setAttribute('aria-expanded', String(open));
+			for (const fn of [...ctx.__observers]) fn([{ type: 'attributes', attributeName: 'data-visible', target: modeMenu }]);
+		});
+		trigger.addEventListener('click', () => {
+			triggerClicks++;
+			setTimeout(() => {
+				subWrap.style.display = '';
+				subMenu.setAttribute('data-visible', 'true');
+			}, 20);
+		});
+		lvlHigh.addEventListener('click', () => {
+			if (subWrap.style.display === 'none' || subMenu.getAttribute('data-visible') !== 'true') {
+				hiddenHighClicks++;
+			} else {
+				visibleHighClicks++;
+				lvlLow.setAttribute('aria-checked', 'false');
+				lvlHigh.setAttribute('aria-checked', 'true');
+				setTimeout(() => {
+					subWrap.style.display = 'none';
+					subMenu.setAttribute('data-visible', 'false');
+					modeMenu.setAttribute('data-visible', 'false');
+					picker.setAttribute('aria-expanded', 'false');
+				}, 25);
+			}
+		});
+		ctx.document.body.append(picker, modeMenu, subWrap);
+		GC.main.tick();
+		const settled = await waitFor(() =>
+			visibleHighClicks === 1 &&
+			modeMenu.getAttribute('data-visible') === 'false' &&
+			!ctx.document.documentElement.classList.contains('gc-stealth-switch'), 1200);
+		t('expands display:none thinking submenu before clicking High and never clicks hidden option',
+			settled && hiddenHighClicks === 0 && triggerClicks === 1 && visibleHighClicks === 1 && pickerClicks === 1,
+			`settled=${settled}, hidden=${hiddenHighClicks}, trig=${triggerClicks}, vis=${visibleHighClicks}, picker=${pickerClicks}`);
+	}
+	{
+		// Real-DOM regression #4:
+		// Passive MutationObserver captures full model & thinking-level lists the instant <gem-menu>
+		// mounts or opens (even via keyboard without click listener or tick), with zero unsolicited clicks.
+		const { ctx, GC, chrome } = await page({ pathname: '/app' });
+		const overlay = new El('div').answers('.cdk-overlay-container');
+		overlay.className = 'cdk-overlay-container';
+		const picker = new El('button').answers('[data-test-id="bard-mode-menu-button"]');
+		picker.textContent = 'Neon';
+		let pickerClicks = 0;
+		picker.addEventListener('click', () => { pickerClicks++; });
+		ctx.document.body.append(picker, overlay);
+
+		const modeMenu = new El('gem-menu').answers('gem-menu[data-test-id="gem-mode-menu"]', '#ng-menu-passive');
+		modeMenu.setAttribute('id', 'ng-menu-passive');
+		modeMenu.setAttribute('data-test-id', 'gem-mode-menu');
+		modeMenu.setAttribute('data-visible', 'true');
+		const mk = (lText, sText) => {
+			const it = new El('gem-menu-item').answers('gem-menu-item', '[role="menuitemradio"]');
+			const l = new El('span').answers('.label');
+			l.className = 'label';
+			l.textContent = lText;
+			it.append(l);
+			if (sText) {
+				const s = new El('div').answers('.sublabel');
+				s.className = 'sublabel';
+				s.textContent = sText;
+				it.append(s);
+			}
+			return it;
+		};
+		const sub = new El('gem-menu').answers('#ng-menu-passive-sub');
+		sub.setAttribute('id', 'ng-menu-passive-sub');
+		sub.setAttribute('data-visible', 'false');
+		sub.append(mk('Low'), mk('Medium'), mk('High'));
+		const trig = new El('gem-menu-item').answers('gem-menu-item');
+		trig.setAttribute('value', 'thinking_level');
+		trig.setAttribute('aria-haspopup', 'true');
+		trig.setAttribute('aria-controls', 'ng-menu-passive-sub');
+		modeMenu.append(mk('Auto', 'Adapts to your needs'), mk('Everyday help', '4 Hydrogen'), mk('Deeper analysis', '4 Neon'), trig);
+		overlay.append(modeMenu, sub);
+		// Notify passive observer directly (simulating keyboard-opened menu with no click event and no tick()).
+		for (const fn of [...ctx.__observers]) fn([{ type: 'childList', target: overlay, addedNodes: [modeMenu] }]);
+		await flush();
+		await flush();
+		const st = GC.main.readState();
+		t('passive MutationObserver captures models and thinking levels immediately without click or tick',
+			pickerClicks === 0 &&
+			st.availableModels.join(',') === 'Auto,4 Hydrogen,4 Neon' &&
+			st.availableThinkingLevels.join(',') === 'Low,Medium,High' &&
+			chrome._store['gc:knownModels']?.join(',') === 'Auto,4 Hydrogen,4 Neon',
+			`clicks=${pickerClicks} | models=${JSON.stringify(st.availableModels)} | thinking=${JSON.stringify(st.availableThinkingLevels)}`);
+	}
 
 	section('floating dot-rail outline (GC.outline.ChatOutline)');
 	{
