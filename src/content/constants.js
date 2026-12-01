@@ -367,6 +367,9 @@
 		return 0;
 	};
 
+	/** Normalize the popup theme preference to 'device', 'light', or 'dark'. */
+	GC.normalizePopupTheme = (raw) => (raw === 'light' || raw === 'dark' ? raw : 'device');
+
 	// Every on-page element and preference the popup can configure.
 	GC.SETTINGS_DEFAULTS = Object.freeze({
 		tokenCounter: true,
@@ -376,7 +379,8 @@
 		weeklyBar: true,
 		usageRefresh: true,
 		defaultModel: '',
-		defaultThinkingLevel: ''
+		defaultThinkingLevel: '',
+		popupTheme: 'device'
 	});
 
 	GC.CONST = Object.freeze({

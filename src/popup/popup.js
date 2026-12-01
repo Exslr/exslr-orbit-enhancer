@@ -5,9 +5,49 @@
 	const GC = globalThis.GeminiCounter;
 	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-for-gemini/issues/new';
 	const DRAFT_KEY = 'gc:feedbackDraft';
+	const THEME_CACHE_KEY = 'exslr_orbit_popup_theme';
 	const MAX_ISSUE_URL = 7000;
 	const GEMINI_ORIGIN = 'https://gemini.google.com';
 	const FORGET_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
+
+	const darkQuery = typeof window.matchMedia === 'function'
+		? window.matchMedia('(prefers-color-scheme: dark)')
+		: null;
+	let currentPopupTheme = 'device';
+	let redrawBackdrop = null;
+
+	const normalizePopupTheme = (raw) => (GC.normalizePopupTheme ? GC.normalizePopupTheme(raw) : (raw === 'light' || raw === 'dark' ? raw : 'device'));
+
+	function isPopupDark() {
+		if (currentPopupTheme === 'dark') return true;
+		if (currentPopupTheme === 'light') return false;
+		return !!darkQuery?.matches;
+	}
+
+	function applyPopupTheme(mode, { cache = true } = {}) {
+		currentPopupTheme = normalizePopupTheme(mode);
+		const root = document.documentElement;
+		if (root?.dataset) {
+			if (currentPopupTheme === 'device') delete root.dataset.theme;
+			else root.dataset.theme = currentPopupTheme;
+		}
+		redrawBackdrop?.();
+		if (cache) {
+			try {
+				globalThis.localStorage?.setItem(THEME_CACHE_KEY, currentPopupTheme);
+			} catch {
+				// Ignore storage errors in restricted contexts.
+			}
+		}
+	}
+
+	// Apply cached popup theme synchronously before first paint (defaults to 'device' -> follows browser theme).
+	try {
+		const cachedTheme = globalThis.localStorage?.getItem(THEME_CACHE_KEY);
+		if (cachedTheme) applyPopupTheme(cachedTheme, { cache: false });
+	} catch {
+		// Ignore storage errors in non-browser harnesses.
+	}
 
 	// SVG horseshoe arc geometry: radius 44, circumference 276.46, 240-deg sweep 184.31
 	const ARC_CIRC = 2 * Math.PI * 44;
@@ -41,12 +81,9 @@
 
 		const reduced = typeof window.matchMedia === 'function'
 			&& window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const darkQuery = typeof window.matchMedia === 'function'
-			? window.matchMedia('(prefers-color-scheme: dark)')
-			: null;
 
 		const palettes = {
-			light: { p1: [242, 100, 38], p2: [255, 168, 98], p3: [70, 74, 86], core: [24, 26, 30] },
+			light: { p1: [242, 100, 38], p2: [255, 168, 98], p3: [96, 100, 112], core: [72, 74, 82] },
 			dark: { p1: [255, 107, 43], p2: [255, 174, 104], p3: [248, 232, 214], core: [255, 248, 240] }
 		};
 
@@ -167,7 +204,7 @@
 			smoothPY += (pointerY - smoothPY) * dampCursor;
 			cursorAlpha += ((cursorActive ? 1 : 0) - cursorAlpha) * (1 - Math.exp(-4.5 * dt));
 
-			const isDark = !!darkQuery?.matches;
+			const isDark = isPopupDark();
 			const pal = isDark ? palettes.dark : palettes.light;
 			const cols = [pal.p1, pal.p2, pal.p3];
 			const [rc, gc, bc] = pal.core;
@@ -298,12 +335,12 @@
 					const ps = fov / Math.max(80, camDist + z * sc);
 					const px = cx + x * sc * ps;
 					const py = cy + y * sc * ps;
-					const r = Math.max(0.8, (2.8 + (1 - z) * 1.1) * ps);
-					ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(0.32 * alpha).toFixed(3)})`;
+					const r = Math.max(0.8, (2.1 + (1 - z) * 0.85) * ps);
+					ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${((isDark ? 0.30 : 0.18) * alpha).toFixed(3)})`;
 					ctx.beginPath();
-					ctx.arc(px, py, r * 2.7, 0, Math.PI * 2);
+					ctx.arc(px, py, r * 2.2, 0, Math.PI * 2);
 					ctx.fill();
-					ctx.fillStyle = `rgba(${rc},${gc},${bc},${(0.90 * alpha).toFixed(3)})`;
+					ctx.fillStyle = `rgba(${rc},${gc},${bc},${((isDark ? 0.88 : 0.62) * alpha).toFixed(3)})`;
 					ctx.beginPath();
 					ctx.arc(px, py, r, 0, Math.PI * 2);
 					ctx.fill();
@@ -314,6 +351,12 @@
 		};
 
 		draw(0);
+		redrawBackdrop = () => {
+			if (reduced) draw(0);
+		};
+		darkQuery?.addEventListener?.('change', () => {
+			if (reduced) draw(0);
+		});
 		if (reduced || typeof window.requestAnimationFrame !== 'function') return;
 
 		let rafId = 0;
@@ -583,6 +626,7 @@
 	function showPanel(name) {
 		const from = panel;
 		panel = PANELS[name] ? name : 'usage';
+		if (document.body?.dataset) document.body.dataset.panel = panel;
 		for (const [key, spec] of Object.entries(PANELS)) {
 			if (!spec.panel) continue;
 			document.getElementById(spec.panel).hidden = key !== panel;
@@ -713,9 +757,11 @@
 		const customEl = document.getElementById('defaultModelCustom');
 		const hintEl = document.getElementById('modelHint');
 		const thinkingGroupEl = document.getElementById('thinkingGroup');
+		const themeGroupEl = document.getElementById('themeGroup');
 		const savePillEl = document.getElementById('savePill');
 		let savedDefaultModel = '';
 		let savedThinkingLevel = '';
+		let savedPopupTheme = currentPopupTheme;
 		let knownModels = [];
 		let customMode = false;
 		let savePillTimer = null;
@@ -736,7 +782,16 @@
 			for (const other of boxes) next[other.dataset.key] = other.checked;
 			next.defaultModel = typeof overrides.defaultModel === 'string' ? overrides.defaultModel : savedDefaultModel;
 			next.defaultThinkingLevel = typeof overrides.defaultThinkingLevel === 'string' ? overrides.defaultThinkingLevel : savedThinkingLevel;
+			next.popupTheme = normalizePopupTheme(overrides.popupTheme !== undefined ? overrides.popupTheme : savedPopupTheme);
 			return next;
+		};
+
+		const renderThemeButtons = () => {
+			if (!themeGroupEl) return;
+			for (const btn of [...themeGroupEl.children]) {
+				const mode = normalizePopupTheme(btn.dataset?.theme);
+				btn.setAttribute('aria-checked', String(mode === savedPopupTheme));
+			}
 		};
 
 		const renderThinkingButtons = () => {
@@ -820,6 +875,20 @@
 				});
 		};
 
+		const persistPopupTheme = (value) => {
+			const normalized = normalizePopupTheme(value);
+			const prev = savedPopupTheme;
+			savedPopupTheme = normalized;
+			applyPopupTheme(normalized);
+			renderThemeButtons();
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ popupTheme: normalized }) }))
+				.catch(() => {
+					savedPopupTheme = prev;
+					applyPopupTheme(prev);
+					renderThemeButtons();
+				});
+		};
+
 		Promise.all([
 			GC.storageGet(GC.SETTINGS_KEY),
 			GC.KNOWN_MODELS_KEY ? GC.storageGet(GC.KNOWN_MODELS_KEY) : Promise.resolve(null)
@@ -830,6 +899,8 @@
 			savedThinkingLevel = typeof merged.defaultThinkingLevel === 'string' && GC.parseThinkingLevel
 				? GC.parseThinkingLevel(merged.defaultThinkingLevel)?.canonical || ''
 				: '';
+			savedPopupTheme = normalizePopupTheme(merged.popupTheme);
+			applyPopupTheme(savedPopupTheme);
 
 			const rawModels = GC.KNOWN_MODELS_KEY ? modelItems?.[GC.KNOWN_MODELS_KEY] : null;
 			if (Array.isArray(rawModels)) {
@@ -841,6 +912,7 @@
 			}
 			renderModelDeck();
 			renderThinkingButtons();
+			renderThemeButtons();
 		});
 
 		globalThis.chrome?.storage?.onChanged?.addListener?.((changes, area) => {
@@ -899,6 +971,14 @@
 				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
 				if (!btn || !('level' in (btn.dataset || {}))) return;
 				persistThinkingLevel(btn.dataset.level);
+			});
+		}
+
+		if (themeGroupEl) {
+			themeGroupEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
+				if (!btn || !('theme' in (btn.dataset || {}))) return;
+				persistPopupTheme(btn.dataset.theme);
 			});
 		}
 

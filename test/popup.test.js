@@ -78,6 +78,15 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 					byId.thinkingGroup.append(seg);
 				}
 			}
+			// Popup theme segmented buttons matching popup.html.
+			if (byId.themeGroup) {
+				for (const mode of ['device', 'light', 'dark']) {
+					const seg = new El('button').answers('.seg-btn');
+					seg.dataset.theme = mode;
+					seg.textContent = mode;
+					byId.themeGroup.append(seg);
+				}
+			}
 			// The settings switches, one per data-key the page really has.
 			const boxes = [...HTML.matchAll(/data-key="(\w+)"/g)].map(([, key]) => {
 				const box = new El('input').answers('#settings input', '.opt input[data-key]');
@@ -334,6 +343,45 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		t('clicking a thinking level auto-saves defaultThinkingLevel into gc:settings',
 			saved['gc:settings']?.defaultThinkingLevel === 'High' &&
 			highBtn.getAttribute('aria-checked') === 'true');
+	}
+
+	section('popup theme selector (Device / Light / Dark)');
+	{
+		const { ctx, byId, saved } = await popup({ store: twoAccounts() });
+		const btns = byId.themeGroup.children;
+		t('defaults to Device theme with no forced data-theme override',
+			btns.find((b) => b.dataset.theme === 'device')?.getAttribute('aria-checked') === 'true' &&
+			!ctx.document.documentElement.dataset.theme);
+
+		const darkBtn = btns.find((b) => b.dataset.theme === 'dark');
+		byId.themeGroup.fire('click', { target: darkBtn });
+		await settle(5);
+		t('clicking Dark applies data-theme="dark" and persists popupTheme',
+			ctx.document.documentElement.dataset.theme === 'dark' &&
+			darkBtn.getAttribute('aria-checked') === 'true' &&
+			saved['gc:settings']?.popupTheme === 'dark');
+
+		const lightBtn = btns.find((b) => b.dataset.theme === 'light');
+		byId.themeGroup.fire('click', { target: lightBtn });
+		await settle(5);
+		t('clicking Light applies data-theme="light" and persists popupTheme',
+			ctx.document.documentElement.dataset.theme === 'light' &&
+			lightBtn.getAttribute('aria-checked') === 'true' &&
+			saved['gc:settings']?.popupTheme === 'light');
+
+		const deviceBtn = btns.find((b) => b.dataset.theme === 'device');
+		byId.themeGroup.fire('click', { target: deviceBtn });
+		await settle(5);
+		t('clicking Device clears forced data-theme and persists popupTheme="device"',
+			!ctx.document.documentElement.dataset.theme &&
+			deviceBtn.getAttribute('aria-checked') === 'true' &&
+			saved['gc:settings']?.popupTheme === 'device');
+	}
+	{
+		const { ctx, byId } = await popup({ store: { ...twoAccounts(), 'gc:settings': { popupTheme: 'dark' } } });
+		t('restores saved Dark popupTheme from storage on open',
+			ctx.document.documentElement.dataset.theme === 'dark' &&
+			byId.themeGroup.children.find((b) => b.dataset.theme === 'dark')?.getAttribute('aria-checked') === 'true');
 	}
 
 	process.exit(report('popup'));
