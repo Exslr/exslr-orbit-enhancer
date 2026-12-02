@@ -1,14 +1,14 @@
 {
   "name": "exslr-orbit",
-  "version": "1.2.0",
+  "version": "1.1.7",
   "private": true,
   "homepage": "https://orbit.exslr.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Exslr/exslr-orbit-for-gemini.git"
+    "url": "git+https://github.com/Exslr/exslr-orbit-enhancer-for-gemini.git"
   },
   "bugs": {
-    "url": "https://github.com/Exslr/exslr-orbit-for-gemini/issues"
+    "url": "https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues"
   },
   "description": "Tests for the Exslr Orbit browser extension for Gemini. The extension itself has no build step and no runtime dependencies.",
   "scripts": {

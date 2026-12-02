@@ -3,13 +3,20 @@
 
 	// Shared with the content script: constants.js is loaded first by popup.html.
 	const GC = globalThis.GeminiCounter;
-	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-for-gemini/issues/new';
+	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues/new';
+	const SPONSOR_URL = 'https://github.com/sponsors/Exslr';
+	const STORE_REVIEW_URLS = Object.freeze({
+		chrome: 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
+		edge: 'https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh',
+		firefox: 'https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/reviews/'
+	});
 	const DRAFT_KEY = 'gc:feedbackDraft';
 	const THEME_CACHE_KEY = 'exslr_orbit_popup_theme';
 	const LANG_CACHE_KEY = 'exslr_orbit_popup_lang';
 	const MAX_ISSUE_URL = 7000;
 	const GEMINI_ORIGIN = 'https://gemini.google.com';
 	const FORGET_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
+	const SUPPORT_NUDGE_MS = (GC.SUPPORT_NUDGE_DAYS || 7) * 24 * 60 * 60 * 1000;
 
 	const tr = (key, fallback, vars) => {
 		if (typeof GC.t === 'function') return GC.t(key, vars);
@@ -637,6 +644,7 @@
 		setStatus('');
 		empty.hidden = true;
 		content.hidden = false;
+		syncSupportNudge();
 	}
 
 	// --- refresh ----------------------------------------------------------------
@@ -1275,6 +1283,58 @@
 		}
 	}
 
+	// --- Gentle 7-Day Review & GitHub Sponsor Support ---------------------------
+
+	let nudgeState = null;
+
+	function storeReviewUrl() {
+		const ua = String(navigator?.userAgent || '');
+		if (/\bFirefox\//.test(ua)) return STORE_REVIEW_URLS.firefox;
+		if (/\bEdg(?:A|iOS)?\//.test(ua)) return STORE_REVIEW_URLS.edge;
+		return STORE_REVIEW_URLS.chrome;
+	}
+
+	function syncSupportNudge() {
+		const el = document.getElementById('supportNudge');
+		if (!el) return;
+		const hasReading = Boolean(current && (current.session || current.weekly));
+		const eligible = panel === 'usage' &&
+			hasReading &&
+			Boolean(nudgeState) &&
+			!nudgeState.dismissed &&
+			typeof nudgeState.firstSeenAt === 'number' &&
+			(Date.now() - nudgeState.firstSeenAt) >= SUPPORT_NUDGE_MS;
+		el.hidden = !eligible;
+	}
+
+	function dismissSupportNudge() {
+		const next = {
+			firstSeenAt: typeof nudgeState?.firstSeenAt === 'number' ? nudgeState.firstSeenAt : Date.now(),
+			dismissed: true
+		};
+		nudgeState = next;
+		syncSupportNudge();
+		if (GC.SUPPORT_NUDGE_KEY) {
+			Promise.resolve(storage.set({ [GC.SUPPORT_NUDGE_KEY]: next })).catch(() => {});
+		}
+	}
+
+	function wireSupport() {
+		const openReview = () => {
+			dismissSupportNudge();
+			window.open(storeReviewUrl(), '_blank', 'noopener,noreferrer');
+		};
+		const openSponsor = () => {
+			dismissSupportNudge();
+			window.open(SPONSOR_URL, '_blank', 'noopener,noreferrer');
+		};
+		document.getElementById('rateStoreBtn')?.addEventListener('click', openReview);
+		document.getElementById('sponsorBtn')?.addEventListener('click', openSponsor);
+		document.getElementById('nudgeRateBtn')?.addEventListener('click', openReview);
+		document.getElementById('nudgeSponsorBtn')?.addEventListener('click', openSponsor);
+		document.getElementById('nudgeDismissBtn')?.addEventListener('click', dismissSupportNudge);
+	}
+
 	const storage = GC.getStorage();
 	let current = null;
 	const accounts = {};
@@ -1293,6 +1353,15 @@
 				else accounts[snap.account] = snap;
 			}
 			if (forgotten.length) Promise.resolve(storage.remove(forgotten)).catch(() => {});
+			const rawNudge = GC.SUPPORT_NUDGE_KEY ? items?.[GC.SUPPORT_NUDGE_KEY] : null;
+			if (rawNudge && typeof rawNudge === 'object' && typeof rawNudge.firstSeenAt === 'number') {
+				nudgeState = { firstSeenAt: rawNudge.firstSeenAt, dismissed: rawNudge.dismissed === true };
+			} else {
+				nudgeState = { firstSeenAt: Date.now(), dismissed: false };
+				if (GC.SUPPORT_NUDGE_KEY) {
+					Promise.resolve(storage.set({ [GC.SUPPORT_NUDGE_KEY]: nudgeState })).catch(() => {});
+				}
+			}
 			current = accounts[items?.[GC.POPUP_ACCOUNT_KEY]]
 				|| Object.values(accounts).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0]
 				|| null;
@@ -1320,4 +1389,5 @@
 	wirePicker();
 	wireSettings();
 	wireFeedback();
+	wireSupport();
 })();

@@ -57,8 +57,17 @@ section('no credentials, no third-party endpoints');
 t('no hardcoded tokens', !/(gh[pousr]_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._-]{20,}|api[_-]?key\s*[:=]\s*['"])/i.test(code));
 t('no Authorization headers', !/Authorization/i.test(code));
 const hosts = [...code.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
-// googleusercontent.com appears only as a pattern to strip from reply text.
-const allowed = new Set(['gemini.google.com', 'github.com', 'www.w3.org', 'googleusercontent.com']);
+// googleusercontent.com appears only as a pattern to strip from reply text;
+// the three official browser store hosts appear only as user-clicked review links (never fetched).
+const allowed = new Set([
+	'gemini.google.com',
+	'github.com',
+	'www.w3.org',
+	'googleusercontent.com',
+	'chromewebstore.google.com',
+	'microsoftedge.microsoft.com',
+	'addons.mozilla.org'
+]);
 t('only expected hosts appear: ' + [...new Set(hosts)].join(', '), hosts.every((h) => allowed.has(h)));
 t('no analytics or telemetry', !/analytics|telemetry|sentry|mixpanel|segment\.io/i.test(code));
 

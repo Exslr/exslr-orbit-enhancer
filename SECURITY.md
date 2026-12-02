@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report security issues privately through
-[GitHub's private vulnerability reporting](https://github.com/Exslr/exslr-orbit-for-gemini/security/advisories/new)
+[GitHub's private vulnerability reporting](https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/security/advisories/new)
 rather than opening a public issue.
 
 Include the extension version, your browser, and enough detail to reproduce.
@@ -41,6 +41,8 @@ These keys in local extension storage, never transmitted:
   reading came from, the account number, and the last few error messages. No
   conversation ids or text; shown to you in a bug report only if you file one
 - `gc:feedbackDraft` — an unsent bug report, cleared once the issue is opened
+- `gc:pastePrompted` — a boolean recording whether the one-time Smart Paste `.txt` offer toast has been shown
+- `gc:supportNudge` — a local install timestamp (`firstSeenAt`) and dismissal flag (`dismissed`) for the one-time 7-day support reminder in the popup
 
 **No conversation content is stored.** Exports are written straight to a
 download and are never uploaded.

@@ -173,11 +173,20 @@
 			queryExpand: 'Show full message ({chars})',
 			queryCollapse: 'Collapse',
 
-			// Popup feedback
+			// Popup feedback & support
 			feedbackPlaceholder: 'Describe what happened or what could be better',
 			feedbackNote: 'Opens a prefilled GitHub issue for you to review first. Adds extension version, browser, plan and layout diagnostics \u2014 never chat text.',
 			btnCancel: 'Cancel',
-			btnOpenIssue: 'Open issue'
+			btnOpenIssue: 'Open issue',
+			supportEyebrow: 'Support this project',
+			supportNote: 'Free & MIT open source',
+			supportDesc: 'Enjoying Exslr Orbit? Leaving a review on the store or sponsoring on GitHub helps keep it maintained.',
+			btnRateStore: 'Leave a review',
+			btnSponsor: 'Sponsor on GitHub',
+			nudgeText: 'Enjoying Exslr Orbit?',
+			nudgeRate: 'Review',
+			nudgeSponsor: 'Sponsor',
+			nudgeDismissAria: 'Dismiss reminder'
 		}),
 		zh: Object.freeze({
 			// On-page token chip & context popover
@@ -348,11 +357,20 @@
 			queryExpand: '\u5c55\u5f00\u5168\u90e8\uff08{chars}\uff09',
 			queryCollapse: '\u6536\u8d77',
 
-			// Popup feedback
+			// Popup feedback & support
 			feedbackPlaceholder: '\u63cf\u8ff0\u9047\u5230\u7684\u95ee\u9898\u6216\u6539\u8fdb\u5efa\u8bae',
 			feedbackNote: '\u5c06\u6253\u5f00\u9884\u586b\u597d\u7684 GitHub Issue \u9875\u9762\u4f9b\u4f60\u5148\u68c0\u67e5\uff0c\u4ec5\u9644\u5e26\u6269\u5c55\u7248\u672c\u3001\u6d4f\u89c8\u5668\u3001\u5957\u9910\u4e0e\u5e03\u5c40\u8bca\u65ad\u2014\u2014\u7edd\u4e0d\u5305\u542b\u5bf9\u8bdd\u5185\u5bb9\u3002',
 			btnCancel: '\u53d6\u6d88',
-			btnOpenIssue: '\u6253\u5f00 Issue'
+			btnOpenIssue: '\u6253\u5f00 Issue',
+			supportEyebrow: '\u652f\u6301\u672c\u9879\u76ee',
+			supportNote: '\u514d\u8d39\u4e14 MIT \u5f00\u6e90',
+			supportDesc: '\u89c9\u5f97\u597d\u7528\uff1f\u6b22\u8fce\u53bb\u6269\u5c55\u5546\u5e97\u7559\u6761\u8bc4\u4ef7\uff0c\u6216\u5728 GitHub \u8d5e\u52a9\u652f\u6301\u6301\u7eed\u7ef4\u62a4\u3002',
+			btnRateStore: '\u53bb\u5546\u5e97\u8bc4\u4ef7',
+			btnSponsor: 'GitHub \u8d5e\u52a9',
+			nudgeText: '\u7528\u7740\u8fd8\u987a\u624b\u5417\uff1f',
+			nudgeRate: '\u8bc4\u4ef7',
+			nudgeSponsor: '\u8d5e\u52a9',
+			nudgeDismissAria: '\u4e0d\u518d\u63d0\u793a'
 		})
 	});
 

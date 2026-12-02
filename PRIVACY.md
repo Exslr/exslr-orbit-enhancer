@@ -1,6 +1,6 @@
 # Privacy Policy for Exslr Orbit
 
-**Last updated:** December 1, 2026  
+**Last updated:** December 2, 2026  
 **Published URL:** https://orbit.exslr.com/privacy
 
 ## Overview
@@ -37,6 +37,7 @@ Exslr Orbit stores data exclusively in `chrome.storage.local` on your device:
 - **Known model labels (`gc:knownModels`)** — Short model display names observed in Gemini's model picker (such as "Pro" or "Flash") so you can choose a default model from the popup Settings.
 - **Layout diagnostics (`gc:diag`)** — Non-personal UI diagnostics: Gemini's build label, light/dark theme, matched page layout anchors, plan label, visible extension elements, usage source, disabled feature flags, account index, and recent truncated extension error strings. It never contains conversation IDs, prompts, replies, or emails, and is only surfaced when you review a prefilled GitHub issue.
 - **Feedback draft (`gc:feedbackDraft`)** — Draft text typed into the popup's feedback box so it is preserved if the popup closes, cleared once the prefilled GitHub issue tab opens.
+- **One-time UI tips (`gc:pastePrompted`, `gc:supportNudge`)** — Local-only timestamps/flags remembering whether the one-time long-paste tip or the 7-day gentle review/sponsor strip has been dismissed. Never transmitted anywhere.
 
 All stored data remains strictly on your device. Exslr Orbit does **not** use:
 - `localStorage` or `sessionStorage` on Gemini's origin
@@ -52,7 +53,7 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full license texts and 
 
 ## External Servers
 
-Exslr Orbit makes **no requests** to any server outside `https://gemini.google.com`. No data leaves your browser to any server operated by Exslr. Clicking **Open issue** in the feedback panel simply opens a prefilled GitHub issue page (`https://github.com/Exslr/exslr-orbit-for-gemini/issues/new`) in a new tab for you to inspect and manually submit if you choose.
+Exslr Orbit makes **no requests** to any server outside `https://gemini.google.com`. No data leaves your browser to any server operated by Exslr. Clicking **Open issue**, **Leave a review**, or **Sponsor on GitHub** simply opens the corresponding page (`https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues/new`, your browser's official extension store, or `https://github.com/sponsors/Exslr`) in a new tab only when you explicitly click.
 
 ## Changes to This Policy
 
@@ -60,4 +61,4 @@ Updates to this policy will be published in this repository and at [https://orbi
 
 ## Contact
 
-For privacy questions or requests, please open an issue on [GitHub](https://github.com/Exslr/exslr-orbit-for-gemini/issues) or visit [https://orbit.exslr.com/support](https://orbit.exslr.com/support).
+For privacy questions or requests, please open an issue on [GitHub](https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues) or visit [https://orbit.exslr.com/support](https://orbit.exslr.com/support).

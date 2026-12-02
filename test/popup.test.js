@@ -61,7 +61,7 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			const doc = c.document;
 			for (const [, id] of HTML.matchAll(/\bid="([^"]+)"/g)) byId[id] = new El('div').answers(`#${id}`);
 			// Hidden as popup.html starts them.
-			for (const id of ['accountRow', 'accountMenu', 'viewHead', 'back', 'content', 'enhance', 'settings', 'feedback', 'defaultModelCustom', 'modelHint']) {
+			for (const id of ['accountRow', 'accountMenu', 'viewHead', 'back', 'content', 'supportNudge', 'enhance', 'settings', 'feedback', 'defaultModelCustom', 'modelHint']) {
 				if (byId[id]) byId[id].hidden = true;
 			}
 			// Primary 3-page nav tabs matching popup.html.
@@ -311,7 +311,7 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		byId.feedbackSend.click();
 		await settle();
 		const sent = decodeURIComponent(opened[0] || '');
-		t('the report opens as a GitHub issue', sent.startsWith('https://github.com/Exslr/exslr-orbit-for-gemini/issues/new') && sent.includes('The weekly bar went missing'));
+		t('the report opens as a GitHub issue', sent.startsWith('https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues/new') && sent.includes('The weekly bar went missing'));
 		t('it carries the page details', sent.includes('boq_test'));
 		t('never the account’s email', !sent.includes('pro@example.com') && !sent.includes('free@example.com') && !sent.includes('@'));
 		t('nor the account number', !sent.includes('/u/1') && !/account\W+1\b/i.test(sent));
@@ -506,6 +506,49 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		t('opening Feedback hides navTabs and shows back header', byId.feedback.hidden === false && byId.navTabs.hidden === true && byId.viewHead.hidden === false);
 		key('Escape');
 		t('Escape returns from Feedback to Cockpit and restores navTabs', byId.feedback.hidden === true && byId.navTabs.hidden === false && byId.cockpit.hidden === false);
+	}
+
+	section('store review, GitHub sponsor & gentle 7-day nudge');
+	{
+		// Day 1: records firstSeenAt quietly and never shows the nudge.
+		const { byId, saved } = await popup({ store: twoAccounts() });
+		t('day-1 install hides support nudge and initializes firstSeenAt',
+			byId.supportNudge.hidden === true &&
+			typeof saved['gc:supportNudge']?.firstSeenAt === 'number' &&
+			saved['gc:supportNudge']?.dismissed === false);
+	}
+	{
+		// Under 7 days: still hidden.
+		const { byId } = await popup({
+			store: {
+				...twoAccounts(),
+				'gc:supportNudge': { firstSeenAt: Date.now() - 4 * DAY, dismissed: false }
+			}
+		});
+		t('support nudge stays hidden before 7 days of usage', byId.supportNudge.hidden === true);
+	}
+	{
+		// >= 7 days with real usage: shows once, and dismiss / sponsor / review persist dismissed=true.
+		const { byId, saved, opened } = await popup({
+			store: {
+				...twoAccounts(),
+				'gc:supportNudge': { firstSeenAt: Date.now() - 8 * DAY, dismissed: false }
+			}
+		});
+		t('support nudge appears on Cockpit after 7+ days with active usage readings', byId.supportNudge.hidden === false);
+		byId.nudgeDismissBtn.click();
+		await settle(5);
+		t('dismissing support nudge hides it permanently',
+			byId.supportNudge.hidden === true && saved['gc:supportNudge']?.dismissed === true);
+
+		byId.rateStoreBtn.click();
+		t('Review button opens official browser store review page',
+			opened[0] === 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
+			opened[0]);
+		byId.sponsorBtn.click();
+		t('Sponsor button opens GitHub Sponsors profile',
+			opened[1] === 'https://github.com/sponsors/Exslr',
+			opened[1]);
 	}
 
 	process.exit(report('popup'));

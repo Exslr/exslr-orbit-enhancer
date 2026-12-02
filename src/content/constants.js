@@ -75,6 +75,8 @@
 	GC.KNOWN_THINKING_KEY = 'gc:knownThinkingLevels';
 	GC.MODEL_SCAN_KEY = 'gc:modelScan';
 	GC.PASTE_PROMPTED_KEY = 'gc:pastePrompted';
+	GC.SUPPORT_NUDGE_KEY = 'gc:supportNudge';
+	GC.SUPPORT_NUDGE_DAYS = 7;
 	GC.DIAG_KEY = 'gc:diag';
 	// One usage reading per signed-in account, `gc:usageSnapshot:1` for `/u/1`.
 	GC.SNAPSHOT_KEY = 'gc:usageSnapshot';
