@@ -98,7 +98,7 @@
 			document.documentElement.lang = resolved === 'zh' ? 'zh-CN' : 'en';
 		}
 		if (typeof document.title === 'string') {
-			document.title = tr('extTitle', 'Exslr Orbit \u2014 Enhancer for Gemini');
+			document.title = tr('extTitle', 'Exslr Orbit - Enhancer for Gemini');
 		}
 		applyStaticI18n();
 		applyPlatformHints();

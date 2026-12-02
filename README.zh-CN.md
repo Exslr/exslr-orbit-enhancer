@@ -2,7 +2,7 @@
 
 <img src="./icons/icon128.png" alt="Exslr Orbit 图标" width="88" height="88" />
 
-# Exslr Orbit — Gemini 增强助手
+# Exslr Orbit - Gemini 增强助手
 
 **专为 Google Gemini 打造的开源浏览器增强套件：实时上下文 Token 计数、悬浮大纲导航、额度轨道弧环、静默默认模型切换与输入体验增强——100% 本地运行，MIT 开源。**
 

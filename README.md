@@ -2,7 +2,7 @@
 
 <img src="./icons/icon128.png" alt="Exslr Orbit Logo" width="88" height="88" />
 
-# Exslr Orbit — Enhancer for Gemini
+# Exslr Orbit - Enhancer for Gemini
 
 **Precision cockpit, live token & context meter, floating outline, usage arcs, and composer enhancements for Google Gemini — 100% local, MIT open-source.**
 

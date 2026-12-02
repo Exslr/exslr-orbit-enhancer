@@ -61,7 +61,7 @@
 			outlineCounter: '{current} of {total}',
 
 			// Popup header & panels
-			extTitle: 'Exslr Orbit \u2014 Enhancer for Gemini',
+			extTitle: 'Exslr Orbit - Enhancer for Gemini',
 			brandSub: 'Enhancer for Gemini',
 			panelCockpit: 'Orbit Cockpit',
 			panelEnhance: 'Enhancements',
@@ -245,7 +245,7 @@
 			outlineCounter: '\u7b2c {current} / {total} \u8f6e',
 
 			// Popup header & panels
-			extTitle: 'Exslr Orbit \u2014 Gemini \u589e\u5f3a\u52a9\u624b',
+			extTitle: 'Exslr Orbit - Gemini \u589e\u5f3a\u52a9\u624b',
 			brandSub: 'Gemini \u589e\u5f3a\u52a9\u624b',
 			panelCockpit: 'Orbit \u4eea\u8868\u76d8',
 			panelEnhance: '\u4ea4\u4e92\u589e\u5f3a',
