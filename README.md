@@ -31,7 +31,7 @@
   <a href="https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh">
     <img src="https://img.shields.io/badge/Microsoft_Edge-Install-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Install on Microsoft Edge Add-ons" />
   </a>
-  <a href="https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/">
+  <a href="https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/">
     <img src="https://img.shields.io/badge/Firefox_Add--ons-Install-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Install on Firefox Add-ons" />
   </a>
   <a href="https://orbit.exslr.com">
@@ -92,7 +92,7 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 
 ### 1. Quick Start
 
-1. Install **Exslr Orbit** from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/) (also works on Brave, Arc, Opera, and Vivaldi).
+1. Install **Exslr Orbit** from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) (also works on Brave, Arc, Opera, and Vivaldi).
 2. Pin the **Exslr Orbit** icon to your browser toolbar for one-click access.
 3. Open [`https://gemini.google.com`](https://gemini.google.com). Orbit activates automatically:
    - The **Token & Context Meter** and **Usage Arc Dock** appear cleanly around your workspace.
@@ -199,7 +199,7 @@ npx eslint .
 Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time on Gemini every day:
 
 - ⭐ **Star this repository** so more Gemini users can discover it.
-- 💬 **Leave a short review** on [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/reviews/).
+- 💬 **Leave a short review** on [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/).
 - ☕ **Sponsor the developer** on [**GitHub Sponsors**](https://github.com/sponsors/Exslr) — public **$10+/month** sponsors and **$25+ one-time** backers (permanent) are automatically featured below with their avatar or custom logo.
 
 <div align="center">

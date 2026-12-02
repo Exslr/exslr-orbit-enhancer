@@ -8,7 +8,7 @@
 	const STORE_REVIEW_URLS = Object.freeze({
 		chrome: 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
 		edge: 'https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh',
-		firefox: 'https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/reviews/'
+		firefox: 'https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/'
 	});
 	const DRAFT_KEY = 'gc:feedbackDraft';
 	const THEME_CACHE_KEY = 'exslr_orbit_popup_theme';

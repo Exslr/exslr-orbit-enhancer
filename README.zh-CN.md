@@ -31,7 +31,7 @@
   <a href="https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh">
     <img src="https://img.shields.io/badge/Edge_加载项商店-立即安装-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="前往 Edge 加载项商店安装" />
   </a>
-  <a href="https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/">
+  <a href="https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/">
     <img src="https://img.shields.io/badge/Firefox_附加组件-立即安装-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="前往 Firefox 附加组件商店安装" />
   </a>
   <a href="https://orbit.exslr.com">
@@ -92,7 +92,7 @@ Google Gemini 具备超长上下文窗口与强大的深度推理能力，但网
 
 ### 1. 快速上手
 
-1. 前往 [Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb)、[Microsoft Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) 或 [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/) 安装 **Exslr Orbit**（同样兼容 Brave、Arc、Opera、Vivaldi 等 Chromium 浏览器）。
+1. 前往 [Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb)、[Microsoft Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) 或 [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) 安装 **Exslr Orbit**（同样兼容 Brave、Arc、Opera、Vivaldi 等 Chromium 浏览器）。
 2. 将浏览器右上角的 **Exslr Orbit** 图标固定（Pin）到工具栏，方便随时查看额度与切换增强选项。
 3. 打开 [`https://gemini.google.com`](https://gemini.google.com)，插件会自动就绪：
    - **Token 上下文计** 与 **额度弧环** 会自然融入工作区；
@@ -199,7 +199,7 @@ npx eslint .
 Exslr Orbit 完全免费、无广告、MIT 开源。如果它让你的日常 Gemini 体验更顺手，欢迎以任意方式支持持续维护：
 
 - ⭐ **给仓库点一颗 Star**，让更多 Gemini 用户发现它；
-- 💬 **在商店留下一条好评**：[Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews) · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/reviews/)；
+- 💬 **在商店留下一条好评**：[Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews) · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/)；
 - ☕ **在 [GitHub Sponsors](https://github.com/sponsors/Exslr) 赞助开发者**——公开的 **月度 $10+** 在订赞助者与 **单次 $25+** 赞助者（永久保留）会自动登上下方的致谢墙，展示个人头像或自定义品牌 Logo。
 
 <div align="center">
