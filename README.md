@@ -194,13 +194,20 @@ npx eslint .
 
 ---
 
-## 💖 Support the Project
+## 💖 Support & Sponsors
 
 Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time on Gemini every day:
 
 - ⭐ **Star this repository** so more Gemini users can discover it.
 - 💬 **Leave a short review** on [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-for-gemini/reviews/).
-- ☕ **Sponsor the developer** on [**GitHub Sponsors**](https://github.com/sponsors/Exslr) to support ongoing maintenance across Gemini UI updates.
+- ☕ **Sponsor the developer** on [**GitHub Sponsors**](https://github.com/sponsors/Exslr) — public **$10+/month** sponsors and **$25+ one-time** backers (permanent) are automatically featured below with their avatar or custom logo.
+
+<div align="center">
+  <br />
+  <a href="https://github.com/sponsors/Exslr">
+    <img src="./docs/assets/sponsors.svg" alt="Exslr Orbit Sponsors & Backers" width="840" />
+  </a>
+</div>
 
 ---
 

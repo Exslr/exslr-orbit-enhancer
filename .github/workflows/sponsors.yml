@@ -1,0 +1,47 @@
+name: Update Sponsors Wall
+
+on:
+  schedule:
+    # Daily sync at 03:17 UTC
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sponsors-sync
+  cancel-in-progress: false
+
+# Default read-only; the sync job opts into contents: write strictly to commit docs/assets/sponsors.svg.
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Sync GitHub Sponsors SVG
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+
+      - name: Generate docs/assets/sponsors.svg
+        env:
+          SPONSORS_LOGIN: Exslr
+          SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+        run: node scripts/update-sponsors.js
+
+      - name: Commit updated sponsors wall if changed
+        run: |
+          set -euo pipefail
+          if git diff --quiet docs/assets/sponsors.svg; then
+            echo "No changes to docs/assets/sponsors.svg"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/assets/sponsors.svg
+          git commit -m "chore(sponsors): update sponsors wall [skip ci]"
+          git push

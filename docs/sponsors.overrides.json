@@ -1,0 +1,4 @@
+{
+  "_comment": "Optional display overrides keyed by lowercase GitHub login. To display a custom brand logo for a qualifying sponsor ($10+/mo or $25+ one-time), drop their PNG/SVG/WEBP file into docs/assets/sponsors/ and add an entry under overrides, e.g. \"acme\": { \"name\": \"Acme\", \"logoFile\": \"acme.svg\", \"bg\": \"#ffffff\", \"hideName\": false }.",
+  "overrides": {}
+}

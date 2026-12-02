@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="132" viewBox="0 0 840 132" role="img" aria-label="Exslr Orbit Sponsors Wall">
+  <defs>
+    <linearGradient id="orbitAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#ec4899" />
+    </linearGradient>
+    <linearGradient id="ctaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+  </defs>
+  <style>
+    .card { fill: rgba(148, 163, 184, 0.08); stroke: rgba(148, 163, 184, 0.28); }
+    .title { fill: #1e293b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; }
+    .sub { fill: #64748b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 500; }
+    .cta-text { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: rgba(148, 163, 184, 0.09); stroke: rgba(148, 163, 184, 0.26); }
+      .title { fill: #f1f5f9; }
+      .sub { fill: #94a3b8; }
+    }
+  </style>
+  <rect class="card" x="1" y="1" width="838" height="130" rx="16" stroke-width="1.2" />
+  <rect x="260" y="1" width="320" height="2.5" rx="1.25" fill="url(#orbitAccent)" />
+  <text class="title" x="420" y="42" text-anchor="middle">Sponsors &amp; Backers</text>
+  <text class="sub" x="420" y="66" text-anchor="middle">Monthly $10+ or One-Time $25+ — Your avatar or logo appears here automatically</text>
+  <rect x="322" y="82" width="196" height="32" rx="16" fill="url(#ctaGrad)" />
+  <text class="cta-text" x="420" y="102.5" text-anchor="middle">&#9829;  Become the First Sponsor</text>
+</svg>
