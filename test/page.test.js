@@ -10,7 +10,8 @@ const CONTENT = [
 	'src/content/conversation.js',
 	'src/content/export.js',
 	'src/content/ui.js',
-	'src/content/outline.js'
+	'src/content/outline.js',
+	'src/content/enhancements.js'
 ];
 
 // Where the parts end up: the export button's container in the top bar, the

@@ -394,6 +394,7 @@
 			GC.setLocale(next);
 			ui?.refreshLocale?.();
 			outline?.refreshLocale?.();
+			enhancements?.refreshLocale?.();
 		}
 	}
 
@@ -409,6 +410,22 @@
 
 	const outline = GC.outline?.ChatOutline ? new GC.outline.ChatOutline() : null;
 	outline?.initialize();
+
+	const enhancements = GC.OrbitEnhancements
+		? new GC.OrbitEnhancements({
+			onDraftChange: () => scheduleDraftUpdate(),
+			onEnablePasteAsFile: (threshold) => {
+				const next = { ...currentSettings, pasteAsFileThreshold: threshold };
+				currentSettings = next;
+				try {
+					Promise.resolve(GC.getStorage?.()?.set({ [GC.SETTINGS_KEY]: next })).catch(() => {});
+				} catch {
+					// Ignore storage errors.
+				}
+			}
+		})
+		: null;
+	enhancements?.start();
 
 	// --- model detection & default model auto-switch --------------------------
 
@@ -1899,6 +1916,7 @@
 		// The last chat's count is not this one's, and would stay if this read failed.
 		ui.setConversationMetrics();
 		outline?.setTurns([]);
+		enhancements?.syncCollapsibleQueries?.();
 		refreshConversation();
 	}
 
@@ -1909,6 +1927,7 @@
 		syncLocale();
 		ui.applySettings(currentSettings);
 		outline?.applySettings(currentSettings);
+		enhancements?.applySettings(currentSettings);
 		const nextDefault = typeof currentSettings.defaultModel === 'string'
 			? currentSettings.defaultModel.replace(/\s+/g, ' ').trim().slice(0, MODEL_NAME_MAX_LEN)
 			: '';
@@ -2002,6 +2021,7 @@
 			if (checkReplyState) checkReplyState();
 			ui.tick();
 			outline?.tick();
+			enhancements?.tick();
 			if (ticks++ % 5 === 0) publishDiagnostics();
 
 			if (pendingConversationRefresh && currentConversationId) refreshConversation();

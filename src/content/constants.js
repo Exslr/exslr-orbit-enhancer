@@ -26,6 +26,8 @@
 		BUSY: 'model-response [aria-busy="true"]',
 		// The stop button while a reply or thinking pass is still in flight.
 		STOP_BUTTON: 'button[aria-label*="Stop" i], button[data-test-id="stop-button"], .stop-icon',
+		// The submit / send button inside the composer.
+		SEND_BUTTON: 'button.send-button, button[data-test-id="send-button"], .send-button-container button, button[aria-label*="Send" i], button[aria-label*="\u53d1\u9001"]',
 		// The model switcher button and its menu options.
 		MODEL_PICKER: '[data-test-id="bard-mode-menu-button"], bard-mode-switcher button, .gds-mode-switch-button, .input-area-switch',
 		MODE_MENU: 'gem-menu[data-test-id="gem-mode-menu"]',
@@ -72,6 +74,7 @@
 	GC.KNOWN_MODELS_KEY = 'gc:knownModels';
 	GC.KNOWN_THINKING_KEY = 'gc:knownThinkingLevels';
 	GC.MODEL_SCAN_KEY = 'gc:modelScan';
+	GC.PASTE_PROMPTED_KEY = 'gc:pastePrompted';
 	GC.DIAG_KEY = 'gc:diag';
 	// One usage reading per signed-in account, `gc:usageSnapshot:1` for `/u/1`.
 	GC.SNAPSHOT_KEY = 'gc:usageSnapshot';
@@ -383,6 +386,19 @@
 	/** Normalize the UI language preference to 'auto', 'en', or 'zh'. */
 	GC.normalizeLanguage = (raw) => (raw === 'en' || raw === 'zh' ? raw : 'auto');
 
+	/** Allowed character thresholds for auto-converting long pasted text to a .txt file (0 = off). */
+	GC.PASTE_THRESHOLDS = Object.freeze([0, 3000, 5000, 10000]);
+
+	/** Normalize the paste-to-file threshold to one of the supported presets (default 0 = off). */
+	GC.normalizePasteThreshold = (raw) => {
+		if (raw === undefined || raw === null || raw === '') return 0;
+		const n = Number(raw);
+		return GC.PASTE_THRESHOLDS.includes(n) ? n : 0;
+	};
+
+	/** Normalize the widescreen reading mode preference to 'off', 'wide', or 'full'. */
+	GC.normalizeWideMode = (raw) => (raw === 'wide' || raw === 'full' ? raw : 'off');
+
 	// Every on-page element and preference the popup can configure.
 	GC.SETTINGS_DEFAULTS = Object.freeze({
 		tokenCounter: true,
@@ -394,7 +410,11 @@
 		defaultModel: '',
 		defaultThinkingLevel: '',
 		popupTheme: 'device',
-		language: 'auto'
+		language: 'auto',
+		pasteAsFileThreshold: 0,
+		swapEnterToSend: false,
+		wideMode: 'off',
+		collapseLongMessages: false
 	});
 
 	GC.CONST = Object.freeze({

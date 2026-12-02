@@ -29,6 +29,33 @@
 
 	const normalizePopupTheme = (raw) => (GC.normalizePopupTheme ? GC.normalizePopupTheme(raw) : (raw === 'light' || raw === 'dark' ? raw : 'device'));
 	const normalizeLanguage = (raw) => (GC.normalizeLanguage ? GC.normalizeLanguage(raw) : (raw === 'en' || raw === 'zh' ? raw : 'auto'));
+	const normalizePasteThreshold = (raw) => (GC.normalizePasteThreshold ? GC.normalizePasteThreshold(raw) : 0);
+	const normalizeWideMode = (raw) => (GC.normalizeWideMode ? GC.normalizeWideMode(raw) : 'off');
+	const isMacPlatform = () => /Mac|iPhone|iPad|iPod/i.test(String(navigator?.platform || navigator?.userAgent || ''));
+
+	function fillKeycaps(el, keys) {
+		if (!el || typeof document.createElement !== 'function') return;
+		el.replaceChildren(...keys.map((label) => {
+			const k = document.createElement('kbd');
+			k.textContent = label;
+			return k;
+		}));
+	}
+
+	function applyPlatformHints() {
+		const mac = isMacPlatform();
+		const pasteKeys = mac ? ['\u21e7', '\u2325', '\u2318', 'V'] : ['Shift', 'Ctrl', 'V'];
+		const sendKeys = mac ? ['\u2318', 'Enter'] : ['Ctrl', 'Enter'];
+		fillKeycaps(document.getElementById('pasteBypassKbd'), pasteKeys);
+		fillKeycaps(document.getElementById('guidePasteKbd'), pasteKeys);
+		fillKeycaps(document.getElementById('guideSendKbd'), sendKeys);
+		const swapDesc = document.getElementById('swapEnterDesc');
+		if (swapDesc) {
+			swapDesc.textContent = mac
+				? tr('optSwapEnterDescMac', 'Enter for newline \u00b7 \u2318+Enter to send')
+				: tr('optSwapEnterDescWin', 'Enter for newline \u00b7 Ctrl+Enter to send');
+		}
+	}
 
 	function applyStaticI18n() {
 		if (typeof document.querySelectorAll !== 'function') return;
@@ -64,6 +91,7 @@
 			document.documentElement.lang = resolved === 'zh' ? 'zh-CN' : 'en';
 		}
 		applyStaticI18n();
+		applyPlatformHints();
 		if (cache) {
 			try {
 				globalThis.localStorage?.setItem(LANG_CACHE_KEY, currentLanguage);
@@ -678,8 +706,9 @@
 	// --- panels -----------------------------------------------------------------
 
 	const PANELS = {
-		usage: { titleKey: 'panelCockpit', titleFallback: 'Orbit Cockpit' },
-		settings: { titleKey: 'panelSettings', titleFallback: 'Workspace Settings', panel: 'settings', button: 'settingsBtn' },
+		usage: { titleKey: 'panelCockpit', titleFallback: 'Orbit Cockpit', tab: 'tabUsage' },
+		enhance: { titleKey: 'panelEnhance', titleFallback: 'Enhancements', panel: 'enhance', tab: 'tabEnhance' },
+		settings: { titleKey: 'panelSettings', titleFallback: 'Workspace Settings', panel: 'settings', tab: 'tabSettings' },
 		feedback: { titleKey: 'panelFeedback', titleFallback: 'Send feedback', panel: 'feedback', button: 'feedbackBtn' }
 	};
 
@@ -690,26 +719,44 @@
 		panel = PANELS[name] ? name : 'usage';
 		if (document.body?.dataset) document.body.dataset.panel = panel;
 		for (const [key, spec] of Object.entries(PANELS)) {
-			if (!spec.panel) continue;
-			document.getElementById(spec.panel).hidden = key !== panel;
-			document.getElementById(spec.button).setAttribute('aria-expanded', String(key === panel));
+			if (spec.panel) {
+				const panelEl = document.getElementById(spec.panel);
+				if (panelEl) panelEl.hidden = key !== panel;
+			}
+			if (spec.button) {
+				document.getElementById(spec.button)?.setAttribute('aria-expanded', String(key === panel));
+			}
+			if (spec.tab) {
+				document.getElementById(spec.tab)?.setAttribute('aria-selected', String(key === panel));
+			}
 		}
 		document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
 		const onUsage = panel === 'usage';
+		const onFeedback = panel === 'feedback';
+		const navTabs = document.getElementById('navTabs');
+		if (navTabs) navTabs.hidden = onFeedback;
 		const viewHead = document.getElementById('viewHead');
-		if (viewHead) viewHead.hidden = onUsage;
-		document.getElementById('back').hidden = onUsage;
+		if (viewHead) viewHead.hidden = !onFeedback;
+		document.getElementById('back').hidden = !onFeedback;
 		const cockpit = document.getElementById('cockpit');
 		if (cockpit) cockpit.hidden = !onUsage;
 		document.getElementById('stamp').hidden = !onUsage;
 		if (onUsage) {
 			render();
-			if (from !== 'usage') document.getElementById(PANELS[from].button).focus();
+			if (from !== 'usage') {
+				const returnTarget = PANELS[from]?.button || PANELS[from]?.tab;
+				if (returnTarget) document.getElementById(returnTarget)?.focus?.();
+			}
 		} else {
 			document.getElementById('content').hidden = true;
 			document.getElementById('empty').hidden = true;
 			renderPicker();
-			document.querySelector(panel === 'feedback' ? '#feedbackText' : '#settings input')?.focus();
+			const focusSel = panel === 'feedback'
+				? '#feedbackText'
+				: panel === 'enhance'
+					? '#enhance button, #enhance input'
+					: '#settings input';
+			document.querySelector(focusSel)?.focus?.();
 		}
 	}
 
@@ -822,12 +869,18 @@
 		const thinkingGroupEl = document.getElementById('thinkingGroup');
 		const themeGroupEl = document.getElementById('themeGroup');
 		const langGroupEl = document.getElementById('langGroup');
+		const pasteThresholdGroupEl = document.getElementById('pasteThresholdGroup');
+		const pasteThresholdBadgeEl = document.getElementById('pasteThresholdBadge');
+		const wideModeGroupEl = document.getElementById('wideModeGroup');
+		const navTabsEl = document.getElementById('navTabs');
 		const savePillEl = document.getElementById('savePill');
 		const scanBtnEl = document.getElementById('scanModelsBtn');
 		let savedDefaultModel = '';
 		let savedThinkingLevel = '';
 		let savedPopupTheme = currentPopupTheme;
 		let savedLanguage = currentLanguage;
+		let savedPasteThreshold = normalizePasteThreshold(GC.SETTINGS_DEFAULTS?.pasteAsFileThreshold);
+		let savedWideMode = normalizeWideMode(GC.SETTINGS_DEFAULTS?.wideMode);
 		let knownModels = [];
 		let customMode = false;
 		let savePillTimer = null;
@@ -862,7 +915,34 @@
 			next.defaultThinkingLevel = typeof overrides.defaultThinkingLevel === 'string' ? overrides.defaultThinkingLevel : savedThinkingLevel;
 			next.popupTheme = normalizePopupTheme(overrides.popupTheme !== undefined ? overrides.popupTheme : savedPopupTheme);
 			next.language = normalizeLanguage(overrides.language !== undefined ? overrides.language : savedLanguage);
+			next.pasteAsFileThreshold = normalizePasteThreshold(overrides.pasteAsFileThreshold !== undefined ? overrides.pasteAsFileThreshold : savedPasteThreshold);
+			next.wideMode = normalizeWideMode(overrides.wideMode !== undefined ? overrides.wideMode : savedWideMode);
 			return next;
+		};
+
+		const renderPasteThreshold = () => {
+			if (pasteThresholdGroupEl) {
+				for (const btn of [...pasteThresholdGroupEl.children]) {
+					const val = normalizePasteThreshold(btn.dataset?.threshold);
+					btn.setAttribute('aria-checked', String(val === savedPasteThreshold));
+				}
+			}
+			if (pasteThresholdBadgeEl) {
+				const off = savedPasteThreshold === 0;
+				pasteThresholdBadgeEl.classList.toggle('is-off', off);
+				const shortNum = savedPasteThreshold >= 1000 ? `${Math.round(savedPasteThreshold / 1000)}K` : String(savedPasteThreshold);
+				pasteThresholdBadgeEl.textContent = off
+					? tr('pasteFileBadgeOff', 'Off')
+					: tr('pasteFileBadgeChars', '{n} chars', { n: shortNum });
+			}
+		};
+
+		const renderWideModeButtons = () => {
+			if (!wideModeGroupEl) return;
+			for (const btn of [...wideModeGroupEl.children]) {
+				const mode = normalizeWideMode(btn.dataset?.wide);
+				btn.setAttribute('aria-checked', String(mode === savedWideMode));
+			}
 		};
 
 		const renderThemeButtons = () => {
@@ -976,6 +1056,30 @@
 				});
 		};
 
+		const persistPasteThreshold = (value) => {
+			const normalized = normalizePasteThreshold(value);
+			const prev = savedPasteThreshold;
+			savedPasteThreshold = normalized;
+			renderPasteThreshold();
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ pasteAsFileThreshold: normalized }) }))
+				.catch(() => {
+					savedPasteThreshold = prev;
+					renderPasteThreshold();
+				});
+		};
+
+		const persistWideMode = (value) => {
+			const normalized = normalizeWideMode(value);
+			const prev = savedWideMode;
+			savedWideMode = normalized;
+			renderWideModeButtons();
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ wideMode: normalized }) }))
+				.catch(() => {
+					savedWideMode = prev;
+					renderWideModeButtons();
+				});
+		};
+
 		const persistLanguage = (value) => {
 			const normalized = normalizeLanguage(value);
 			const prev = savedLanguage;
@@ -984,6 +1088,8 @@
 			renderLangButtons();
 			renderModelDeck();
 			renderThinkingButtons();
+			renderPasteThreshold();
+			renderWideModeButtons();
 			if (panel === 'usage') render();
 			else {
 				document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
@@ -995,6 +1101,8 @@
 					applyPopupLanguage(prev);
 					renderLangButtons();
 					renderModelDeck();
+					renderPasteThreshold();
+					renderWideModeButtons();
 				});
 		};
 
@@ -1012,6 +1120,8 @@
 			applyPopupTheme(savedPopupTheme);
 			savedLanguage = normalizeLanguage(merged.language);
 			applyPopupLanguage(savedLanguage);
+			savedPasteThreshold = normalizePasteThreshold(merged.pasteAsFileThreshold);
+			savedWideMode = normalizeWideMode(merged.wideMode);
 
 			const rawModels = GC.KNOWN_MODELS_KEY ? modelItems?.[GC.KNOWN_MODELS_KEY] : null;
 			if (Array.isArray(rawModels)) {
@@ -1025,6 +1135,8 @@
 			renderThinkingButtons();
 			renderThemeButtons();
 			renderLangButtons();
+			renderPasteThreshold();
+			renderWideModeButtons();
 			if (panel === 'usage' && current) render();
 			else if (panel !== 'usage') document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
 		});
@@ -1135,7 +1247,29 @@
 			});
 		}
 
-		document.getElementById('settingsBtn').addEventListener('click', () => togglePanel('settings'));
+		if (pasteThresholdGroupEl) {
+			pasteThresholdGroupEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
+				if (!btn || !('threshold' in (btn.dataset || {}))) return;
+				persistPasteThreshold(btn.dataset.threshold);
+			});
+		}
+
+		if (wideModeGroupEl) {
+			wideModeGroupEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
+				if (!btn || !('wide' in (btn.dataset || {}))) return;
+				persistWideMode(btn.dataset.wide);
+			});
+		}
+
+		if (navTabsEl) {
+			navTabsEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.nav-tab') : e.target;
+				if (!btn || !btn.dataset?.tab) return;
+				showPanel(btn.dataset.tab);
+			});
+		}
 	}
 
 	const storage = GC.getStorage();

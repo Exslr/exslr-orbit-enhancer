@@ -29,15 +29,6 @@
 						<polyline points="19 4.5 19 8.5 15 8.5" />
 					</svg>
 				</button>
-				<button class="icon" id="settingsBtn" type="button" aria-label="Settings" data-i18n-aria="tipSettings" aria-expanded="false" aria-controls="settings"
-					data-tip="Settings" data-i18n-tip="tipSettings">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
-						stroke-linejoin="round" width="17" height="17" aria-hidden="true">
-						<circle cx="12" cy="12" r="3" />
-						<path
-							d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-					</svg>
-				</button>
 				<button class="icon" id="feedbackBtn" type="button" aria-label="Send feedback" data-i18n-aria="panelFeedback" aria-expanded="false" aria-controls="feedback"
 					data-tip="Feedback" data-i18n-tip="tipFeedback">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
@@ -64,7 +55,37 @@
 			<div class="menu" id="accountMenu" role="menu" aria-label="Accounts" data-i18n-aria="accountsAria" hidden></div>
 		</div>
 
-		<!-- Sub-view navigation header (shown for Settings & Feedback) -->
+		<!-- Primary 3-page navigation bar (Cockpit / Enhance / Settings) -->
+		<nav class="nav-tabs" id="navTabs" role="tablist" aria-label="Orbit views">
+			<button type="button" class="nav-tab" id="tabUsage" role="tab" aria-selected="true" aria-controls="cockpit" data-tab="usage">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+					<circle cx="12" cy="12" r="8.5" />
+					<path d="M12 12l4-3.2" />
+					<circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+				</svg>
+				<span data-i18n="navCockpit">Cockpit</span>
+			</button>
+			<button type="button" class="nav-tab" id="tabEnhance" role="tab" aria-selected="false" aria-controls="enhance" data-tab="enhance">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+					<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+					<path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z" />
+				</svg>
+				<span data-i18n="navEnhance">Enhance</span>
+			</button>
+			<button type="button" class="nav-tab" id="tabSettings" role="tab" aria-selected="false" aria-controls="settings" data-tab="settings">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+					<line x1="4" y1="7" x2="7" y2="7" />
+					<circle cx="9" cy="7" r="2" />
+					<line x1="11" y1="7" x2="20" y2="7" />
+					<line x1="4" y1="17" x2="13" y2="17" />
+					<circle cx="15" cy="17" r="2" />
+					<line x1="17" y1="17" x2="20" y2="17" />
+				</svg>
+				<span data-i18n="navSettings">Settings</span>
+			</button>
+		</nav>
+
+		<!-- Sub-view navigation header (shown for Feedback) -->
 		<div class="head" id="viewHead" hidden>
 			<button class="icon icon--back" id="back" type="button" aria-label="Back to Orbit cockpit" data-i18n-aria="backToCockpit" hidden>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
@@ -174,6 +195,88 @@
 			</section>
 
 			<p class="status" id="stamp" role="status" aria-live="polite"></p>
+		</section>
+
+		<!-- ENHANCE VIEW: Smart Paste-to-.txt, Send Shortcut Swap, Widescreen & Collapse -->
+		<section id="enhance" class="panel-view" hidden>
+			<div class="glass-card enhance-card">
+				<div class="dock-card__head">
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="pasteFileEyebrow">Smart paste to .txt</span>
+					<span class="enhance-badge is-off" id="pasteThresholdBadge">Off</span>
+				</div>
+				<div class="segmented" id="pasteThresholdGroup" role="radiogroup" aria-label="Smart paste threshold" data-i18n-aria="pasteFileEyebrow">
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-threshold="0" data-i18n="pasteOff">Off</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-threshold="3000" data-i18n="paste3k">3K</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-threshold="5000" data-i18n="paste5k">5K</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-threshold="10000" data-i18n="paste10k">10K</button>
+				</div>
+				<p class="guide-strip" id="pasteGuide">
+					<span data-i18n="pasteGuideLead">Auto-attaches long pasted text as a .txt file (uploaded files are excluded from local token counts). Press</span>
+					<span class="kbd-combo" id="pasteBypassKbd"><kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd></span>
+					<span data-i18n="pasteGuideTail">to paste plain text inline anytime.</span>
+				</p>
+			</div>
+
+			<div class="settings-group">
+				<span class="settings-eyebrow" data-i18n="composerEnhanceEyebrow">Composer &amp; reading</span>
+				<div class="glass-card settings-card">
+					<label class="opt opt--row">
+						<input type="checkbox" role="switch" data-key="swapEnterToSend" />
+						<span class="opt__ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+								<path d="M9 10l-5 5 5 5" />
+								<path d="M20 4v7a4 4 0 0 1-4 4H4" />
+							</svg>
+						</span>
+						<span class="opt__text">
+							<span class="opt__title" data-i18n="optSwapEnterTitle">Swap Enter to send</span>
+							<span class="opt__desc" id="swapEnterDesc">Enter for newline &middot; Ctrl+Enter to send</span>
+						</span>
+						<span class="sw"></span>
+					</label>
+					<label class="opt opt--row">
+						<input type="checkbox" role="switch" data-key="collapseLongMessages" />
+						<span class="opt__ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+								<path d="M4 6h16M4 12h10M4 18h16" />
+								<polyline points="17 10 19.5 12.5 17 15" />
+							</svg>
+						</span>
+						<span class="opt__text">
+							<span class="opt__title" data-i18n="optCollapseTitle">Collapse long queries</span>
+							<span class="opt__desc" data-i18n="optCollapseDesc">Fold tall user bubbles with one-click expand</span>
+						</span>
+						<span class="sw"></span>
+					</label>
+				</div>
+			</div>
+
+			<div class="glass-card enhance-card">
+				<div class="dock-card__head">
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="wideModeEyebrow">Reading width</span>
+					<span class="dock-card__note" data-i18n="wideModeNote">Chat column</span>
+				</div>
+				<div class="segmented segmented--3" id="wideModeGroup" role="radiogroup" aria-label="Reading width" data-i18n-aria="wideModeEyebrow">
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-wide="off" data-i18n="wideOff">Standard</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-wide="wide" data-i18n="wideWide">Wide</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-wide="full" data-i18n="wideFull">Max</button>
+				</div>
+				<p class="enhance-hint" data-i18n="wideModeHint">Wider reading canvas for wide tables and long code blocks.</p>
+			</div>
+
+			<div class="glass-card guide-card">
+				<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="shortcutsGuideEyebrow">Quick guide</span>
+				<div class="guide-list">
+					<div class="guide-row">
+						<span class="guide-row__label" data-i18n="shortcutsGuidePaste">Force plain text paste (bypass .txt)</span>
+						<span class="kbd-combo" id="guidePasteKbd"><kbd>Shift</kbd><kbd>Ctrl</kbd><kbd>V</kbd></span>
+					</div>
+					<div class="guide-row">
+						<span class="guide-row__label" data-i18n="shortcutsGuideSend">Send message when Enter is swapped</span>
+						<span class="kbd-combo" id="guideSendKbd"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+					</div>
+				</div>
+			</div>
 		</section>
 
 		<!-- SETTINGS VIEW: On-page Gemini UI toggles (Hybrid Hero Rows + Usage Dock Pills) -->

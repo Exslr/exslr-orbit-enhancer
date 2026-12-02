@@ -61,8 +61,36 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			const doc = c.document;
 			for (const [, id] of HTML.matchAll(/\bid="([^"]+)"/g)) byId[id] = new El('div').answers(`#${id}`);
 			// Hidden as popup.html starts them.
-			for (const id of ['accountRow', 'accountMenu', 'viewHead', 'back', 'content', 'settings', 'feedback', 'defaultModelCustom', 'modelHint']) {
+			for (const id of ['accountRow', 'accountMenu', 'viewHead', 'back', 'content', 'enhance', 'settings', 'feedback', 'defaultModelCustom', 'modelHint']) {
 				if (byId[id]) byId[id].hidden = true;
+			}
+			// Primary 3-page nav tabs matching popup.html.
+			if (byId.navTabs) {
+				byId.navTabs.hidden = false;
+				for (const [tabId, tabKey] of [['tabUsage', 'usage'], ['tabEnhance', 'enhance'], ['tabSettings', 'settings']]) {
+					const btn = byId[tabId] || new El('button').answers(`#${tabId}`);
+					btn.answers('.nav-tab');
+					btn.dataset.tab = tabKey;
+					byId.navTabs.append(btn);
+				}
+			}
+			// Smart paste threshold segmented buttons matching popup.html.
+			if (byId.pasteThresholdGroup) {
+				for (const val of ['0', '3000', '5000', '10000']) {
+					const seg = new El('button').answers('.seg-btn');
+					seg.dataset.threshold = val;
+					seg.textContent = val === '0' ? 'Off' : `${Number(val) / 1000}K`;
+					byId.pasteThresholdGroup.append(seg);
+				}
+			}
+			// Widescreen reading mode segmented buttons matching popup.html.
+			if (byId.wideModeGroup) {
+				for (const mode of ['off', 'wide', 'full']) {
+					const seg = new El('button').answers('.seg-btn');
+					seg.dataset.wide = mode;
+					seg.textContent = mode;
+					byId.wideModeGroup.append(seg);
+				}
 			}
 			// The parts the popup reaches by more than an id.
 			const head = byId.viewHead || new El('div').answers('.head');
@@ -175,7 +203,7 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		byId.accountBtn.click();
 		for (const fn of ctx.document._handlers.click) fn({ target: ctx.document.body });
 		t('a click outside closes the menu', byId.accountMenu.hidden === true);
-		byId.settingsBtn.click();
+		byId.navTabs.fire('click', { target: byId.tabSettings });
 		byId.accountBtn.click();
 		key('Escape');
 		t('Escape over settings closes only the menu', byId.accountMenu.hidden === true && byId.settings.hidden === false);
@@ -184,7 +212,7 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 	}
 	{
 		const { byId, pick } = await popup({ store: twoAccounts() });
-		byId.settingsBtn.click();
+		byId.navTabs.fire('click', { target: byId.tabSettings });
 		byId.accountBtn.click();
 		pick('0');
 		await flush();
@@ -432,6 +460,52 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			ctx.document.documentElement.lang === 'en' &&
 			byId.modelList.children[0]?.textContent === 'Off' &&
 			saved['gc:settings']?.language === 'en');
+	}
+
+	section('3-page navigation & enhancements panel');
+	{
+		const { byId, saved, key } = await popup({ store: twoAccounts() });
+		t('enhance panel starts hidden with navTabs visible', byId.enhance.hidden === true && byId.navTabs.hidden === false);
+		byId.navTabs.fire('click', { target: byId.tabEnhance });
+		t('clicking Enhance tab opens enhance panel and hides cockpit/settings',
+			byId.enhance.hidden === false && byId.cockpit.hidden === true && byId.settings.hidden === true &&
+			byId.tabEnhance.getAttribute('aria-selected') === 'true');
+
+		const thBtns = byId.pasteThresholdGroup.children;
+		t('paste threshold defaults to 0 (Off) with muted badge',
+			thBtns.find((b) => b.dataset.threshold === '0')?.getAttribute('aria-checked') === 'true' &&
+			byId.pasteThresholdBadge.textContent === 'Off' &&
+			byId.pasteThresholdBadge.classList.contains('is-off'));
+		const tenKBtn = thBtns.find((b) => b.dataset.threshold === '10000');
+		byId.pasteThresholdGroup.fire('click', { target: tenKBtn });
+		await settle(5);
+		t('clicking 10K persists pasteAsFileThreshold=10000 and updates badge',
+			saved['gc:settings']?.pasteAsFileThreshold === 10000 &&
+			tenKBtn.getAttribute('aria-checked') === 'true' &&
+			!byId.pasteThresholdBadge.classList.contains('is-off') &&
+			byId.pasteThresholdBadge.textContent === '10K chars');
+		const offBtn = thBtns.find((b) => b.dataset.threshold === '0');
+		byId.pasteThresholdGroup.fire('click', { target: offBtn });
+		await settle(5);
+		t('clicking Off persists pasteAsFileThreshold=0 and marks badge off',
+			saved['gc:settings']?.pasteAsFileThreshold === 0 &&
+			byId.pasteThresholdBadge.classList.contains('is-off'));
+
+		const wideBtns = byId.wideModeGroup.children;
+		const wideBtn = wideBtns.find((b) => b.dataset.wide === 'wide');
+		byId.wideModeGroup.fire('click', { target: wideBtn });
+		await settle(5);
+		t('clicking Wide persists wideMode="wide"',
+			saved['gc:settings']?.wideMode === 'wide' && wideBtn.getAttribute('aria-checked') === 'true');
+
+		t('shortcut guide renders tactile keycaps for Shift+Ctrl+V',
+			byId.pasteBypassKbd.children.map((k) => k.textContent).join('+') === 'Shift+Ctrl+V',
+			byId.pasteBypassKbd.children.map((k) => k.textContent).join('+'));
+
+		byId.feedbackBtn.click();
+		t('opening Feedback hides navTabs and shows back header', byId.feedback.hidden === false && byId.navTabs.hidden === true && byId.viewHead.hidden === false);
+		key('Escape');
+		t('Escape returns from Feedback to Cockpit and restores navTabs', byId.feedback.hidden === true && byId.navTabs.hidden === false && byId.cockpit.hidden === false);
 	}
 
 	process.exit(report('popup'));

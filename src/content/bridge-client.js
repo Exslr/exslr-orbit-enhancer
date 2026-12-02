@@ -49,6 +49,10 @@
 			// A long chat is several pages, one round trip each.
 			return this.request('conversation', payload, 60000);
 		}
+
+		attachTextFile(text, filename) {
+			return this.request('attachTextFile', { text, filename }, 5000);
+		}
 	}
 
 	GC.bridge = new BridgeClient();

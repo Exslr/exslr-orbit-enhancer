@@ -3,9 +3,11 @@
 // only this world can read, and the token rotates during a long session, so it is
 // read fresh on every call rather than handed over once.
 //
-// Two read-only RPCs, the same ones Gemini's own pages call, and nothing else:
+// Two read-only RPCs, the same ones Gemini's own pages call:
 //   jSf9Qc  usage limits (Gemini's /usage page)
 //   hNvQHb  a conversation's turns, newest first, paged by a token
+// Plus one opt-in local helper (`attachTextFile`) triggered only on explicit
+// long-text paste when the user enables Smart Paste to .txt.
 // Wrapped in an IIFE: top-level names in a page-world script are globals shared
 // with the page and every other extension's page-world script.
 (() => {
@@ -17,6 +19,9 @@
 	const nativeFetch = window.fetch.bind(window);
 
 	const ID_PATTERN = /^[0-9a-f]{8,64}$/;
+	const SAFE_TXT_FILENAME = /^[a-z0-9._-]{1,64}\.txt$/i;
+	const MAX_PASTE_FILE_CHARS = 5000000;
+	const ATTACHMENT_PREVIEW_SELECTOR = 'uploader-file-preview, file-preview, [data-test-id*="file-preview"], [data-test-id*="attachment"], .file-preview-container, .attachment-preview, .xap-file-preview';
 	// Page size per request, and a ceiling: 40 pages of 50 is 2,000 turns. A long chat
 	// on a slow line also stops at READ_DEADLINE_MS, inside the content script's 60s
 	// wait, and says what it has is partial rather than being dropped as a timeout.
@@ -135,6 +140,177 @@
 		return { turns, truncated: true, partial: false };
 	}
 
+	function sleep(ms) {
+		return new Promise((resolve) => setTimeout(resolve, ms));
+	}
+
+	function findComposerRoot() {
+		return document.querySelector('input-area-v2, .input-area-container') || document.querySelector('rich-textarea')?.parentElement || document.body;
+	}
+
+	function countAttachments(root) {
+		if (!root || typeof root.querySelectorAll !== 'function') return 0;
+		try {
+			return root.querySelectorAll(ATTACHMENT_PREVIEW_SELECTOR).length;
+		} catch {
+			return 0;
+		}
+	}
+
+	function hasAttachedFile(root, filename, beforeCount) {
+		if (!root) return false;
+		if (countAttachments(root) > beforeCount) return true;
+		if (typeof root.querySelectorAll === 'function') {
+			try {
+				const chips = root.querySelectorAll(ATTACHMENT_PREVIEW_SELECTOR);
+				for (const chip of chips) {
+					if (typeof chip.textContent === 'string' && chip.textContent.includes(filename)) return true;
+				}
+			} catch {
+				// Ignore invalid selector in minimal harnesses.
+			}
+		}
+		return false;
+	}
+
+	async function waitForAttachment(root, filename, beforeCount, timeoutMs = 650) {
+		const deadline = Date.now() + timeoutMs;
+		while (Date.now() <= deadline) {
+			if (hasAttachedFile(root, filename, beforeCount)) return true;
+			await sleep(45);
+		}
+		return hasAttachedFile(root, filename, beforeCount);
+	}
+
+	function createFileTransfer(text, filename) {
+		const FileCtor = globalThis.File;
+		const DTCtor = globalThis.DataTransfer;
+		if (typeof FileCtor !== 'function' || typeof DTCtor !== 'function') return null;
+		const file = new FileCtor([text], filename, { type: 'text/plain', lastModified: Date.now() });
+		const dt = new DTCtor();
+		dt.items.add(file);
+		return dt;
+	}
+
+	function dispatchFilePaste(target, dt) {
+		if (!target || typeof target.dispatchEvent !== 'function') return false;
+		const ClipboardCtor = globalThis.ClipboardEvent;
+		let evt = null;
+		if (typeof ClipboardCtor === 'function') {
+			try {
+				evt = new ClipboardCtor('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true });
+			} catch {
+				evt = null;
+			}
+		}
+		if (!evt) {
+			evt = typeof globalThis.Event === 'function'
+				? new globalThis.Event('paste', { bubbles: true, cancelable: true, composed: true })
+				: { type: 'paste', bubbles: true, cancelable: true };
+		}
+		if (!evt.clipboardData || !evt.clipboardData.files || evt.clipboardData.files.length === 0) {
+			try {
+				Object.defineProperty(evt, 'clipboardData', { value: dt, configurable: true });
+			} catch {
+				// Best effort for browsers with non-configurable clipboardData.
+			}
+		}
+		target.dispatchEvent(evt);
+		return true;
+	}
+
+	function dispatchFileDrop(target, dt) {
+		if (!target || typeof target.dispatchEvent !== 'function') return false;
+		const DragCtor = globalThis.DragEvent;
+		for (const type of ['dragenter', 'dragover', 'drop']) {
+			let evt = null;
+			if (typeof DragCtor === 'function') {
+				try {
+					evt = new DragCtor(type, { dataTransfer: dt, bubbles: true, cancelable: true, composed: true });
+				} catch {
+					evt = null;
+				}
+			}
+			if (!evt) {
+				evt = typeof globalThis.Event === 'function'
+					? new globalThis.Event(type, { bubbles: true, cancelable: true, composed: true })
+					: { type, bubbles: true, cancelable: true };
+			}
+			if (!evt.dataTransfer || !evt.dataTransfer.files || evt.dataTransfer.files.length === 0) {
+				try {
+					Object.defineProperty(evt, 'dataTransfer', { value: dt, configurable: true });
+				} catch {
+					// Best effort.
+				}
+			}
+			target.dispatchEvent(evt);
+		}
+		return true;
+	}
+
+	function findCompatibleFileInput(root) {
+		const scopes = [root, document].filter(Boolean);
+		for (const scope of scopes) {
+			if (typeof scope.querySelectorAll !== 'function') continue;
+			const inputs = scope.querySelectorAll('input[type="file"]');
+			for (const input of inputs) {
+				if (input.disabled) continue;
+				const accept = String(input.getAttribute?.('accept') || '').trim();
+				if (!accept || /text\/plain|\.txt|\*\//i.test(accept)) return input;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Inject a locally synthesized .txt File into Gemini's native upload flow from
+	 * the page world (avoids Firefox content-script Xray DataTransfer stripping).
+	 */
+	async function attachTextFile({ text, filename } = {}) {
+		if (typeof text !== 'string' || !text.length || text.length > MAX_PASTE_FILE_CHARS) {
+			throw new Error('invalid text payload');
+		}
+		const safeName = SAFE_TXT_FILENAME.test(String(filename || '')) ? String(filename) : 'pasted-text.txt';
+		const composerRoot = findComposerRoot();
+		const beforeCount = countAttachments(composerRoot);
+
+		// 1. Native file paste on the rich-textarea editor.
+		const rich = document.querySelector('rich-textarea');
+		const editor = (rich && rich.querySelector?.('[contenteditable="true"]')) || rich;
+		const dtPaste = createFileTransfer(text, safeName);
+		if (!dtPaste) return { attached: false, method: 'unsupported' };
+		if (editor && dispatchFilePaste(editor, dtPaste)) {
+			if (await waitForAttachment(composerRoot, safeName, beforeCount, 650)) return { attached: true, method: 'paste' };
+		}
+
+		// 2. Direct file input assignment when Gemini already mounted a compatible input.
+		const fileInput = findCompatibleFileInput(composerRoot);
+		if (fileInput) {
+			const dtInput = createFileTransfer(text, safeName);
+			if (dtInput) {
+				try {
+					fileInput.files = dtInput.files;
+					if (typeof globalThis.Event === 'function') {
+						fileInput.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
+						fileInput.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
+					}
+					if (await waitForAttachment(composerRoot, safeName, beforeCount, 650)) return { attached: true, method: 'input' };
+				} catch {
+					// Fall through to drop zone.
+				}
+			}
+		}
+
+		// 3. Synthetic drop on Gemini's attachment drop zone / composer container.
+		const dropTarget = document.querySelector('[xapdropzone], xap-attachments-drop-zone, .drop-zone, input-area-v2, .input-area-container') || editor;
+		const dtDrop = createFileTransfer(text, safeName);
+		if (dropTarget && dtDrop && dispatchFileDrop(dropTarget, dtDrop)) {
+			if (await waitForAttachment(composerRoot, safeName, beforeCount, 650)) return { attached: true, method: 'drop' };
+		}
+
+		return { attached: false, method: 'none' };
+	}
+
 	const HANDLERS = {
 		// The build label rides along for bug reports: it is the only version name
 		// Gemini's web app has, and only this world can read it.
@@ -143,7 +319,8 @@
 			// It ends up in the request: nothing but the hex id Gemini itself uses.
 			if (!ID_PATTERN.test(String(conversationId))) throw new Error('bad id');
 			return conversation(conversationId, knownTurnIds);
-		}
+		},
+		attachTextFile: (payload) => attachTextFile(payload)
 	};
 
 	window.addEventListener('message', async (event) => {

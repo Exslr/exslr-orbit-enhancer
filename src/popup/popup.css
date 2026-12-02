@@ -193,6 +193,7 @@ p {
 	transition: opacity 220ms ease;
 }
 
+body[data-panel='enhance'] .orbit-canvas,
 body[data-panel='settings'] .orbit-canvas,
 body[data-panel='feedback'] .orbit-canvas {
 	opacity: 0.44;
@@ -1093,11 +1094,153 @@ body[data-panel='feedback'] .orbit-canvas {
 }
 
 .dock-card,
-.theme-card {
+.theme-card,
+.lang-card,
+.enhance-card,
+.guide-card {
 	display: flex;
 	flex-direction: column;
 	gap: 9px;
 	padding: 12px 12px 13px;
+}
+
+/* --- Primary 3-Page VisionOS Navigation Pill Bar --------------------------- */
+
+.nav-tabs {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 4px;
+	padding: 4px;
+	border-radius: 16px;
+	background: var(--glass);
+	box-shadow: var(--glass-inset), var(--shadow-card);
+	backdrop-filter: blur(20px) saturate(155%);
+	-webkit-backdrop-filter: blur(20px) saturate(155%);
+}
+
+.nav-tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 30px;
+	padding: 0 8px;
+	border: none;
+	border-radius: 12px;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 540;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 160ms ease;
+}
+
+.nav-tab:hover {
+	color: var(--text);
+}
+
+.nav-tab[aria-selected='true'] {
+	background: var(--seg-active);
+	color: var(--accent);
+	font-weight: 620;
+	box-shadow: 0 4px 12px -5px rgba(0, 184, 212, 0.34), 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.nav-tab:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* --- Enhance View Cards, Threshold Pill & Tactile Keycap Guide ------------- */
+
+.enhance-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 9999px;
+	background: var(--accent-soft);
+	color: var(--accent-chip-text);
+	font-size: 10.5px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 14px;
+}
+
+.enhance-badge.is-off {
+	background: var(--seg-bg);
+	color: var(--muted);
+}
+
+.enhance-hint {
+	font-size: 11px;
+	line-height: 15px;
+	color: var(--muted);
+	padding: 0 2px;
+}
+
+.guide-strip {
+	padding: 8px 10px;
+	border-radius: 11px;
+	background: var(--glass-soft);
+	box-shadow: inset 0 0 0 1px var(--divider);
+	color: var(--muted);
+	font-size: 11.2px;
+	line-height: 17px;
+}
+
+.guide-list {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.guide-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 11.3px;
+	line-height: 15px;
+	color: var(--muted);
+}
+
+.guide-row + .guide-row {
+	padding-top: 7px;
+	border-top: 1px solid var(--divider);
+}
+
+.guide-row__label {
+	flex: 1;
+	min-width: 0;
+}
+
+.kbd-combo {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	margin: 0 2px;
+	vertical-align: baseline;
+	flex-shrink: 0;
+}
+
+.kbd-combo kbd {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 5px;
+	background: var(--seg-active);
+	box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14), inset 0 0 0 1px var(--divider);
+	color: var(--text);
+	font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: -0.01em;
 }
 
 .dock-card__head {
