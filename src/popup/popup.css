@@ -254,6 +254,8 @@ body[data-panel='feedback'] .orbit-canvas {
 	color: var(--muted);
 	letter-spacing: 0.005em;
 	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .badge {
