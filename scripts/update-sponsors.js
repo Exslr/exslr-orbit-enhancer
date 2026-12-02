@@ -130,7 +130,7 @@ function normalizeSponsorships(nodes, overrides = {}, logoDir = DEFAULT_LOGO_DIR
 		const isOneTime = Boolean(tier.isOneTime);
 		const isActive = Boolean(node.isActive);
 
-		let kind = null;
+		let kind;
 		if (!isOneTime && isActive && amount >= MIN_MONTHLY_DOLLARS) {
 			kind = 'monthly';
 		} else if (isOneTime && amount >= MIN_ONETIME_DOLLARS) {
