@@ -38,6 +38,7 @@
 	const normalizeLanguage = (raw) => (GC.normalizeLanguage ? GC.normalizeLanguage(raw) : (raw === 'en' || raw === 'zh' ? raw : 'auto'));
 	const normalizePasteThreshold = (raw) => (GC.normalizePasteThreshold ? GC.normalizePasteThreshold(raw) : 0);
 	const normalizeWideMode = (raw) => (GC.normalizeWideMode ? GC.normalizeWideMode(raw) : 'off');
+	const normalizeContextEstimateMode = (raw) => (GC.normalizeContextEstimateMode ? GC.normalizeContextEstimateMode(raw) : (raw === 'exact' ? 'exact' : 'weighted'));
 	const isMacPlatform = () => /Mac|iPhone|iPad|iPod/i.test(String(navigator?.platform || navigator?.userAgent || ''));
 
 	function fillKeycaps(el, keys) {
@@ -883,6 +884,7 @@
 		const pasteThresholdGroupEl = document.getElementById('pasteThresholdGroup');
 		const pasteThresholdBadgeEl = document.getElementById('pasteThresholdBadge');
 		const wideModeGroupEl = document.getElementById('wideModeGroup');
+		const contextModeGroupEl = document.getElementById('contextModeGroup');
 		const navTabsEl = document.getElementById('navTabs');
 		const savePillEl = document.getElementById('savePill');
 		const scanBtnEl = document.getElementById('scanModelsBtn');
@@ -892,6 +894,7 @@
 		let savedLanguage = currentLanguage;
 		let savedPasteThreshold = normalizePasteThreshold(GC.SETTINGS_DEFAULTS?.pasteAsFileThreshold);
 		let savedWideMode = normalizeWideMode(GC.SETTINGS_DEFAULTS?.wideMode);
+		let savedContextEstimateMode = normalizeContextEstimateMode(GC.SETTINGS_DEFAULTS?.contextEstimateMode);
 		let knownModels = [];
 		let customMode = false;
 		let savePillTimer = null;
@@ -928,6 +931,7 @@
 			next.language = normalizeLanguage(overrides.language !== undefined ? overrides.language : savedLanguage);
 			next.pasteAsFileThreshold = normalizePasteThreshold(overrides.pasteAsFileThreshold !== undefined ? overrides.pasteAsFileThreshold : savedPasteThreshold);
 			next.wideMode = normalizeWideMode(overrides.wideMode !== undefined ? overrides.wideMode : savedWideMode);
+			next.contextEstimateMode = normalizeContextEstimateMode(overrides.contextEstimateMode !== undefined ? overrides.contextEstimateMode : savedContextEstimateMode);
 			return next;
 		};
 
@@ -953,6 +957,14 @@
 			for (const btn of [...wideModeGroupEl.children]) {
 				const mode = normalizeWideMode(btn.dataset?.wide);
 				btn.setAttribute('aria-checked', String(mode === savedWideMode));
+			}
+		};
+
+		const renderContextModeButtons = () => {
+			if (!contextModeGroupEl) return;
+			for (const btn of [...contextModeGroupEl.children]) {
+				const mode = normalizeContextEstimateMode(btn.dataset?.contextMode);
+				btn.setAttribute('aria-checked', String(mode === savedContextEstimateMode));
 			}
 		};
 
@@ -1091,6 +1103,18 @@
 				});
 		};
 
+		const persistContextEstimateMode = (value) => {
+			const normalized = normalizeContextEstimateMode(value);
+			const prev = savedContextEstimateMode;
+			savedContextEstimateMode = normalized;
+			renderContextModeButtons();
+			return Promise.resolve(storage.set({ [GC.SETTINGS_KEY]: buildNextSettings({ contextEstimateMode: normalized }) }))
+				.catch(() => {
+					savedContextEstimateMode = prev;
+					renderContextModeButtons();
+				});
+		};
+
 		const persistLanguage = (value) => {
 			const normalized = normalizeLanguage(value);
 			const prev = savedLanguage;
@@ -1101,6 +1125,7 @@
 			renderThinkingButtons();
 			renderPasteThreshold();
 			renderWideModeButtons();
+			renderContextModeButtons();
 			if (panel === 'usage') render();
 			else {
 				document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
@@ -1114,14 +1139,12 @@
 					renderModelDeck();
 					renderPasteThreshold();
 					renderWideModeButtons();
+					renderContextModeButtons();
 				});
 		};
 
-		Promise.all([
-			GC.storageGet(GC.SETTINGS_KEY),
-			GC.KNOWN_MODELS_KEY ? GC.storageGet(GC.KNOWN_MODELS_KEY) : Promise.resolve(null)
-		]).then(([settingsItems, modelItems]) => {
-			const merged = { ...GC.SETTINGS_DEFAULTS, ...(settingsItems?.[GC.SETTINGS_KEY] || {}) };
+		const loadSettingsUi = (raw) => {
+			const merged = { ...GC.SETTINGS_DEFAULTS, ...(raw || {}) };
 			for (const box of boxes) box.checked = merged[box.dataset.key] !== false;
 			savedDefaultModel = typeof merged.defaultModel === 'string' ? merged.defaultModel.trim() : '';
 			savedThinkingLevel = typeof merged.defaultThinkingLevel === 'string' && GC.parseThinkingLevel
@@ -1133,7 +1156,20 @@
 			applyPopupLanguage(savedLanguage);
 			savedPasteThreshold = normalizePasteThreshold(merged.pasteAsFileThreshold);
 			savedWideMode = normalizeWideMode(merged.wideMode);
+			savedContextEstimateMode = normalizeContextEstimateMode(merged.contextEstimateMode);
+			renderModelDeck();
+			renderThinkingButtons();
+			renderThemeButtons();
+			renderLangButtons();
+			renderPasteThreshold();
+			renderWideModeButtons();
+			renderContextModeButtons();
+		};
 
+		Promise.all([
+			GC.storageGet(GC.SETTINGS_KEY),
+			GC.KNOWN_MODELS_KEY ? GC.storageGet(GC.KNOWN_MODELS_KEY) : Promise.resolve(null)
+		]).then(([settingsItems, modelItems]) => {
 			const rawModels = GC.KNOWN_MODELS_KEY ? modelItems?.[GC.KNOWN_MODELS_KEY] : null;
 			if (Array.isArray(rawModels)) {
 				knownModels = GC.cleanModelList ? GC.cleanModelList(rawModels) : rawModels.filter((m) => typeof m === 'string' && m.trim()).map((m) => m.trim());
@@ -1142,18 +1178,16 @@
 					Promise.resolve(storage.set({ [GC.KNOWN_MODELS_KEY]: knownModels })).catch(() => {});
 				}
 			}
-			renderModelDeck();
-			renderThinkingButtons();
-			renderThemeButtons();
-			renderLangButtons();
-			renderPasteThreshold();
-			renderWideModeButtons();
+			loadSettingsUi(settingsItems?.[GC.SETTINGS_KEY]);
 			if (panel === 'usage' && current) render();
 			else if (panel !== 'usage') document.getElementById('title').textContent = tr(PANELS[panel].titleKey, PANELS[panel].titleFallback);
 		});
 
 		GC.extApi()?.storage?.onChanged?.addListener?.((changes, area) => {
 			if (area !== 'local') return;
+			if (changes[GC.SETTINGS_KEY]?.newValue) {
+				loadSettingsUi(changes[GC.SETTINGS_KEY].newValue);
+			}
 			if (GC.KNOWN_MODELS_KEY && changes[GC.KNOWN_MODELS_KEY]) {
 				const raw = changes[GC.KNOWN_MODELS_KEY].newValue;
 				if (Array.isArray(raw)) {
@@ -1271,6 +1305,14 @@
 				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
 				if (!btn || !('wide' in (btn.dataset || {}))) return;
 				persistWideMode(btn.dataset.wide);
+			});
+		}
+
+		if (contextModeGroupEl) {
+			contextModeGroupEl.addEventListener('click', (e) => {
+				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
+				if (!btn || !('contextMode' in (btn.dataset || {}))) return;
+				persistContextEstimateMode(btn.dataset.contextMode);
 			});
 		}
 

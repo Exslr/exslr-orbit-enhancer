@@ -51,6 +51,13 @@
 		return String(Math.round(n));
 	}
 
+	function chipTokens(n) {
+		if (typeof GC.formatChipTokens === 'function') return GC.formatChipTokens(n);
+		const num = Number(n);
+		if (!Number.isFinite(num) || num <= 0) return '0';
+		return num >= 10000 ? compactTokens(num) : Math.round(num).toLocaleString();
+	}
+
 	function formatPct(pct) {
 		if (!Number.isFinite(pct) || pct <= 0) return '0%';
 		if (pct < 0.1) return '<0.1%';
@@ -177,9 +184,6 @@
 	}
 
 	const SVG_NS = 'http://www.w3.org/2000/svg';
-	const MINI_ARC_R = 8.5;
-	const MINI_ARC_CIRC = 2 * Math.PI * MINI_ARC_R;
-	const MINI_ARC_SWEEP = MINI_ARC_CIRC * (240 / 360);
 	const CHIP_ARC_R = 6.5;
 	const CHIP_ARC_CIRC = 2 * Math.PI * CHIP_ARC_R;
 	const POPOVER_ARC_R = 56;
@@ -198,36 +202,17 @@
 		return node;
 	}
 
-	/** Compact 240-deg orbital arc dial for the composer usage dock (replaces horizontal bars). */
-	function makeOrbitDial() {
-		const dial = svgEl('svg', {
-			class: 'gc-orbitDial',
-			viewBox: '0 0 24 24',
-			width: '22',
-			height: '22',
-			'aria-hidden': 'true'
-		});
-		const track = svgEl('circle', {
-			class: 'gc-orbitDial__track',
-			cx: '12',
-			cy: '12',
-			r: String(MINI_ARC_R)
-		});
-		const fill = svgEl('circle', {
-			class: 'gc-orbitDial__fill',
-			cx: '12',
-			cy: '12',
-			r: String(MINI_ARC_R)
-		});
-		const marker = svgEl('g', { class: 'gc-orbitDial__marker gc-hidden' });
-		marker.appendChild(svgEl('circle', {
-			class: 'gc-orbitDial__dot',
-			cx: '12',
-			cy: '3.5',
-			r: '1.8'
-		}));
-		dial.append(track, fill, marker);
-		return { dial, fill, marker };
+	/** Slim rounded horizontal bar with a vertical elapsed-time pace marker for the composer usage dock. */
+	function makeUsageBar() {
+		const track = document.createElement('div');
+		track.className = 'gc-usageBar';
+		track.setAttribute('aria-hidden', 'true');
+		const fill = document.createElement('div');
+		fill.className = 'gc-usageBar__fill';
+		const marker = document.createElement('span');
+		marker.className = 'gc-usageBar__marker gc-hidden';
+		track.append(fill, marker);
+		return { bar: track, fill, marker };
 	}
 
 	/** Miniature orbital ring embedded inside the top-left context chip. */
@@ -255,8 +240,19 @@
 		return { svg, fill };
 	}
 
-	/** Large 240-deg orbital arc context window meter for the click popover. */
-	function makeContextArcMeter(pct, level, countText) {
+	const CONTEXT_REDLINE_PCT = () => (typeof GC.CONTEXT_REDLINE_PCT === 'number' && GC.CONTEXT_REDLINE_PCT > 0 ? GC.CONTEXT_REDLINE_PCT : 60);
+
+	function contextUrgency(pct) {
+		const redline = CONTEXT_REDLINE_PCT();
+		if (typeof GC.contextLevel === 'function') return GC.contextLevel(pct, redline);
+		if (!Number.isFinite(pct) || pct <= 0) return '';
+		if (pct >= redline) return 'warn';
+		if (pct >= redline * 0.75) return 'caution';
+		return '';
+	}
+
+	/** Large 240-deg orbital arc context window meter with 60% optimal attention redline tick. */
+	function makeContextArcMeter(pct, level, countText, redlinePct = CONTEXT_REDLINE_PCT()) {
 		const clamped = Math.max(0, Math.min(100, pct));
 		const wrap = document.createElement('div');
 		wrap.className = 'gc-popover__meter gc-arcMeter';
@@ -301,6 +297,23 @@
 		fill.style.strokeDasharray = `${filledLen.toFixed(2)} ${POPOVER_ARC_CIRC.toFixed(2)}`;
 		svg.append(track, fill);
 
+		if (typeof redlinePct === 'number' && redlinePct > 0 && redlinePct < 100) {
+			const deg = -120 + (redlinePct / 100) * 240;
+			const crossed = pct >= redlinePct;
+			const redlineGroup = svgEl('g', {
+				class: `gc-arcMeter__redline${crossed ? ' gc-arcMeter__redline--crossed' : ''}`
+			});
+			redlineGroup.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+			redlineGroup.appendChild(svgEl('line', {
+				class: 'gc-arcMeter__redlineTick',
+				x1: '76',
+				y1: '9',
+				x2: '76',
+				y2: '23'
+			}));
+			svg.appendChild(redlineGroup);
+		}
+
 		const center = document.createElement('div');
 		center.className = 'gc-arcMeter__center';
 		center.append(
@@ -331,27 +344,72 @@
 		return wrap;
 	}
 
+	function dockUrgency(pct) {
+		if (typeof GC.dockUsageLevel === 'function') return GC.dockUsageLevel(pct);
+		return pct >= 85 ? 'warn' : pct >= 70 ? 'caution' : '';
+	}
+
 	/**
-	 * Paint one usage window into its label and orbital arc dial:
-	 * "Hourly: 67% (resets in 4h 1m)". Whole percentages. Returns the reset in ms, or null.
+	 * Paint one anti-anxiety horizontal usage bar:
+	 * - Reset countdown stays visible as calm utility info whenever a reset time exists.
+	 * - Percentage obeys anti-anxiety thresholds:
+	 *   - < 70%: calm cyan bar, percentage hidden inline (full detail in tooltip/aria-label)
+	 *   - 70%–84%: amber warning, auto-expands percentage alongside countdown
+	 *   - >= 85%: red critical alert, keeps percentage + countdown expanded
+	 * Returns the reset timestamp in ms, or null.
 	 */
-	function paintWindow(win, label, span, fill) {
+	function paintWindow(win, label, group, labelEl, metaEl, pctEl, resetEl, fill) {
+		if (labelEl) labelEl.textContent = label;
 		if (typeof win?.utilization !== 'number') {
-			span.textContent = `${label}: \u2014`;
-			fill.style.strokeDasharray = `0 ${MINI_ARC_CIRC.toFixed(2)}`;
+			fill.style.width = '0%';
 			fill.classList.remove('gc-caution', 'gc-warn');
+			group.classList.remove('gc-usageGroup--calm', 'gc-usageGroup--caution', 'gc-usageGroup--warn');
+			pctEl.textContent = '\u2014';
+			pctEl.classList.remove('gc-hidden');
+			resetEl.textContent = '';
+			resetEl.classList.add('gc-hidden');
+			metaEl.classList.remove('gc-hidden');
+			group.setAttribute('aria-label', `${label}: ${tr('usageTipNoData', 'No reading yet.')}`);
 			return null;
 		}
-		const resetMs = win.resets_at ? Date.parse(win.resets_at) : null;
-		const resetPart = resetMs ? ` (${tr('resetsIn', 'resets in {time}', { time: formatResetCountdown(resetMs) })})` : '';
-		span.textContent = `${label}: ${Math.round(win.utilization)}%${resetPart}`;
 		const pct = Math.max(0, Math.min(100, win.utilization));
-		const filledLen = pct > 0 ? Math.max((pct / 100) * MINI_ARC_SWEEP, 2.6) : 0;
-		const level = GC.usageLevel(pct);
-		fill.style.strokeDasharray = `${filledLen.toFixed(2)} ${MINI_ARC_CIRC.toFixed(2)}`;
+		const rounded = Math.round(pct);
+		const remaining = Math.max(0, 100 - rounded);
+		const resetMs = win.resets_at ? Date.parse(win.resets_at) : null;
+		const countdown = resetMs ? formatResetCountdown(resetMs) : '';
+		const resetStr = resetMs ? tr('resetsIn', 'resets in {time}', { time: countdown }) : '';
+		const level = dockUrgency(pct);
+		const showPct = level === 'caution' || level === 'warn';
+
+		fill.style.width = `${pct.toFixed(1)}%`;
 		fill.classList.toggle('gc-caution', level === 'caution');
 		fill.classList.toggle('gc-warn', level === 'warn');
+
+		group.classList.toggle('gc-usageGroup--calm', !showPct);
+		group.classList.toggle('gc-usageGroup--caution', level === 'caution');
+		group.classList.toggle('gc-usageGroup--warn', level === 'warn');
+
+		pctEl.textContent = `${rounded}%`;
+		pctEl.classList.toggle('gc-hidden', !showPct);
+
+		resetEl.textContent = countdown ? (showPct ? `\u00b7 ${countdown}` : countdown) : '';
+		resetEl.classList.toggle('gc-hidden', !countdown);
+
+		metaEl.classList.toggle('gc-hidden', !showPct && !countdown);
+		group.setAttribute('aria-label', `${label}: ${rounded}% (${remaining}%${resetStr ? `, ${resetStr}` : ''})`);
 		return resetMs;
+	}
+
+	function formatUsageTooltip(win, baseTip, staleSuffix) {
+		if (typeof win?.utilization !== 'number') {
+			return `${tr('usageTipNoData', 'No reading yet.')} ${baseTip}${staleSuffix}`;
+		}
+		const rounded = Math.round(Math.max(0, Math.min(100, win.utilization)));
+		const rem = Math.max(0, 100 - rounded);
+		const resetMs = win.resets_at ? Date.parse(win.resets_at) : null;
+		const reset = resetMs ? `, ${tr('resetsIn', 'resets in {time}', { time: formatResetCountdown(resetMs) })}` : '';
+		const detail = tr('usageTipDetail', '{pct}% used ({rem}% remaining{reset}).', { pct: rounded, rem, reset });
+		return `${detail} ${baseTip}${staleSuffix}`;
 	}
 
 	/** Build an icon through the DOM, so no markup is ever parsed from a string. */
@@ -448,11 +506,12 @@
 			this.settings = { ...GC.SETTINGS_DEFAULTS };
 
 			this.totalTokens = 0;
+			this.weightedTotalTokens = 0;
 			this.draftTokens = 0;
 			this.turnCount = 0;
 			this.truncated = false;
 			this.breakdown = null;
-			this.attachments = { imageCount: 0, otherFileCount: 0, totalFiles: 0 };
+			this.attachments = { imageCount: 0, richDocCount: 0, textFileCount: 0, pastedExactCount: 0, otherFileCount: 0, totalFiles: 0 };
 			this.conversationModels = [];
 			this.latestModel = null;
 			this.activeModel = null;
@@ -463,6 +522,7 @@
 
 			this.hasSessionData = false;
 			this.hasWeeklyData = false;
+			this.hasLeftSlot = false;
 			this.lastUsage = null;
 			this.sessionResetMs = null;
 			this.weeklyResetMs = null;
@@ -506,9 +566,26 @@
 		/** Apply a settings change without needing fresh data. */
 		applySettings(settings) {
 			this.settings = { ...GC.SETTINGS_DEFAULTS, ...(settings || {}) };
+			this.settings.contextEstimateMode = GC.normalizeContextEstimateMode
+				? GC.normalizeContextEstimateMode(this.settings.contextEstimateMode)
+				: (this.settings.contextEstimateMode === 'exact' ? 'exact' : 'weighted');
 			this._syncUsageVisibility();
+			this._renderChip();
 			this._renderHeader();
 			this._refreshOpenPopover();
+		}
+
+		_isWeightedMode() {
+			return this.settings?.contextEstimateMode !== 'exact';
+		}
+
+		_activeChatTokens() {
+			if (this._isWeightedMode() && this.weightedTotalTokens > 0) return this.weightedTotalTokens;
+			return this.totalTokens;
+		}
+
+		_hasWeightedEstimateDelta() {
+			return this._isWeightedMode() && this.weightedTotalTokens > this.totalTokens;
 		}
 
 		_observeDom() {
@@ -547,18 +624,32 @@
 			this.usageLine = document.createElement('div');
 			this.usageLine.className = 'gc-usageRow gc-hidden';
 
-			this.sessionUsageSpan = Object.assign(document.createElement('span'), { className: 'gc-usageText' });
-			this.weeklyUsageSpan = Object.assign(document.createElement('span'), { className: 'gc-usageText' });
-			({ dial: this.sessionBar, fill: this.sessionBarFill, marker: this.sessionMarker } = makeOrbitDial());
-			({ dial: this.weeklyBar, fill: this.weeklyBarFill, marker: this.weeklyMarker } = makeOrbitDial());
+			// Left slot inside the composer dock (placed before the usage bars for the prompt library pill).
+			this.usageLeftSlot = document.createElement('div');
+			this.usageLeftSlot.className = 'gc-usageLeftSlot gc-hidden';
+
+			this.sessionLabelSpan = Object.assign(document.createElement('span'), { className: 'gc-usageLabel' });
+			this.weeklyLabelSpan = Object.assign(document.createElement('span'), { className: 'gc-usageLabel' });
+			this.sessionPctSpan = Object.assign(document.createElement('span'), { className: 'gc-usagePct gc-hidden' });
+			this.weeklyPctSpan = Object.assign(document.createElement('span'), { className: 'gc-usagePct gc-hidden' });
+			this.sessionResetSpan = Object.assign(document.createElement('span'), { className: 'gc-usageReset gc-hidden' });
+			this.weeklyResetSpan = Object.assign(document.createElement('span'), { className: 'gc-usageReset gc-hidden' });
+			this.sessionUsageSpan = Object.assign(document.createElement('span'), { className: 'gc-usageMeta gc-hidden' });
+			this.weeklyUsageSpan = Object.assign(document.createElement('span'), { className: 'gc-usageMeta gc-hidden' });
+			this.sessionUsageSpan.append(this.sessionPctSpan, this.sessionResetSpan);
+			this.weeklyUsageSpan.append(this.weeklyPctSpan, this.weeklyResetSpan);
+			({ bar: this.sessionBar, fill: this.sessionBarFill, marker: this.sessionMarker } = makeUsageBar());
+			({ bar: this.weeklyBar, fill: this.weeklyBarFill, marker: this.weeklyMarker } = makeUsageBar());
 
 			this.sessionGroup = document.createElement('div');
 			this.sessionGroup.className = 'gc-usageGroup';
-			this.sessionGroup.append(this.sessionBar, this.sessionUsageSpan);
+			this.sessionGroup.setAttribute('tabindex', '0');
+			this.sessionGroup.append(this.sessionLabelSpan, this.sessionBar, this.sessionUsageSpan);
 
 			this.weeklyGroup = document.createElement('div');
 			this.weeklyGroup.className = 'gc-usageGroup gc-usageGroup--weekly';
-			this.weeklyGroup.append(this.weeklyBar, this.weeklyUsageSpan);
+			this.weeklyGroup.setAttribute('tabindex', '0');
+			this.weeklyGroup.append(this.weeklyLabelSpan, this.weeklyBar, this.weeklyUsageSpan);
 
 			this.refreshBtn = document.createElement('button');
 			this.refreshBtn.className = 'gc-iconBtn gc-refreshBtn';
@@ -591,7 +682,21 @@
 				}
 			});
 
-			this.usageLine.append(this.sessionGroup, this.weeklyGroup, this.refreshBtn);
+			this.usageLine.append(this.usageLeftSlot, this.sessionGroup, this.weeklyGroup, this.refreshBtn);
+		}
+
+		setUsageLeftControl(el) {
+			if (!this.usageLeftSlot) return;
+			if (el) {
+				this.usageLeftSlot.replaceChildren(el);
+				this.hasLeftSlot = true;
+				this.usageLeftSlot.classList.remove('gc-hidden');
+			} else {
+				this.usageLeftSlot.replaceChildren();
+				this.hasLeftSlot = false;
+				this.usageLeftSlot.classList.add('gc-hidden');
+			}
+			this._syncUsageVisibility();
 		}
 
 		_initExportButton() {
@@ -718,7 +823,11 @@
 			if (!this.contextPopover) return;
 			const nodes = [];
 			const windowLimit = getPlanWindow(this.plan);
-			const effectiveTotal = this.totalTokens + this.draftTokens;
+			const isWeighted = this._isWeightedMode();
+			const baseChatTokens = this._activeChatTokens();
+			const hasEstPrefix = this._hasWeightedEstimateDelta();
+			const effectiveTotal = baseChatTokens + this.draftTokens;
+			const redlinePct = CONTEXT_REDLINE_PCT();
 
 			// Header: active model + plan badge.
 			const head = document.createElement('div');
@@ -736,15 +845,16 @@
 			);
 			nodes.push(head);
 
-			// Signature 240-deg orbital arc context window meter when the plan's window size is known.
+			// Signature 240-deg orbital arc context window meter with 60% attention redline tick.
 			if (windowLimit) {
 				const pct = (effectiveTotal / windowLimit) * 100;
-				const level = GC.usageLevel(pct);
+				const level = contextUrgency(pct);
 				const unit = tr('tokensUnit', 'tokens');
+				const prefix = `${this.truncated ? '\u2265 ' : ''}${hasEstPrefix ? '~' : ''}`;
 
 				let countText;
-				if (this.totalTokens > 0) {
-					countText = `${this.truncated ? '\u2265 ' : ''}${this.totalTokens.toLocaleString()}`;
+				if (baseChatTokens > 0) {
+					countText = `${prefix}${baseChatTokens.toLocaleString()}`;
 					if (this.draftTokens > 0) countText += ` + ${this.draftTokens.toLocaleString()}`;
 					countText += ` / ${windowLimit.toLocaleString()} ${unit}`;
 				} else if (this.draftTokens > 0) {
@@ -753,27 +863,64 @@
 					countText = `0 / ${windowLimit.toLocaleString()} ${unit}`;
 				}
 
-				nodes.push(makeContextArcMeter(pct, level, countText));
+				nodes.push(makeContextArcMeter(pct, level, countText, redlinePct));
+
+				// Concise 60% optimal attention redline explanation card.
+				const redlineTokens = Math.round(windowLimit * (redlinePct / 100));
+				const redlineBox = document.createElement('div');
+				redlineBox.className = `gc-popover__redlineNote${level ? ` gc-popover__redlineNote--${level}` : ''}`;
+				const rlHead = document.createElement('div');
+				rlHead.className = 'gc-popover__redlineHead';
+				const rlTitleWrap = document.createElement('span');
+				rlTitleWrap.className = 'gc-popover__redlineTitle';
+				const rlDot = document.createElement('span');
+				rlDot.className = 'gc-popover__redlineDot';
+				rlDot.setAttribute('aria-hidden', 'true');
+				rlTitleWrap.append(
+					rlDot,
+					document.createTextNode(tr('redlineTitle', 'Optimal attention redline \u00b7 {pct}% ({tokens})', {
+						pct: redlinePct,
+						tokens: compactTokens(redlineTokens)
+					}))
+				);
+				rlHead.appendChild(rlTitleWrap);
+				if (level === 'warn' || level === 'caution') {
+					const badge = document.createElement('span');
+					badge.className = `gc-popover__redlineBadge gc-popover__redlineBadge--${level}`;
+					badge.textContent = level === 'warn'
+						? tr('redlineOverBadge', 'Over redline')
+						: tr('redlineNearBadge', 'Near redline');
+					rlHead.appendChild(badge);
+				}
+				const rlDesc = document.createElement('div');
+				rlDesc.className = 'gc-popover__redlineDesc';
+				rlDesc.textContent = tr('redlineDesc', 'Web-app recall often fades past {pct}% context, so the arc turns red early while % stays true to your full window.', {
+					pct: redlinePct
+				});
+				redlineBox.append(rlHead, rlDesc);
+				nodes.push(redlineBox);
 			}
 
-			// Token breakdown section.
-			if (this.breakdown || this.draftTokens > 0 || this.attachments.totalFiles > 0) {
+			const makeKvAdder = (sec) => (label, value, mod = '') => {
+				const row = document.createElement('div');
+				row.className = `gc-popover__kv${mod ? ` ${mod}` : ''}`;
+				row.append(
+					Object.assign(document.createElement('span'), { className: 'gc-popover__kvLabel', textContent: label }),
+					document.createTextNode(' '),
+					Object.assign(document.createElement('span'), { className: 'gc-popover__kvVal', textContent: value })
+				);
+				sec.appendChild(row);
+			};
+
+			// Section 1: Visible text (exact local o200k_base count).
+			if (this.breakdown || this.draftTokens > 0) {
 				const sec = document.createElement('div');
 				sec.className = 'gc-popover__section';
 				sec.appendChild(Object.assign(document.createElement('div'), {
 					className: 'gc-popover__sectionTitle',
-					textContent: tr('tokenBreakdown', 'Token breakdown')
+					textContent: tr('visibleExactSection', 'Visible text (exact)')
 				}));
-				const addKv = (label, value, mod = '') => {
-					const row = document.createElement('div');
-					row.className = `gc-popover__kv${mod ? ` ${mod}` : ''}`;
-					row.append(
-						Object.assign(document.createElement('span'), { className: 'gc-popover__kvLabel', textContent: label }),
-						document.createTextNode(' '),
-						Object.assign(document.createElement('span'), { className: 'gc-popover__kvVal', textContent: value })
-					);
-					sec.appendChild(row);
-				};
+				const addKv = makeKvAdder(sec);
 				if (this.breakdown) {
 					addKv(tr('promptsLabel', 'Prompts'), this.breakdown.promptTokens.toLocaleString());
 					addKv(tr('repliesLabel', 'Replies'), this.breakdown.replyTokens.toLocaleString());
@@ -784,37 +931,77 @@
 				if (this.draftTokens > 0) {
 					addKv(tr('draftUnsentLabel', 'Draft (unsent)'), `+${this.draftTokens.toLocaleString()}`, 'gc-popover__kv--draft');
 				}
-				if (this.breakdown && this.breakdown.thinkingTokens > 0) {
+				if (this.breakdown && this.breakdown.thinkingTokens > 0 && !isWeighted) {
 					addKv(
 						tr('thinkingSummaryLabel', 'Thinking summary'),
 						tr('notResentSuffix', '{count} (not resent)', { count: this.breakdown.thinkingTokens.toLocaleString() }),
 						'gc-popover__kv--muted'
 					);
 				}
-				if (this.attachments.totalFiles > 0) {
-					const attParts = [];
-					if (this.attachments.imageCount > 0) {
-						const imgWord = this.attachments.imageCount === 1
-							? tr('imageSingular', 'image')
-							: tr('imagePlural', 'images');
-						const est = this.breakdown?.imageEstimatedTokens || 0;
-						attParts.push(est > 0
-							? `${this.attachments.imageCount} ${imgWord} (${tr('estSuffix', '~{count} est.', { count: est.toLocaleString() })})`
-							: `${this.attachments.imageCount} ${imgWord}`);
-					}
-					if (this.attachments.otherFileCount > 0) {
-						const fileWord = this.attachments.otherFileCount === 1
-							? tr('fileSingular', 'file')
-							: tr('filePlural', 'files');
-						attParts.push(`${this.attachments.otherFileCount} ${fileWord} (${tr('notCountedSuffix', 'not counted')})`);
-					}
-					if (attParts.length === 0) {
-						const fileWord = this.attachments.totalFiles === 1
-							? tr('fileSingular', 'file')
-							: tr('filePlural', 'files');
-						attParts.push(`${this.attachments.totalFiles} ${fileWord} (${tr('notCountedSuffix', 'not counted')})`);
-					}
-					addKv(tr('attachmentsLabel', 'Attachments'), attParts.join(', '), 'gc-popover__kv--muted');
+				nodes.push(sec);
+			}
+
+			// Section 2: Attachments & hidden overhead (estimated in weighted mode; shown muted in exact mode).
+			const b = this.breakdown;
+			const hasOverhead = Boolean(
+				this.attachments.totalFiles > 0 ||
+				(b && (b.hiddenOverheadTokens > 0 || b.systemOverheadTokens > 0 || b.reasoningEstimatedTokens > 0))
+			);
+			if (hasOverhead) {
+				const sec = document.createElement('div');
+				sec.className = `gc-popover__section${isWeighted ? '' : ' gc-popover__section--muted'}`;
+				sec.appendChild(Object.assign(document.createElement('div'), {
+					className: 'gc-popover__sectionTitle',
+					textContent: isWeighted
+						? tr('hiddenOverheadSection', 'Attachments & hidden overhead (est.)')
+						: tr('hiddenOverheadExcluded', 'Attachments & overhead (not counted in Exact mode)')
+				}));
+				const addKv = makeKvAdder(sec);
+				const mod = isWeighted ? '' : 'gc-popover__kv--muted';
+
+				if (this.attachments.imageCount > 0) {
+					const est = b?.imageEstimatedTokens || 0;
+					addKv(
+						`${tr('imagesLabel', 'Images')} (${this.attachments.imageCount})`,
+						est > 0 ? `~${est.toLocaleString()}` : tr('notCountedSuffix', 'not counted'),
+						mod
+					);
+				}
+				if (this.attachments.richDocCount > 0) {
+					const est = b?.richDocEstimatedTokens || 0;
+					addKv(
+						`${tr('richDocsLabel', 'PDFs / Rich docs')} (${this.attachments.richDocCount})`,
+						est > 0 ? `~${est.toLocaleString()}` : tr('notCountedSuffix', 'not counted'),
+						mod
+					);
+				}
+				if (this.attachments.pastedExactCount > 0) {
+					const exact = b?.pastedFileExactTokens || 0;
+					addKv(
+						`${tr('pastedFilesLabel', 'Smart-pasted .txt (exact)')} (${this.attachments.pastedExactCount})`,
+						exact.toLocaleString(),
+						mod
+					);
+				}
+				if (this.attachments.textFileCount > 0) {
+					const est = b?.textFileEstimatedTokens || 0;
+					addKv(
+						`${tr('textFilesLabel', 'Text / Code files')} (${this.attachments.textFileCount})`,
+						est > 0 ? `~${est.toLocaleString()}` : tr('notCountedSuffix', 'not counted'),
+						mod
+					);
+				} else if (this.attachments.otherFileCount > 0 && this.attachments.richDocCount === 0 && this.attachments.pastedExactCount === 0) {
+					addKv(
+						`${tr('attachmentsLabel', 'Attachments')} (${this.attachments.otherFileCount})`,
+						tr('notCountedSuffix', 'not counted'),
+						'gc-popover__kv--muted'
+					);
+				}
+				if (b && b.systemOverheadTokens > 0) {
+					addKv(tr('systemOverheadLabel', 'System & turn framing'), `~${b.systemOverheadTokens.toLocaleString()}`, mod);
+				}
+				if (b && b.reasoningEstimatedTokens > 0) {
+					addKv(tr('reasoningOverheadLabel', 'Hidden reasoning'), `~${b.reasoningEstimatedTokens.toLocaleString()}`, mod);
 				}
 				nodes.push(sec);
 			}
@@ -885,7 +1072,9 @@
 			// Footer note.
 			nodes.push(Object.assign(document.createElement('div'), {
 				className: 'gc-popover__note',
-				textContent: tr('popoverFooterNote', 'Estimated locally with o200k_base. Uploaded file contents, system prompts, and tool calls are not included.')
+				textContent: isWeighted
+					? tr('popoverFooterNoteWeighted', 'Visible text is counted locally with o200k_base; attachments, system framing, and hidden reasoning are local estimates.')
+					: tr('popoverFooterNote', 'Estimated locally with o200k_base. Uploaded file contents, system prompts, and tool calls are not included.')
 			}));
 
 			this.contextPopover.replaceChildren(...nodes);
@@ -939,10 +1128,20 @@
 			const model = this.latestModel || this.activeModel;
 			const parts = [];
 			if (model) parts.push(tr('chipTipModel', 'Model: {model}.', { model }));
-			parts.push(tr('chipTipBase', 'Local o200k_base estimate of prompts, replies, and documents.'));
+			parts.push(this._isWeightedMode()
+				? tr('chipTipWeighted', 'Weighted estimate: exact visible text plus estimated attachments, framing, and hidden reasoning.')
+				: tr('chipTipExact', 'Exact mode: local o200k_base count of visible prompts, replies, and documents only.'));
+			const windowLimit = getPlanWindow(this.plan);
+			if (windowLimit) {
+				const pct = ((this._activeChatTokens() + this.draftTokens) / windowLimit) * 100;
+				const redlinePct = CONTEXT_REDLINE_PCT();
+				if (pct >= redlinePct) {
+					parts.push(tr('chipTipOverRedline', 'Past the {pct}% optimal attention redline \u2014 consider a fresh chat for sharper recall.', { pct: redlinePct }));
+				}
+			}
 			if (this.attachments.totalFiles > 0) {
 				const n = this.attachments.totalFiles;
-				parts.push(tr('chipTipAttachments', '{count} attachment{plural} not fully counted.', { count: n, plural: n === 1 ? '' : 's' }));
+				parts.push(tr('chipTipAttachments', '{count} attachment{plural} estimated locally.', { count: n, plural: n === 1 ? '' : 's' }));
 			}
 			return parts.join(' ');
 		}
@@ -952,8 +1151,16 @@
 			setupTooltip(this.exportBtn, () => tr('exportTip', 'Export as Markdown or plain text'));
 			setupTooltip(this.refreshBtn, () => tr('refreshUsageLabel', 'Refresh usage'));
 			const stale = () => (this.usageStaleSince ? tr('staleUsageSuffix', ' Could not refresh: these figures are from {ago}.', { ago: formatAgo(this.usageStaleSince) }) : '');
-			setupTooltip(this.sessionGroup, () => `${tr('sessionWindowTip', '5-hour session window. The orbital dot shows how far through it you are.')}${stale()}`);
-			setupTooltip(this.weeklyGroup, () => `${tr('weeklyWindowTip', '7-day usage window. The orbital dot shows how far through it you are.')}${stale()}`);
+			setupTooltip(this.sessionGroup, () => formatUsageTooltip(
+				this.lastUsage?.session,
+				tr('sessionWindowTip', '5-hour session window. The pace line shows how far through it you are.'),
+				stale()
+			));
+			setupTooltip(this.weeklyGroup, () => formatUsageTooltip(
+				this.lastUsage?.weekly,
+				tr('weeklyWindowTip', '7-day usage window. The pace line shows how far through it you are.'),
+				stale()
+			));
 		}
 
 		/**
@@ -1094,6 +1301,9 @@
 		setConversationMetrics(metrics = {}) {
 			const m = metrics && typeof metrics === 'object' ? metrics : {};
 			this.totalTokens = typeof m.totalTokens === 'number' && Number.isFinite(m.totalTokens) && m.totalTokens > 0 ? m.totalTokens : 0;
+			this.weightedTotalTokens = typeof m.weightedTotalTokens === 'number' && Number.isFinite(m.weightedTotalTokens) && m.weightedTotalTokens > 0
+				? m.weightedTotalTokens
+				: this.totalTokens;
 			this.turnCount = typeof m.turns === 'number' && Number.isFinite(m.turns) && m.turns > 0 ? m.turns : 0;
 			this.truncated = m.truncated === true;
 
@@ -1104,7 +1314,14 @@
 					replyTokens: num(m.breakdown.replyTokens),
 					docsTokens: num(m.breakdown.docsTokens),
 					thinkingTokens: num(m.breakdown.thinkingTokens),
-					imageEstimatedTokens: num(m.breakdown.imageEstimatedTokens)
+					imageEstimatedTokens: num(m.breakdown.imageEstimatedTokens),
+					richDocEstimatedTokens: num(m.breakdown.richDocEstimatedTokens),
+					textFileEstimatedTokens: num(m.breakdown.textFileEstimatedTokens),
+					pastedFileExactTokens: num(m.breakdown.pastedFileExactTokens),
+					attachmentsEstimatedTokens: num(m.breakdown.attachmentsEstimatedTokens),
+					systemOverheadTokens: num(m.breakdown.systemOverheadTokens),
+					reasoningEstimatedTokens: num(m.breakdown.reasoningEstimatedTokens),
+					hiddenOverheadTokens: num(m.breakdown.hiddenOverheadTokens)
 				};
 			} else {
 				this.breakdown = null;
@@ -1113,11 +1330,14 @@
 			if (m.attachments && typeof m.attachments === 'object') {
 				const cnt = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 				const imageCount = cnt(m.attachments.imageCount);
-				const otherFileCount = cnt(m.attachments.otherFileCount);
+				const richDocCount = cnt(m.attachments.richDocCount);
+				const textFileCount = cnt(m.attachments.textFileCount);
+				const pastedExactCount = cnt(m.attachments.pastedExactCount);
+				const otherFileCount = cnt(m.attachments.otherFileCount) || (richDocCount + textFileCount + pastedExactCount);
 				const totalFiles = cnt(m.attachments.totalFiles) || (imageCount + otherFileCount);
-				this.attachments = { imageCount, otherFileCount, totalFiles };
+				this.attachments = { imageCount, richDocCount, textFileCount, pastedExactCount, otherFileCount, totalFiles };
 			} else {
-				this.attachments = { imageCount: 0, otherFileCount: 0, totalFiles: 0 };
+				this.attachments = { imageCount: 0, richDocCount: 0, textFileCount: 0, pastedExactCount: 0, otherFileCount: 0, totalFiles: 0 };
 			}
 
 			this.conversationModels = Array.isArray(m.models)
@@ -1138,7 +1358,9 @@
 
 		_renderChip() {
 			if (!this.chip || !this.chipValue) return;
-			const effectiveTotal = this.totalTokens + this.draftTokens;
+			const baseChatTokens = this._activeChatTokens();
+			const hasEstPrefix = this._hasWeightedEstimateDelta();
+			const effectiveTotal = baseChatTokens + this.draftTokens;
 			const windowLimit = getPlanWindow(this.plan);
 			const compactWindow = windowLimit ? compactTokens(windowLimit) : null;
 			let text = '';
@@ -1151,14 +1373,15 @@
 			// is counted from its newest turns, so the figure is a floor.
 			const unit = tr('tokensUnit', 'tokens');
 			const draftWord = tr('draftLabel', 'Draft');
-			if (this.totalTokens > 0) {
-				let base = `${this.truncated ? '\u2265 ' : ''}${this.totalTokens.toLocaleString()}`;
-				if (this.draftTokens > 0) base += ` + ${this.draftTokens.toLocaleString()}`;
+			if (baseChatTokens > 0) {
+				const prefix = `${this.truncated ? '\u2265 ' : ''}${hasEstPrefix ? '~' : ''}`;
+				let base = `${prefix}${chipTokens(baseChatTokens)}`;
+				if (this.draftTokens > 0) base += ` + ${chipTokens(this.draftTokens)}`;
 				if (windowLimit) {
 					const pct = (effectiveTotal / windowLimit) * 100;
 					pctForArc = Math.max(0, Math.min(100, pct));
 					text = `${base} / ${compactWindow} (${formatPct(pct)})`;
-					level = GC.usageLevel(pct);
+					level = contextUrgency(pct);
 				} else {
 					text = `${base} ${unit}`;
 				}
@@ -1166,10 +1389,10 @@
 				if (windowLimit) {
 					const pct = (effectiveTotal / windowLimit) * 100;
 					pctForArc = Math.max(0, Math.min(100, pct));
-					text = `${draftWord} ${this.draftTokens.toLocaleString()} / ${compactWindow}`;
-					level = GC.usageLevel(pct);
+					text = `${draftWord} ${chipTokens(this.draftTokens)} / ${compactWindow}`;
+					level = contextUrgency(pct);
 				} else {
-					text = `${draftWord} ${this.draftTokens.toLocaleString()} ${unit}`;
+					text = `${draftWord} ${chipTokens(this.draftTokens)} ${unit}`;
 				}
 			}
 
@@ -1203,7 +1426,7 @@
 				if (show && !has) host.prepend(el);
 				else if (!show && has) el.remove();
 			};
-			const showChip = (this.totalTokens > 0 || this.draftTokens > 0) && this.settings.tokenCounter;
+			const showChip = (this._activeChatTokens() > 0 || this.draftTokens > 0) && this.settings.tokenCounter;
 			sync(this.chipBox, this.chip, showChip);
 			sync(this.headerContainer, this.exportBtn, (this.turnCount > 0 || this.totalTokens > 0) && this.settings.exportButton);
 			if (!showChip && this.contextPopover && !this.contextPopover.classList.contains('gc-hidden')) {
@@ -1217,8 +1440,8 @@
 			this.lastUsage = usage || null;
 			this.hasSessionData = typeof usage?.session?.utilization === 'number';
 			this.hasWeeklyData = typeof usage?.weekly?.utilization === 'number';
-			this.sessionResetMs = paintWindow(usage?.session, tr('hourlyLabel', 'Hourly'), this.sessionUsageSpan, this.sessionBarFill);
-			this.weeklyResetMs = paintWindow(usage?.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyUsageSpan, this.weeklyBarFill);
+			this.sessionResetMs = paintWindow(usage?.session, tr('hourlyLabel', 'Hourly'), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
+			this.weeklyResetMs = paintWindow(usage?.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
 			this._syncUsageVisibility();
 			this._updateMarkers();
 		}
@@ -1232,26 +1455,25 @@
 			if (this.exportMenuLabels?.txt) this.exportMenuLabels.txt.textContent = tr('exportPlainText', 'Plain text (.txt)');
 			this._renderChip();
 			if (this.lastUsage) {
-				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionUsageSpan, this.sessionBarFill);
-				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyUsageSpan, this.weeklyBarFill);
+				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
+				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
 			}
 			this._refreshOpenPopover();
 		}
 
 		_syncUsageVisibility() {
-			// Settings decide what may be shown; data decides whether anything is. A
-			// window with no current figure keeps its place, marked unknown, so the row
-			// never collapses to a lone bar.
 			const { sessionBar, weeklyBar, usageRefresh } = this.settings;
 			const hasData = this.hasSessionData || this.hasWeeklyData;
-			this.sessionGroup.classList.toggle('gc-hidden', !sessionBar);
-			this.weeklyGroup.classList.toggle('gc-hidden', !weeklyBar);
+			const showUsageBars = hasData && (sessionBar || weeklyBar);
+			this.usageLeftSlot?.classList.toggle('gc-hidden', !this.hasLeftSlot);
+			this.sessionGroup.classList.toggle('gc-hidden', !hasData || !sessionBar);
+			this.weeklyGroup.classList.toggle('gc-hidden', !hasData || !weeklyBar);
 			this.sessionGroup.classList.toggle('gc-usageGroup--single', !weeklyBar);
 			this.weeklyGroup.classList.toggle('gc-usageGroup--single', !sessionBar);
 			this.sessionUsageSpan.classList.toggle('gc-usageUnknown', !this.hasSessionData);
 			this.weeklyUsageSpan.classList.toggle('gc-usageUnknown', !this.hasWeeklyData);
-			this.refreshBtn.classList.toggle('gc-hidden', !usageRefresh);
-			this.usageLine.classList.toggle('gc-hidden', !hasData || (!sessionBar && !weeklyBar));
+			this.refreshBtn.classList.toggle('gc-hidden', !showUsageBars || !usageRefresh);
+			this.usageLine.classList.toggle('gc-hidden', !showUsageBars && !this.hasLeftSlot);
 		}
 
 		/**
@@ -1266,8 +1488,7 @@
 				if (at?.tooLong) this[latchKey] = true;
 				const hide = this[latchKey] || typeof at?.pct !== 'number';
 				if (!hide) {
-					const deg = -120 + (at.pct / 100) * 240;
-					marker.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+					marker.style.left = `${at.pct.toFixed(1)}%`;
 				}
 				marker.classList.toggle('gc-hidden', hide);
 			};
@@ -1325,7 +1546,7 @@
 				chip: this.chipTier,
 				composer: this.usageTier,
 				theme: document.body?.classList?.contains('dark-theme') ? 'dark' : 'light',
-				tokens: shown(this.chip) && (this.totalTokens > 0 || this.draftTokens > 0),
+				tokens: shown(this.chip) && (this._activeChatTokens() > 0 || this.draftTokens > 0),
 				usageRow: shown(this.usageLine),
 				exportBtn: shown(this.exportBtn),
 				floating: [['chip', this.chipBox], ['usage', this.usageLine]]
@@ -1340,8 +1561,8 @@
 			this._ensureShown();
 			if (document.contains(this.usageLine)) this._alignToCard();
 			if (this.lastUsage) {
-				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionUsageSpan, this.sessionBarFill);
-				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyUsageSpan, this.weeklyBarFill);
+				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
+				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
 			}
 			this._alignChip();
 			// The markers move with the clock, not with usage.

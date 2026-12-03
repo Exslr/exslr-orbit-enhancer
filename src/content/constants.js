@@ -47,8 +47,16 @@
 
 	// Context window sizes by Gemini plan (Google's limits page).
 	GC.PLAN_WINDOWS = Object.freeze({ FREE: 32000, PLUS: 128000, PRO: 1000000, ULTRA: 1000000 });
-	// Rough per-image token estimate (standard Gemini image tile cost).
-	GC.IMAGE_TOKEN_ESTIMATE = 258;
+	// Weighted context overhead estimates for items Gemini does not expose as plain text.
+	GC.IMAGE_TOKEN_ESTIMATE = 1000;
+	GC.RICH_DOC_TOKEN_ESTIMATE = 12000;
+	GC.TEXT_FILE_TOKEN_ESTIMATE = 4000;
+	GC.SYSTEM_BASE_TOKEN_ESTIMATE = 2000;
+	GC.TURN_OVERHEAD_TOKEN_ESTIMATE = 120;
+	GC.THINKING_OVERHEAD_MULTIPLIER = 2.5;
+	GC.THINKING_OVERHEAD_TURN_CAP = 16000;
+	// Optimal attention redline (60% of the plan window) for web-app context quality.
+	GC.CONTEXT_REDLINE_PCT = 60;
 
 	GC.planWindow = (plan) => {
 		const key = String(plan || '').toUpperCase();
@@ -70,11 +78,20 @@
 		return String(Math.round(num));
 	};
 
+	/** Format chip token figure: exact comma-separated below 10K, compact K/M from 10,000 up. */
+	GC.formatChipTokens = (n) => {
+		const num = Number(n);
+		if (!Number.isFinite(num) || num <= 0) return '0';
+		if (num >= 10000) return GC.formatCompactTokens(num);
+		return Math.round(num).toLocaleString();
+	};
+
 	GC.SETTINGS_KEY = 'gc:settings';
 	GC.KNOWN_MODELS_KEY = 'gc:knownModels';
 	GC.KNOWN_THINKING_KEY = 'gc:knownThinkingLevels';
 	GC.MODEL_SCAN_KEY = 'gc:modelScan';
 	GC.PASTE_PROMPTED_KEY = 'gc:pastePrompted';
+	GC.PASTED_TOKENS_KEY = 'gc:pastedFileTokens';
 	GC.SUPPORT_NUDGE_KEY = 'gc:supportNudge';
 	GC.SUPPORT_NUDGE_DAYS = 7;
 	GC.DIAG_KEY = 'gc:diag';
@@ -224,8 +241,26 @@
 		return { pct: Math.max(0, Math.min(100, ((length - remaining) / length) * 100)) };
 	};
 
-	/** How urgent a limit looks, the same on the page and in the popup. */
+	/** How urgent a limit looks in the popup gauges. */
 	GC.usageLevel = (pct) => (pct >= 90 ? 'warn' : pct >= 75 ? 'caution' : '');
+
+	/**
+	 * Anti-anxiety urgency tiers for the composer horizontal usage bars:
+	 * < 70% calm cyan (inline numbers hidden), 70%–84% amber (expanded), >= 85% red (expanded).
+	 */
+	GC.dockUsageLevel = (pct) => (pct >= 85 ? 'warn' : pct >= 70 ? 'caution' : '');
+
+	/**
+	 * Urgency level for the context window meter driven by the 60% optimal attention redline:
+	 * < 75% of redline (45%) cyan, 75%–99% (45%–59.9%) amber, >= 100% (60%+) red.
+	 */
+	GC.contextLevel = (pct, redlinePct = GC.CONTEXT_REDLINE_PCT || 60) => {
+		if (typeof pct !== 'number' || !Number.isFinite(pct) || pct <= 0) return '';
+		const red = typeof redlinePct === 'number' && Number.isFinite(redlinePct) && redlinePct > 0 ? redlinePct : 60;
+		if (pct >= red) return 'warn';
+		if (pct >= red * 0.75) return 'caution';
+		return '';
+	};
 
 	/**
 	 * The window running now, given a reading whose reset may have passed. Gemini's
@@ -401,6 +436,9 @@
 	/** Normalize the widescreen reading mode preference to 'off', 'wide', or 'full'. */
 	GC.normalizeWideMode = (raw) => (raw === 'wide' || raw === 'full' ? raw : 'off');
 
+	/** Normalize context counting mode to 'weighted' (default) or 'exact'. */
+	GC.normalizeContextEstimateMode = (raw) => (raw === 'exact' ? 'exact' : 'weighted');
+
 	// Every on-page element and preference the popup can configure.
 	GC.SETTINGS_DEFAULTS = Object.freeze({
 		tokenCounter: true,
@@ -416,7 +454,7 @@
 		pasteAsFileThreshold: 0,
 		swapEnterToSend: false,
 		wideMode: 'off',
-		collapseLongMessages: false
+		contextEstimateMode: 'weighted'
 	});
 
 	GC.CONST = Object.freeze({

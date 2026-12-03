@@ -206,7 +206,7 @@
 			<p class="status" id="stamp" role="status" aria-live="polite"></p>
 		</section>
 
-		<!-- ENHANCE VIEW: Smart Paste-to-.txt, Send Shortcut Swap, Widescreen & Collapse -->
+		<!-- ENHANCE VIEW: Smart Paste-to-.txt, Send Shortcut Swap & Widescreen -->
 		<section id="enhance" class="panel-view" hidden>
 			<div class="glass-card enhance-card">
 				<div class="dock-card__head">
@@ -243,20 +243,6 @@
 						</span>
 						<span class="sw"></span>
 					</label>
-					<label class="opt opt--row">
-						<input type="checkbox" role="switch" data-key="collapseLongMessages" />
-						<span class="opt__ico" aria-hidden="true">
-							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-								<path d="M4 6h16M4 12h10M4 18h16" />
-								<polyline points="17 10 19.5 12.5 17 15" />
-							</svg>
-						</span>
-						<span class="opt__text">
-							<span class="opt__title" data-i18n="optCollapseTitle">Collapse long queries</span>
-							<span class="opt__desc" data-i18n="optCollapseDesc">Fold tall user bubbles with one-click expand</span>
-						</span>
-						<span class="sw"></span>
-					</label>
 				</div>
 			</div>
 
@@ -288,7 +274,7 @@
 			</div>
 		</section>
 
-		<!-- SETTINGS VIEW: On-page Gemini UI toggles (Hybrid Hero Rows + Usage Dock Pills) -->
+		<!-- SETTINGS VIEW: Workspace, Context Mode, Usage Dock, Appearance, Language & Support -->
 		<section id="settings" class="panel-view" hidden>
 			<div class="settings-group">
 				<span class="settings-eyebrow" data-i18n="chatWorkspaceEyebrow">Chat workspace</span>
@@ -319,8 +305,8 @@
 							</svg>
 						</span>
 						<span class="opt__text">
-							<span class="opt__title" data-i18n="optOutlineTitle">Chat outline</span>
-							<span class="opt__desc" data-i18n="optOutlineDesc">Right-side dot rail</span>
+							<span class="opt__title" data-i18n="optOutlineTitle">Chat Timeline</span>
+							<span class="opt__desc" data-i18n="optOutlineDesc">Right-side timeline navigator</span>
 						</span>
 						<span class="sw"></span>
 					</label>
@@ -340,6 +326,18 @@
 						<span class="sw"></span>
 					</label>
 				</div>
+			</div>
+
+			<div class="glass-card enhance-card">
+				<div class="dock-card__head">
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="contextModeEyebrow">Context counting</span>
+					<span class="dock-card__note" data-i18n="contextModeNote">Top-left pill</span>
+				</div>
+				<div class="segmented segmented--2" id="contextModeGroup" role="radiogroup" aria-label="Context counting" data-i18n-aria="contextModeEyebrow">
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-context-mode="weighted" data-i18n="contextModeWeighted">Weighted (~est.)</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-context-mode="exact" data-i18n="contextModeExact">Exact text</button>
+				</div>
+				<p class="enhance-hint" data-i18n="contextModeHint">Weighted adds local estimates for attachments, framing, and hidden reasoning.</p>
 			</div>
 
 			<div class="glass-card dock-card">

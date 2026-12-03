@@ -35,8 +35,8 @@
 	--on-accent: #061517;
 	--seg-bg: rgba(21, 20, 19, 0.055);
 	--seg-active: #ffffff;
-	--tip-bg: #171615;
-	--tip-text: #f6f4f0;
+	--tip-bg: var(--glass-strong);
+	--tip-text: var(--text);
 	--sw-off: rgba(21, 20, 19, 0.16);
 	--sw-on: #00C8DC;
 	--sw-thumb: #ffffff;
@@ -74,8 +74,8 @@
 		--on-accent: #061517;
 		--seg-bg: rgba(255, 255, 255, 0.06);
 		--seg-active: rgba(0, 236, 230, 0.18);
-		--tip-bg: #f0eee9;
-		--tip-text: #121215;
+		--tip-bg: var(--glass-strong);
+		--tip-text: var(--text);
 		--sw-off: rgba(255, 255, 255, 0.18);
 		--sw-on: #00D4CE;
 		--sw-thumb: #ffffff;
@@ -109,8 +109,8 @@
 	--on-accent: #061517;
 	--seg-bg: rgba(255, 255, 255, 0.06);
 	--seg-active: rgba(0, 236, 230, 0.18);
-	--tip-bg: #f0eee9;
-	--tip-text: #121215;
+	--tip-bg: var(--glass-strong);
+	--tip-text: var(--text);
 	--sw-off: rgba(255, 255, 255, 0.18);
 	--sw-on: #00D4CE;
 	--sw-thumb: #ffffff;
@@ -327,9 +327,13 @@ body[data-panel='feedback'] .orbit-canvas {
 	top: calc(100% + 6px);
 	right: 0;
 	padding: 5px 10px;
+	border: 1px solid var(--divider);
 	border-radius: 9px;
 	background: var(--tip-bg);
 	color: var(--tip-text);
+	backdrop-filter: blur(16px) saturate(150%);
+	-webkit-backdrop-filter: blur(16px) saturate(150%);
+	box-shadow: var(--glass-inset), var(--shadow-float);
 	font-size: 11.5px;
 	line-height: 15px;
 	font-weight: 500;
@@ -925,6 +929,10 @@ body[data-panel='feedback'] .orbit-canvas {
 
 .segmented--3 {
 	grid-template-columns: repeat(3, 1fr);
+}
+
+.segmented--2 {
+	grid-template-columns: repeat(2, 1fr);
 }
 
 .seg-btn {

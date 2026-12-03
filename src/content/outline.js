@@ -14,6 +14,16 @@
 	const MAX_PROMPT_CHARS = 200;
 	const MAX_REPLY_CHARS = 320;
 	const PROMPT_MATCH_LEN = 80;
+	const BOTTOM_SNAP_THRESHOLD_PX = 24;
+	const SCROLL_BOTTOM_SHOW_PX = 180;
+	const MAX_LOAD_BATCHES = 36;
+	const MAX_STALL_POLLS = 5;
+	const LOAD_POLL_INTERVAL_MS = 850;
+	const LOAD_BATCH_SETTLE_MS = 180;
+	const SVG_NS = 'http://www.w3.org/2000/svg';
+	const CHAT_SCROLLER_SELECTOR = 'infinite-scroller.chat-history, infinite-scroller[data-test-id="chat-history-container"], [data-test-id="chat-history-container"], .chat-history';
+	const NATIVE_SKIP_SELECTOR = 'button[data-test-id*="answer-now" i], button[data-test-id*="skip-thinking" i], button[data-test-id*="skip_thinking" i], [data-test-id="answer-now-button"], button.answer-now-button';
+	const NATIVE_SKIP_TEXT_RE = /^(?:answer\s+now|skip\s+thinking|立即回答|直接回答|跳过思考)$/i;
 
 	function normalizeMatchText(raw) {
 		if (typeof raw !== 'string' || !raw) return '';
@@ -58,24 +68,159 @@
 		return '';
 	}
 
+	function isValidTurnContainer(el) {
+		if (!el) return false;
+		if (typeof el.querySelector === 'function') {
+			const userSel = GC.DOM?.USER_TURN;
+			const modelSel = GC.DOM?.MODEL_TURN;
+			if ((userSel && el.querySelector(userSel)) || (modelSel && el.querySelector(modelSel))) {
+				return true;
+			}
+		}
+		if (String(el.textContent || '').trim().length > 0) return true;
+		if (readDomTurnId(el)) return true;
+		if (typeof el.getBoundingClientRect === 'function') {
+			const rect = el.getBoundingClientRect();
+			if (rect && rect.height > 0) return true;
+		}
+		return false;
+	}
+
+	function isScrollableContainer(node) {
+		if (!node || node === document.body || node === document.documentElement) return false;
+		const scrollH = node.scrollHeight;
+		const clientH = node.clientHeight;
+		if (typeof scrollH !== 'number' || typeof clientH !== 'number' || scrollH <= clientH + 2) return false;
+		let overflowY;
+		try {
+			overflowY = typeof window.getComputedStyle === 'function' ? (window.getComputedStyle(node)?.overflowY || '') : '';
+		} catch {
+			overflowY = '';
+		}
+		return !overflowY || /(auto|scroll|overlay)/i.test(overflowY);
+	}
+
 	function findScrollContainer(el) {
+		if (el && typeof el.closest === 'function') {
+			try {
+				const known = el.closest(CHAT_SCROLLER_SELECTOR);
+				if (isScrollableContainer(known)) return known;
+			} catch {
+				// Ignore selector errors in minimal harnesses.
+			}
+		}
 		let cur = el?.parentElement || null;
 		while (cur && cur !== document.body && cur !== document.documentElement) {
-			const scrollH = cur.scrollHeight;
-			const clientH = cur.clientHeight;
-			const canScroll = typeof scrollH === 'number' && typeof clientH === 'number' && scrollH > clientH + 2;
-			if (canScroll) {
-				let overflowY;
-				try {
-					overflowY = typeof window.getComputedStyle === 'function' ? (window.getComputedStyle(cur)?.overflowY || '') : '';
-				} catch {
-					overflowY = '';
-				}
-				if (!overflowY || /(auto|scroll|overlay)/i.test(overflowY)) return cur;
-			}
+			if (isScrollableContainer(cur)) return cur;
 			cur = cur.parentElement;
 		}
+		if (typeof document.querySelector === 'function') {
+			try {
+				const fallback = document.querySelector(CHAT_SCROLLER_SELECTOR);
+				if (isScrollableContainer(fallback)) return fallback;
+			} catch {
+				// Ignore selector errors.
+			}
+		}
 		return document.scrollingElement || document.documentElement || document.body || null;
+	}
+
+	function getScrollMetrics(scroller) {
+		if (!scroller) return { scrollTop: 0, scrollHeight: 0, clientHeight: 0, distBottom: 0, scrollable: false };
+		const scrollH = typeof scroller.scrollHeight === 'number' ? scroller.scrollHeight : 0;
+		const clientH = typeof scroller.clientHeight === 'number' && scroller.clientHeight > 0
+			? scroller.clientHeight
+			: (typeof window.innerHeight === 'number' ? window.innerHeight : 0);
+		const scrollTop = typeof scroller.scrollTop === 'number' ? scroller.scrollTop : 0;
+		const scrollable = scrollH > clientH + 2;
+		const distBottom = scrollable ? Math.max(0, scrollH - scrollTop - clientH) : 0;
+		return { scrollTop, scrollHeight: scrollH, clientHeight: clientH, distBottom, scrollable };
+	}
+
+	function isElementActuallyVisible(el) {
+		if (!el || el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+		if (typeof window.getComputedStyle === 'function') {
+			try {
+				const cs = window.getComputedStyle(el);
+				if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0)) return false;
+			} catch {
+				// Ignore computed style errors in headless harnesses.
+			}
+		}
+		if (typeof el.getBoundingClientRect === 'function') {
+			const rect = el.getBoundingClientRect();
+			if (rect && rect.width <= 0 && rect.height <= 0) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Detect Gemini's native centered floating capsule above the composer (e.g. "Answer now" / "立即回答")
+	 * so Orbit's scroll-to-bottom button yields cleanly and never overlaps it.
+	 */
+	function hasNativeAnswerNowCapsule(composerRect) {
+		if (typeof document.querySelectorAll !== 'function') return false;
+		const seen = new Set();
+		const checkBtn = (btn) => {
+			if (!btn || seen.has(btn)) return false;
+			seen.add(btn);
+			if (btn.classList?.contains?.('gc-scrollBottom') || btn.closest?.('.gc-outline, .gc-popover, .gc-toast')) return false;
+			if (!isElementActuallyVisible(btn)) return false;
+			if (composerRect && typeof btn.getBoundingClientRect === 'function') {
+				const r = btn.getBoundingClientRect();
+				if (r && (r.width > 0 || r.height > 0)) {
+					// If layout rects exist, ignore unrelated buttons far away from the composer's top edge.
+					const verticallyNear = r.bottom >= composerRect.top - 140 && r.top <= composerRect.bottom + 20;
+					if (!verticallyNear) return false;
+				}
+			}
+			return true;
+		};
+		try {
+			for (const btn of document.querySelectorAll(NATIVE_SKIP_SELECTOR)) {
+				if (checkBtn(btn)) return true;
+			}
+		} catch {
+			// Ignore selector errors in minimal harnesses.
+		}
+		try {
+			const buttons = document.querySelectorAll('button');
+			for (const btn of buttons) {
+				if (!btn || seen.has(btn)) continue;
+				const label = String(btn.textContent || '').replace(/\s+/g, ' ').trim();
+				const aria = String(btn.getAttribute?.('aria-label') || '').replace(/\s+/g, ' ').trim();
+				if (NATIVE_SKIP_TEXT_RE.test(label) || NATIVE_SKIP_TEXT_RE.test(aria)) {
+					if (checkBtn(btn)) return true;
+				}
+			}
+		} catch {
+			// Ignore query errors.
+		}
+		return false;
+	}
+
+	function makeArrowSvg(direction, size = 14) {
+		const svg = document.createElementNS(SVG_NS, 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('width', String(size));
+		svg.setAttribute('height', String(size));
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', '2');
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.setAttribute('aria-hidden', 'true');
+		const line = document.createElementNS(SVG_NS, 'path');
+		const head = document.createElementNS(SVG_NS, 'polyline');
+		if (direction === 'up') {
+			line.setAttribute('d', 'M12 19V5');
+			head.setAttribute('points', '6.5 10.5 12 5 17.5 10.5');
+		} else {
+			line.setAttribute('d', 'M12 5v14');
+			head.setAttribute('points', '6.5 13.5 12 19 17.5 13.5');
+		}
+		svg.append(line, head);
+		return svg;
 	}
 
 	/** Lightly strip markdown syntax for crisp readable plain-text previews. */
@@ -83,25 +228,18 @@
 		if (typeof raw !== 'string' || !raw) return '';
 		let text = typeof GC.conversation?.cleanReply === 'function' ? GC.conversation.cleanReply(raw) : raw;
 		text = text
-			// Code fence markers (keep inner snippet readable without backticks).
 			.replace(/```[^\r\n]*/g, ' ')
-			// Inline code.
 			.replace(/`([^`\r\n]+)`/g, '$1')
-			// Images: keep alt text when present.
 			.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-			// Links: keep label, drop URL.
 			.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-			// ATX headings, blockquotes, and horizontal rules.
 			.replace(/^\s{0,3}#{1,6}\s+/gm, '')
 			.replace(/^\s*>\s?/gm, '')
 			.replace(/^\s*([-*_]){3,}\s*$/gm, ' ')
-			// Bold, italic, strikethrough.
 			.replace(/\*\*(.+?)\*\*/g, '$1')
 			.replace(/__(.+?)__/g, '$1')
 			.replace(/\*([^*\r\n]+)\*/g, '$1')
 			.replace(/(^|[\s(])_([^_\r\n]+)_(?=$|[\s).,!?;:])/g, '$1$2')
 			.replace(/~~([^~]+)~~/g, '$1')
-			// Collapse whitespace.
 			.replace(/\s+/g, ' ')
 			.trim();
 		return text.length > MAX_REPLY_CHARS ? text.slice(0, MAX_REPLY_CHARS) : text;
@@ -153,11 +291,19 @@
 			this.hoveredIndex = -1;
 
 			this.rail = null;
+			this.topBtn = null;
+			this.dotsWrap = null;
 			this.card = null;
+			this.loader = null;
+			this._loaderText = null;
+			this._loaderCancel = null;
+			this.scrollBottomBtn = null;
+
 			this._cardPrompt = null;
 			this._cardReply = null;
 			this._cardCount = null;
 			this._cardTime = null;
+			this._cardHint = null;
 
 			this._hideTimer = null;
 			this._scrollScheduled = false;
@@ -165,6 +311,7 @@
 			this._domSyncTimer = null;
 			this._flashTimer = null;
 			this._flashedEl = null;
+			this._loadState = null;
 			this._initialized = false;
 		}
 
@@ -174,7 +321,22 @@
 
 			this.rail = document.createElement('nav');
 			this.rail.className = 'gc-outline gc-hidden';
-			this.rail.setAttribute('aria-label', tr('outlineAriaLabel', 'Conversation outline'));
+			this.rail.setAttribute('aria-label', tr('outlineAriaLabel', 'Chat Timeline Navigator'));
+
+			this.topBtn = document.createElement('button');
+			this.topBtn.type = 'button';
+			this.topBtn.className = 'gc-outline__topBtn';
+			this.topBtn.setAttribute('aria-label', tr('outlineJumpTop', 'Jump to first turn'));
+			this.topBtn.title = tr('outlineJumpTop', 'Jump to first turn');
+			this.topBtn.appendChild(makeArrowSvg('up', 12));
+			this.topBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				if (this.entries.length > 0) this._jumpTo(0);
+			});
+
+			this.dotsWrap = document.createElement('div');
+			this.dotsWrap.className = 'gc-outline__dots';
+			this.rail.append(this.topBtn, this.dotsWrap);
 
 			this.card = document.createElement('div');
 			this.card.className = 'gc-outline__card gc-hidden';
@@ -194,7 +356,42 @@
 			this._cardTime.className = 'gc-outline__time';
 			meta.append(this._cardCount, this._cardTime);
 
-			this.card.append(this._cardPrompt, this._cardReply, meta);
+			this._cardHint = document.createElement('div');
+			this._cardHint.className = 'gc-outline__hint gc-hidden';
+
+			this.card.append(this._cardPrompt, this._cardReply, meta, this._cardHint);
+
+			// Compact progress capsule shown while multi-batch upward lazy-loading runs.
+			this.loader = document.createElement('div');
+			this.loader.className = 'gc-outline__loader gc-hidden';
+			this.loader.setAttribute('role', 'status');
+			this.loader.setAttribute('aria-live', 'polite');
+			const loaderDot = document.createElement('span');
+			loaderDot.className = 'gc-outline__loaderDot';
+			loaderDot.setAttribute('aria-hidden', 'true');
+			this._loaderText = document.createElement('span');
+			this._loaderText.className = 'gc-outline__loaderText';
+			this._loaderCancel = document.createElement('button');
+			this._loaderCancel.type = 'button';
+			this._loaderCancel.className = 'gc-outline__loaderCancel';
+			this._loaderCancel.textContent = tr('outlineCancelLoad', 'Cancel');
+			this._loaderCancel.addEventListener('click', (e) => {
+				e.stopPropagation();
+				this._cancelUpwardLoad();
+			});
+			this.loader.append(loaderDot, this._loaderText, this._loaderCancel);
+
+			// Frosted circular scroll-to-bottom button centered above the composer.
+			this.scrollBottomBtn = document.createElement('button');
+			this.scrollBottomBtn.type = 'button';
+			this.scrollBottomBtn.className = 'gc-scrollBottom gc-hidden';
+			this.scrollBottomBtn.setAttribute('aria-label', tr('scrollToBottomLabel', 'Scroll to bottom'));
+			this.scrollBottomBtn.title = tr('scrollToBottomLabel', 'Scroll to bottom');
+			this.scrollBottomBtn.appendChild(makeArrowSvg('down', 16));
+			this.scrollBottomBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				this.scrollToBottom();
+			});
 
 			const keepOpen = () => {
 				clearTimeout(this._hideTimer);
@@ -228,22 +425,27 @@
 				}
 			});
 
-			this.rail.addEventListener('scroll', () => {
+			const onRailScroll = () => {
 				if (this.hoveredIndex >= 0 && this.dots[this.hoveredIndex]) {
 					this._positionCard(this.dots[this.hoveredIndex]);
 				}
-			}, { passive: true });
+			};
+			this.rail.addEventListener('scroll', onRailScroll, { passive: true });
+			this.dotsWrap.addEventListener('scroll', onRailScroll, { passive: true });
 
 			document.body.appendChild(this.rail);
 			document.body.appendChild(this.card);
+			document.body.appendChild(this.loader);
+			document.body.appendChild(this.scrollBottomBtn);
 
 			const onScroll = () => {
-				if (this._scrollScheduled || !this._isVisible()) return;
+				if (this._scrollScheduled) return;
 				this._scrollScheduled = true;
 				const finish = () => {
 					this._scrollScheduled = false;
 					this._scrollTimer = null;
-					this._updateActive();
+					if (this._isVisible()) this._updateActive();
+					this._syncScrollBottom();
 				};
 				this._scrollTimer = setTimeout(() => {
 					const raf = window.requestAnimationFrame;
@@ -255,29 +457,46 @@
 			// Gemini scrolls an inner container rather than window; capture hears both.
 			window.addEventListener('scroll', onScroll, { passive: true });
 			document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+			document.addEventListener('wheel', (e) => {
+				if (this._loadState && typeof e?.deltaY === 'number' && e.deltaY > 0) {
+					this._cancelUpwardLoad();
+				}
+			}, { passive: true });
+			document.addEventListener('touchmove', () => {
+				if (this._loadState) this._cancelUpwardLoad();
+			}, { passive: true });
 			window.addEventListener('resize', () => {
 				this._syncVisibility();
+				this._syncScrollBottom();
 				if (this.hoveredIndex >= 0 && this.dots[this.hoveredIndex]) {
 					this._positionCard(this.dots[this.hoveredIndex]);
 				}
 			}, { passive: true });
 			document.addEventListener('keydown', (e) => {
-				if (e.key === 'Escape') this._hideCard();
+				if (e.key === 'Escape') {
+					this._hideCard();
+					if (this._loadState) this._cancelUpwardLoad();
+				} else if (this._loadState && (e.key === 'PageDown' || e.key === 'ArrowDown' || e.key === 'End')) {
+					this._cancelUpwardLoad();
+				}
 			});
 
-			// Watch for Gemini lazy-loading older turns into the DOM when scrolling up.
+			// Watch for Gemini lazy-loading older turns or toggling native "Answer now" capsules.
 			if (typeof MutationObserver === 'function' && document.body) {
 				try {
 					new MutationObserver((records) => {
-						if (!this.enabled || this.turns.length < 2) return;
 						const relevant = records.some((r) => {
 							const tgt = r?.target;
 							if (!tgt) return true;
-							if (tgt === this.rail || tgt === this.card) return false;
-							if (this.rail?.contains?.(tgt) || this.card?.contains?.(tgt)) return false;
+							if (tgt === this.rail || tgt === this.card || tgt === this.loader || tgt === this.scrollBottomBtn) return false;
+							if (this.rail?.contains?.(tgt) || this.card?.contains?.(tgt) || this.loader?.contains?.(tgt) || this.scrollBottomBtn?.contains?.(tgt)) {
+								return false;
+							}
 							return true;
 						});
-						if (relevant) this._scheduleDomSync();
+						if (!relevant) return;
+						if (this.enabled && this.turns.length >= 2) this._scheduleDomSync();
+						else this._syncScrollBottom();
 					}).observe(document.body, { childList: true, subtree: true });
 				} catch {
 					// Ignore observer errors in minimal environments; tick() still syncs.
@@ -289,28 +508,41 @@
 			if (this._domSyncTimer) return;
 			this._domSyncTimer = setTimeout(() => {
 				this._domSyncTimer = null;
-				if (!this.enabled || this.turns.length < 2) return;
+				if (!this.enabled || this.turns.length < 2) {
+					this._syncScrollBottom();
+					return;
+				}
 				this._syncEntries();
+				this._syncScrollBottom();
 			}, DOM_SYNC_DEBOUNCE_MS);
 		}
 
 		applySettings(settings) {
 			this.enabled = settings?.chatOutline !== false;
 			if (!this.enabled) {
+				this._cancelUpwardLoad();
 				this._hideCard();
 				this.rail?.classList.add('gc-hidden');
+				this._syncScrollBottom();
 				return;
 			}
 			this._syncEntries();
+			this._syncScrollBottom();
 		}
 
 		setTurns(turns) {
 			const list = Array.isArray(turns) ? turns.filter((t) => t && typeof t === 'object') : [];
+			const prevFirstId = this.turns[0]?.id || '';
+			const nextFirstId = list[0]?.id || '';
+			if (list.length === 0 || (prevFirstId && nextFirstId && prevFirstId !== nextFirstId)) {
+				this._cancelUpwardLoad();
+			}
 			this.turns = list;
 			this._hideCard();
 			if (!this.rail) return;
 			this._ensureAttached();
 			this._syncEntries({ forceRebuild: true });
+			this._syncScrollBottom();
 		}
 
 		tick() {
@@ -321,12 +553,13 @@
 			} else {
 				this._syncVisibility({ checkChatInput: true });
 			}
+			this._syncScrollBottom();
 		}
 
 		_alignDomToTurns(domEls, turns) {
 			const totalRpc = turns.length;
 			const domCount = domEls.length;
-			if (domCount === 0) return { entries: [], totalTurns: totalRpc };
+			if (domCount === 0 && totalRpc === 0) return { entries: [], totalTurns: 0 };
 
 			// Build lookup maps for Tier 1 (turn ID) and Tier 2 (normalized prompt text).
 			const idToIndex = new Map();
@@ -403,7 +636,7 @@
 			}
 
 			let prevAssigned = -1;
-			const entries = [];
+			const mountedByGlobal = new Map();
 			for (let d = 0; d < domCount; d++) {
 				let g = matched[d];
 				if (g < 0) {
@@ -430,11 +663,23 @@
 				const turn = g >= 0 && g < totalRpc
 					? turns[g]
 					: { prompt: readDomPromptText(domEls[d]), reply: readDomReplyText(domEls[d]), createdAt: null };
-				entries.push({ el: domEls[d], turn, globalIndex: g });
+				mountedByGlobal.set(g, { el: domEls[d], turn, globalIndex: g, mounted: true });
 			}
 
-			const lastGlobal = entries.length > 0 ? entries[entries.length - 1].globalIndex : -1;
-			return { entries, totalTurns: Math.max(totalRpc, lastGlobal + 1) };
+			const maxMountedGlobal = prevAssigned;
+			const totalTurns = Math.max(totalRpc, maxMountedGlobal + 1);
+
+			// Build full 1..N history list combining RPC turns and currently mounted DOM nodes.
+			const entries = [];
+			for (let g = 0; g < totalTurns; g++) {
+				if (mountedByGlobal.has(g)) {
+					entries.push(mountedByGlobal.get(g));
+				} else if (g < totalRpc) {
+					entries.push({ el: null, turn: turns[g], globalIndex: g, mounted: false });
+				}
+			}
+
+			return { entries, totalTurns };
 		}
 
 		_entriesMatch(nextEntries, nextTotal) {
@@ -442,7 +687,7 @@
 			for (let i = 0; i < nextEntries.length; i++) {
 				const a = nextEntries[i];
 				const b = this.entries[i];
-				if (a.el !== b.el || a.globalIndex !== b.globalIndex) return false;
+				if (a.el !== b.el || a.globalIndex !== b.globalIndex || a.mounted !== b.mounted) return false;
 				if (a.turn !== b.turn && (a.turn?.prompt !== b.turn?.prompt || a.turn?.reply !== b.turn?.reply)) {
 					return false;
 				}
@@ -472,9 +717,10 @@
 				const entry = entries[i];
 				const dot = document.createElement('button');
 				dot.type = 'button';
-				dot.className = 'gc-outline__dot';
+				dot.className = entry.mounted ? 'gc-outline__dot' : 'gc-outline__dot gc-outline__dot--unmounted';
 				dot.dataset.index = String(i);
 				dot.dataset.globalIndex = String(entry.globalIndex);
+				if (!entry.mounted) dot.dataset.unmounted = 'true';
 				const label = formatPromptTitle(entry.turn, entry.globalIndex).slice(0, 80);
 				dot.setAttribute('aria-label', `Message ${entry.globalIndex + 1} of ${totalTurns}: ${label}`);
 
@@ -494,7 +740,8 @@
 			}
 
 			this.dots = dots;
-			this.rail.replaceChildren(...dots);
+			if (this.dotsWrap) this.dotsWrap.replaceChildren(...dots);
+			else this.rail.replaceChildren(...dots);
 			this.rail.classList.toggle('gc-outline--dense', entries.length > DENSE_THRESHOLD);
 
 			if (this._syncVisibility({ checkChatInput })) {
@@ -508,6 +755,12 @@
 			}
 			if (this.card && !this.card.parentElement && document.body) {
 				document.body.appendChild(this.card);
+			}
+			if (this.loader && !this.loader.parentElement && document.body) {
+				document.body.appendChild(this.loader);
+			}
+			if (this.scrollBottomBtn && !this.scrollBottomBtn.parentElement && document.body) {
+				document.body.appendChild(this.scrollBottomBtn);
 			}
 		}
 
@@ -531,12 +784,29 @@
 		_findTurnElements() {
 			if (typeof document.querySelectorAll !== 'function') return [];
 			const selectors = [GC.DOM?.TURN_CONTAINER, GC.DOM?.USER_TURN, GC.DOM?.MODEL_TURN];
-			for (const sel of selectors) {
+			for (let s = 0; s < selectors.length; s++) {
+				const sel = selectors[s];
 				if (!sel) continue;
 				const nodes = document.querySelectorAll(sel);
-				if (nodes && nodes.length > 0) return Array.from(nodes);
+				if (nodes && nodes.length > 0) {
+					const list = Array.from(nodes);
+					// Filter trailing empty placeholder `.conversation-container` nodes Gemini keeps in DOM.
+					const filtered = s === 0 ? list.filter(isValidTurnContainer) : list;
+					if (filtered.length > 0) return filtered;
+				}
 			}
 			return [];
+		}
+
+		_findPrimaryScroller() {
+			for (let i = this.entries.length - 1; i >= 0; i--) {
+				if (this.entries[i]?.el) return findScrollContainer(this.entries[i].el);
+			}
+			const domEls = this._findTurnElements();
+			if (domEls.length > 0) return findScrollContainer(domEls[domEls.length - 1]);
+			const col = GC.DOM?.CHAT_COLUMN ? document.querySelector(GC.DOM.CHAT_COLUMN) : null;
+			if (col) return findScrollContainer(col);
+			return document.scrollingElement || document.documentElement || document.body || null;
 		}
 
 		_updateActive() {
@@ -544,13 +814,21 @@
 			const viewportH = typeof window.innerHeight === 'number' && window.innerHeight > 0 ? window.innerHeight : 900;
 			const threshold = viewportH * 0.38;
 
+			let firstMounted = -1;
+			let lastMounted = -1;
 			let hasLayout = false;
 			let active = -1;
+			let lastMountedRect = null;
+
 			for (let i = 0; i < this.entries.length; i++) {
 				const el = this.entries[i]?.el;
-				if (typeof el?.getBoundingClientRect !== 'function') continue;
+				if (!el) continue;
+				if (firstMounted < 0) firstMounted = i;
+				lastMounted = i;
+				if (typeof el.getBoundingClientRect !== 'function') continue;
 				const rect = el.getBoundingClientRect();
 				if (!rect) continue;
+				lastMountedRect = rect;
 				if (rect.width > 0 || rect.height > 0 || rect.top !== 0 || rect.bottom !== 0) {
 					hasLayout = true;
 				}
@@ -559,13 +837,25 @@
 				}
 			}
 
+			if (lastMounted < 0) {
+				this._setActive(this.entries.length - 1);
+				return;
+			}
+
+			// Fix widescreen bottom highlight: when scrolled to the bottom and the last turn is visible,
+			// lock onto the last mounted turn even if a short final reply sits below the 38% line.
+			const scroller = findScrollContainer(this.entries[lastMounted].el);
+			const metrics = getScrollMetrics(scroller);
+			const atBottom = metrics.scrollable && metrics.distBottom <= BOTTOM_SNAP_THRESHOLD_PX;
+			const lastVisible = !hasLayout || !lastMountedRect || (lastMountedRect.bottom > 0 && lastMountedRect.top < viewportH);
+
 			let nextIndex;
-			if (!hasLayout) {
-				nextIndex = this.entries.length - 1;
+			if (!hasLayout || (atBottom && lastVisible)) {
+				nextIndex = lastMounted;
 			} else if (active < 0) {
-				nextIndex = 0;
+				nextIndex = firstMounted;
 			} else {
-				nextIndex = Math.min(active, this.entries.length - 1);
+				nextIndex = Math.min(active, lastMounted);
 			}
 
 			this._setActive(nextIndex);
@@ -588,42 +878,38 @@
 		}
 
 		_scrollDotIntoRail(dot) {
-			if (!this.rail || !dot) return;
-			const scrollH = this.rail.scrollHeight;
-			const clientH = this.rail.clientHeight;
+			const container = this.dotsWrap || this.rail;
+			if (!container || !dot) return;
+			const scrollH = container.scrollHeight;
+			const clientH = container.clientHeight;
 			if (typeof scrollH !== 'number' || typeof clientH !== 'number' || scrollH <= clientH) return;
 			const dotTop = typeof dot.offsetTop === 'number' ? dot.offsetTop : 0;
 			const dotH = typeof dot.offsetHeight === 'number' && dot.offsetHeight > 0 ? dot.offsetHeight : 20;
 			const targetTop = Math.max(0, Math.min(scrollH - clientH, dotTop - clientH / 2 + dotH / 2));
-			if (typeof this.rail.scrollTo === 'function') {
-				this.rail.scrollTo({ top: targetTop, behavior: 'smooth' });
+			if (typeof container.scrollTo === 'function') {
+				container.scrollTo({ top: targetTop, behavior: 'smooth' });
 			} else {
-				this.rail.scrollTop = targetTop;
+				container.scrollTop = targetTop;
 			}
 		}
 
-		_scrollContainerToTop(el) {
-			const scroller = findScrollContainer(el);
-			if (!scroller) return;
+		_scrollContainerToTop(el, behavior = 'smooth') {
+			const scroller = el ? findScrollContainer(el) : this._findPrimaryScroller();
+			if (!scroller) return null;
 			if (typeof scroller.scrollTo === 'function') {
-				scroller.scrollTo({ top: 0, behavior: 'smooth' });
+				scroller.scrollTo({ top: 0, behavior });
 			} else if (typeof scroller.scrollTop === 'number') {
 				scroller.scrollTop = 0;
 			}
+			return scroller;
 		}
 
-		_jumpTo(index) {
-			if (index < 0 || index >= this.entries.length) return;
+		_focusMountedEntry(index) {
 			const entry = this.entries[index];
 			if (!entry?.el) return;
 			this._setActive(index);
 			const el = entry.el;
 			el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-			// Clicking the topmost loaded dot when earlier unloaded turns exist also nudges the
-			// scroll container to top=0 so Gemini's native upward lazy loader wakes up reliably.
-			if (index === 0 && entry.globalIndex > 0) {
-				this._scrollContainerToTop(el);
-			}
 			if (this._flashedEl && this._flashedEl !== el) {
 				this._flashedEl.classList?.remove('gc-outline__flash');
 			}
@@ -636,6 +922,260 @@
 				el.classList?.remove('gc-outline__flash');
 				if (this._flashedEl === el) this._flashedEl = null;
 			}, FLASH_DURATION_MS);
+		}
+
+		_mountedCount() {
+			let n = 0;
+			for (const entry of this.entries) {
+				if (entry?.mounted && entry.el) n++;
+			}
+			return n;
+		}
+
+		_earliestMountedGlobalIndex() {
+			for (const entry of this.entries) {
+				if (entry?.mounted && entry.el) return entry.globalIndex;
+			}
+			return Infinity;
+		}
+
+		_updateLoaderLabel(targetGlobalIndex) {
+			if (!this._loaderText) return;
+			const loaded = this._mountedCount();
+			const total = Math.max(this.totalTurns, this.entries.length, loaded);
+			this._loaderText.textContent = tr('outlineLoadingTurn', 'Loading turn {n}\u2026 ({loaded}/{total})', {
+				n: targetGlobalIndex + 1,
+				loaded,
+				total
+			});
+		}
+
+		_nudgeScrollerUp(scroller, state) {
+			if (!scroller) return;
+			const maxTop = Math.max(0, (scroller.scrollHeight || 0) - (scroller.clientHeight || 0));
+			const curTop = typeof scroller.scrollTop === 'number' ? scroller.scrollTop : 0;
+			const scrollToZero = () => {
+				if (state && this._loadState !== state) return;
+				if (typeof scroller.scrollTo === 'function') {
+					scroller.scrollTo({ top: 0, behavior: 'auto' });
+				} else if (typeof scroller.scrollTop === 'number') {
+					scroller.scrollTop = 0;
+				}
+				try {
+					if (typeof globalThis.Event === 'function' && typeof scroller.dispatchEvent === 'function') {
+						scroller.dispatchEvent(new globalThis.Event('scroll'));
+					}
+				} catch {
+					// Ignore synthetic scroll errors in minimal harnesses.
+				}
+			};
+			// If already pinned at top=0, step down briefly across a paint frame before returning to 0
+			// so top IntersectionObserver sentinels and scroll listeners reliably re-fire.
+			if (curTop <= 2 && maxTop > 8) {
+				const nudge = Math.min(80, maxTop);
+				if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: nudge, behavior: 'auto' });
+				else if (typeof scroller.scrollTop === 'number') scroller.scrollTop = nudge;
+				try {
+					if (typeof globalThis.Event === 'function' && typeof scroller.dispatchEvent === 'function') {
+						scroller.dispatchEvent(new globalThis.Event('scroll'));
+					}
+				} catch {
+					// Ignore synthetic scroll errors.
+				}
+				if (state) {
+					clearTimeout(state.nudgeTimer);
+					state.nudgeTimer = setTimeout(() => {
+						state.nudgeTimer = null;
+						scrollToZero();
+					}, 60);
+				} else {
+					scrollToZero();
+				}
+				return;
+			}
+			scrollToZero();
+		}
+
+		_findEntryIndexByGlobal(globalIndex) {
+			for (let i = 0; i < this.entries.length; i++) {
+				if (this.entries[i]?.globalIndex === globalIndex) return i;
+			}
+			return -1;
+		}
+
+		_startUpwardLoad(targetGlobalIndex) {
+			this._cancelUpwardLoad();
+			const scroller = this._findPrimaryScroller();
+			if (!scroller) return;
+
+			const state = {
+				targetGlobalIndex,
+				batch: 0,
+				stallPolls: 0,
+				lastMountedCount: this._mountedCount(),
+				lastEarliestGlobal: this._earliestMountedGlobalIndex(),
+				scroller,
+				timer: null,
+				settleTimer: null,
+				nudgeTimer: null,
+				observer: null
+			};
+
+			this._loadState = state;
+			this._updateLoaderLabel(targetGlobalIndex);
+			this.loader?.classList.remove('gc-hidden');
+
+			const finishToIndex = (idx, scrollTopZero = false) => {
+				this._cancelUpwardLoad();
+				if (idx >= 0) {
+					this._focusMountedEntry(idx);
+					const targetEl = this.entries[idx]?.el;
+					if (scrollTopZero && targetEl) {
+						this._scrollContainerToTop(targetEl, 'smooth');
+					}
+					// Re-confirm scroll position after a brief frame so browser scroll-anchoring
+					// from the freshly prepended batch cannot pull the viewport away from the target.
+					if (targetEl) {
+						setTimeout(() => {
+							if (scrollTopZero) this._scrollContainerToTop(targetEl, 'smooth');
+							else targetEl.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+						}, 60);
+					}
+				}
+			};
+
+			const evaluate = ({ fromMutation = false } = {}) => {
+				if (this._loadState !== state) return;
+				clearTimeout(state.timer);
+				state.timer = null;
+				clearTimeout(state.settleTimer);
+				state.settleTimer = null;
+
+				this._syncEntries();
+				this._updateLoaderLabel(state.targetGlobalIndex);
+
+				const hitIndex = this._findEntryIndexByGlobal(state.targetGlobalIndex);
+				if (hitIndex >= 0 && this.entries[hitIndex]?.mounted && this.entries[hitIndex].el) {
+					finishToIndex(hitIndex, state.targetGlobalIndex === 0);
+					return;
+				}
+
+				const nowMounted = this._mountedCount();
+				const nowEarliest = this._earliestMountedGlobalIndex();
+				const progressed = nowMounted > state.lastMountedCount || nowEarliest < state.lastEarliestGlobal;
+
+				if (progressed) {
+					state.lastMountedCount = nowMounted;
+					state.lastEarliestGlobal = nowEarliest;
+					state.stallPolls = 0;
+				} else if (!fromMutation && state.batch > 0) {
+					state.stallPolls++;
+				}
+
+				if (state.batch >= MAX_LOAD_BATCHES || state.stallPolls >= MAX_STALL_POLLS) {
+					const topMounted = this.entries.findIndex((e) => e?.mounted && e.el);
+					finishToIndex(topMounted, false);
+					return;
+				}
+
+				// Refresh scroller reference in case Angular re-created the scroll host.
+				const activeScroller = this._findPrimaryScroller() || state.scroller;
+				state.scroller = activeScroller;
+				state.batch++;
+				this._nudgeScrollerUp(activeScroller, state);
+				state.timer = setTimeout(() => evaluate({ fromMutation: false }), LOAD_POLL_INTERVAL_MS);
+			};
+
+			// Watch DOM additions inside the scroller so each prepended batch triggers the next step
+			// promptly instead of waiting for a fixed poll timeout — never cancelled by scroll anchoring.
+			if (typeof MutationObserver === 'function' && scroller) {
+				try {
+					state.observer = new MutationObserver(() => {
+						if (this._loadState !== state || state.settleTimer) return;
+						state.settleTimer = setTimeout(() => {
+							state.settleTimer = null;
+							evaluate({ fromMutation: true });
+						}, LOAD_BATCH_SETTLE_MS);
+					});
+					state.observer.observe(scroller, { childList: true, subtree: true });
+				} catch {
+					state.observer = null;
+				}
+			}
+
+			evaluate({ fromMutation: false });
+		}
+
+		_cancelUpwardLoad() {
+			const state = this._loadState;
+			this._loadState = null;
+			if (state) {
+				clearTimeout(state.timer);
+				clearTimeout(state.settleTimer);
+				clearTimeout(state.nudgeTimer);
+				state.observer?.disconnect?.();
+			}
+			this.loader?.classList.add('gc-hidden');
+		}
+
+		_jumpTo(index) {
+			if (index < 0 || index >= this.entries.length) return;
+			const entry = this.entries[index];
+			if (!entry) return;
+			if (entry.mounted && entry.el) {
+				this._cancelUpwardLoad();
+				this._focusMountedEntry(index);
+				const firstMounted = this.entries.findIndex((e) => e?.mounted && e.el);
+				if (entry.globalIndex === 0 || (index === firstMounted && entry.globalIndex > 0)) {
+					this._scrollContainerToTop(entry.el);
+				}
+				return;
+			}
+			this._startUpwardLoad(entry.globalIndex);
+		}
+
+		scrollToBottom() {
+			this._cancelUpwardLoad();
+			const scroller = this._findPrimaryScroller();
+			if (!scroller) return;
+			const top = typeof scroller.scrollHeight === 'number' ? scroller.scrollHeight : 0;
+			if (typeof scroller.scrollTo === 'function') {
+				scroller.scrollTo({ top, behavior: 'smooth' });
+			} else if (typeof scroller.scrollTop === 'number') {
+				scroller.scrollTop = top;
+			}
+			this._syncScrollBottom();
+		}
+
+		_syncScrollBottom() {
+			if (!this.scrollBottomBtn) return;
+			const composer = (GC.DOM?.INPUT_AREA && document.querySelector(GC.DOM.INPUT_AREA))
+				|| (GC.DOM?.INPUT_CONTAINER && document.querySelector(GC.DOM.INPUT_CONTAINER));
+			if (!composer) {
+				this.scrollBottomBtn.classList.add('gc-hidden');
+				this.scrollBottomBtn.classList.remove('gc-scrollBottom--visible');
+				return;
+			}
+			const scroller = this._findPrimaryScroller();
+			const metrics = getScrollMetrics(scroller);
+			const composerRect = typeof composer.getBoundingClientRect === 'function' ? composer.getBoundingClientRect() : null;
+			const hasNativeCapsule = hasNativeAnswerNowCapsule(composerRect);
+
+			const shouldShow = metrics.scrollable && metrics.distBottom > SCROLL_BOTTOM_SHOW_PX && !hasNativeCapsule;
+			if (!shouldShow) {
+				this.scrollBottomBtn.classList.remove('gc-scrollBottom--visible');
+				this.scrollBottomBtn.classList.add('gc-hidden');
+				return;
+			}
+
+			if (composerRect && composerRect.width > 0) {
+				const centerX = composerRect.left + composerRect.width / 2;
+				const topY = Math.max(16, composerRect.top - 48);
+				this.scrollBottomBtn.style.left = `${Math.round(centerX)}px`;
+				this.scrollBottomBtn.style.top = `${Math.round(topY)}px`;
+			}
+			this.scrollBottomBtn.classList.remove('gc-hidden');
+			this.scrollBottomBtn.classList.add('gc-scrollBottom--visible');
 		}
 
 		_showCard(index, dot) {
@@ -657,6 +1197,12 @@
 			const timeText = formatTime(entry.turn.createdAt);
 			this._cardTime.textContent = timeText;
 			this._cardTime.classList.toggle('gc-hidden', !timeText);
+
+			if (this._cardHint) {
+				const showHint = !entry.mounted;
+				this._cardHint.textContent = showHint ? tr('outlineUnmountedHint', 'Earlier turn \u00b7 click to load') : '';
+				this._cardHint.classList.toggle('gc-hidden', !showHint);
+			}
 
 			this.card.classList.remove('gc-hidden');
 			this._positionCard(dot || this.dots[index]);
@@ -699,7 +1245,14 @@
 		}
 
 		refreshLocale() {
-			this.rail?.setAttribute?.('aria-label', tr('outlineAriaLabel', 'Conversation outline'));
+			this.rail?.setAttribute?.('aria-label', tr('outlineAriaLabel', 'Chat Timeline Navigator'));
+			const topLabel = tr('outlineJumpTop', 'Jump to first turn');
+			this.topBtn?.setAttribute?.('aria-label', topLabel);
+			if (this.topBtn) this.topBtn.title = topLabel;
+			if (this._loaderCancel) this._loaderCancel.textContent = tr('outlineCancelLoad', 'Cancel');
+			const bottomLabel = tr('scrollToBottomLabel', 'Scroll to bottom');
+			this.scrollBottomBtn?.setAttribute?.('aria-label', bottomLabel);
+			if (this.scrollBottomBtn) this.scrollBottomBtn.title = bottomLabel;
 			if (this.hoveredIndex >= 0 && this.card && !this.card.classList.contains('gc-hidden')) {
 				this._showCard(this.hoveredIndex, this.dots[this.hoveredIndex]);
 			}

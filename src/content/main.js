@@ -1916,7 +1916,6 @@
 		// The last chat's count is not this one's, and would stay if this read failed.
 		ui.setConversationMetrics();
 		outline?.setTurns([]);
-		enhancements?.syncCollapsibleQueries?.();
 		refreshConversation();
 	}
 
@@ -2051,6 +2050,7 @@
 
 	loadSettings();
 	loadKnownModels();
+	GC.conversation?.loadPastedFileTokens?.();
 	watchReplies();
 	watchDraft();
 	watchModelPicker();

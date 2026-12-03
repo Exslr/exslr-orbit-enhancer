@@ -17,17 +17,11 @@
 	const TOAST_TTL_MS = 6500;
 	const PROMPT_TOAST_TTL_MS = 9500;
 	const PASTE_PROMPT_THRESHOLD = 5000;
-	const COLLAPSE_MIN_CHARS = 360;
-	const COLLAPSE_AUTO_CHARS = 900;
-	const COLLAPSE_MIN_LINES = 10;
-	const COLLAPSE_MIN_HEIGHT_PX = 220;
-	const COLLAPSE_DEBOUNCE_MS = 160;
 
-	const QUERY_BODY_SELECTOR = '.query-text, .user-query-bubble-with-background, .query-content';
 	const ATTACHMENT_CHIP_SELECTOR = 'uploader-file-preview, file-preview, [data-test-id*="file-preview"], [data-test-id*="attachment"], .file-preview-container, .attachment-preview, .xap-file-preview';
 	// Never fall back to a bare `button` selector — attachment chips often place a preview button before remove.
 	const REMOVE_ATTACHMENT_SELECTOR = 'button[aria-label*="Remove" i], button[aria-label*="Delete" i], button[aria-label*="Close" i], button[aria-label*="Cancel" i], button[data-test-id*="remove" i], button[data-test-id*="delete" i], button[aria-label*="\u79fb\u9664"], button[aria-label*="\u5220\u9664"], button[aria-label*="\u5173\u95ed"], button[aria-label*="\u53d6\u6d88"]';
-	const OVERLAY_MENU_SELECTOR = 'gem-menu[data-visible="true"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"], [role="listbox"]:not([hidden])';
+	const OVERLAY_MENU_SELECTOR = 'gem-menu[data-visible="true"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"], [role="listbox"]:not([hidden]), .gc-snippets__panel:not(.gc-hidden)';
 
 	const formatCompactChars = (n) => {
 		const num = Number(n) || 0;
@@ -135,23 +129,6 @@
 		return false;
 	};
 
-	const mutationTouchesUserTurn = (mutations) => {
-		const sel = GC.DOM?.USER_TURN;
-		if (!sel || !Array.isArray(mutations)) return false;
-		for (const m of mutations) {
-			const lists = [m?.addedNodes, m?.removedNodes];
-			for (const list of lists) {
-				if (!list) continue;
-				for (const node of list) {
-					if (!node || node.nodeType !== 1) continue;
-					if (node.classList?.contains?.('gc-query-toggle') || node.classList?.contains?.('gc-toast')) continue;
-					if (node.matches?.(sel) || node.querySelector?.(sel)) return true;
-				}
-			}
-		}
-		return false;
-	};
-
 	class OrbitEnhancements {
 		constructor({ onDraftChange, onEnablePasteAsFile } = {}) {
 			this._onDraftChange = typeof onDraftChange === 'function' ? onDraftChange : null;
@@ -159,8 +136,7 @@
 			this._settings = {
 				pasteAsFileThreshold: GC.normalizePasteThreshold ? GC.normalizePasteThreshold(GC.SETTINGS_DEFAULTS?.pasteAsFileThreshold) : 0,
 				swapEnterToSend: false,
-				wideMode: 'off',
-				collapseLongMessages: false
+				wideMode: 'off'
 			};
 			this._pastePrompted = false;
 			this._shiftPasteBypassUntil = 0;
@@ -169,8 +145,6 @@
 			this._syntheticEnterGuard = false;
 			this._toastEl = null;
 			this._toastTimer = null;
-			this._collapseTimer = null;
-			this._collapseObserver = null;
 			this._started = false;
 		}
 
@@ -195,19 +169,6 @@
 					if (items?.[GC.PASTE_PROMPTED_KEY] === true) this._pastePrompted = true;
 				}).catch(() => {});
 			}
-
-			if (typeof MutationObserver === 'function' && document.body) {
-				try {
-					this._collapseObserver = new MutationObserver((mutations) => {
-						if (this._settings.collapseLongMessages && mutationTouchesUserTurn(mutations)) {
-							this._scheduleCollapseSync();
-						}
-					});
-					this._collapseObserver.observe(document.body, { childList: true, subtree: true });
-				} catch {
-					// Ignore observer errors in minimal test harnesses.
-				}
-			}
 		}
 
 		applySettings(raw) {
@@ -215,20 +176,14 @@
 			this._settings = {
 				pasteAsFileThreshold: GC.normalizePasteThreshold ? GC.normalizePasteThreshold(merged.pasteAsFileThreshold) : 0,
 				swapEnterToSend: merged.swapEnterToSend === true,
-				wideMode: GC.normalizeWideMode ? GC.normalizeWideMode(merged.wideMode) : 'off',
-				collapseLongMessages: merged.collapseLongMessages === true
+				wideMode: GC.normalizeWideMode ? GC.normalizeWideMode(merged.wideMode) : 'off'
 			};
 			this._applyWideMode();
-			this.syncCollapsibleQueries();
 		}
 
-		refreshLocale() {
-			this.syncCollapsibleQueries();
-		}
+		refreshLocale() {}
 
-		tick() {
-			if (this._settings.collapseLongMessages) this.syncCollapsibleQueries();
-		}
+		tick() {}
 
 		_applyWideMode() {
 			const root = document.documentElement;
@@ -394,6 +349,8 @@
 			attachPromise
 				.then((res) => {
 					if (res?.attached) {
+						const exactTokens = GC.conversation?.countDraftTokens?.(text) || 0;
+						if (exactTokens > 0) GC.conversation?.recordPastedFileTokens?.(filename, exactTokens);
 						this._showPasteToast({
 							message: tr('pasteToastConverted', 'Converted {chars} chars to {file}', {
 								chars: formatCompactChars(text.length),
@@ -401,6 +358,7 @@
 							}),
 							primaryLabel: tr('pasteToastUndo', 'Paste as text'),
 							onPrimary: () => {
+								GC.conversation?.removePastedFileTokens?.(filename);
 								removeAttachedChipByName(filename);
 								insertTextIntoComposer(editor, text);
 								this._onDraftChange?.();
@@ -474,89 +432,6 @@
 			document.body.append(toast);
 			this._toastEl = toast;
 			this._toastTimer = setTimeout(() => this._hidePasteToast(), ttlMs);
-		}
-
-		_scheduleCollapseSync() {
-			clearTimeout(this._collapseTimer);
-			this._collapseTimer = setTimeout(() => {
-				this._collapseTimer = null;
-				this.syncCollapsibleQueries();
-			}, COLLAPSE_DEBOUNCE_MS);
-		}
-
-		syncCollapsibleQueries() {
-			if (typeof document.querySelectorAll !== 'function') return;
-			const queries = Array.from(document.querySelectorAll(GC.DOM.USER_TURN));
-			if (!this._settings.collapseLongMessages) {
-				for (const q of queries) this._teardownCollapsible(q);
-				return;
-			}
-			for (const q of queries) this._syncSingleQuery(q);
-		}
-
-		_teardownCollapsible(queryEl) {
-			if (!queryEl) return;
-			const body = queryEl.querySelector?.('.gc-query-collapsible') || queryEl;
-			body.classList?.remove('gc-query-collapsible', 'gc-query-collapsed');
-			if (body.dataset) {
-				delete body.dataset.gcQueryExpanded;
-				delete body.dataset.gcQueryChars;
-			}
-			const toggle = queryEl.querySelector?.('.gc-query-toggle');
-			toggle?.remove?.();
-		}
-
-		_syncSingleQuery(queryEl) {
-			if (!queryEl) return;
-			const body = (typeof queryEl.querySelector === 'function' && queryEl.querySelector(QUERY_BODY_SELECTOR)) || queryEl;
-			const toggleExisting = queryEl.querySelector?.('.gc-query-toggle') || null;
-			const rawText = String(body.innerText || body.textContent || '').trim();
-			const toggleText = toggleExisting ? String(toggleExisting.textContent || '') : '';
-			const cleanText = toggleText && rawText.endsWith(toggleText)
-				? rawText.slice(0, rawText.length - toggleText.length).trim()
-				: rawText;
-			const chars = cleanText.length;
-			const lines = cleanText ? cleanText.split(/\r?\n/).length : 0;
-			const scrollH = typeof body.scrollHeight === 'number' ? body.scrollHeight : 0;
-			const isLong = chars >= COLLAPSE_MIN_CHARS && (lines >= COLLAPSE_MIN_LINES || scrollH >= COLLAPSE_MIN_HEIGHT_PX || chars >= COLLAPSE_AUTO_CHARS);
-
-			if (!isLong) {
-				this._teardownCollapsible(queryEl);
-				return;
-			}
-
-			body.classList?.add('gc-query-collapsible');
-			if (body.dataset) body.dataset.gcQueryChars = String(chars);
-			const expanded = body.dataset?.gcQueryExpanded === 'true';
-			body.classList?.toggle('gc-query-collapsed', !expanded);
-
-			let btn = toggleExisting;
-			if (!btn && typeof document.createElement === 'function') {
-				btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = 'gc-query-toggle';
-				btn.addEventListener('click', (ev) => {
-					ev.stopPropagation?.();
-					const nextExpanded = body.dataset?.gcQueryExpanded !== 'true';
-					if (body.dataset) body.dataset.gcQueryExpanded = String(nextExpanded);
-					body.classList?.toggle('gc-query-collapsed', !nextExpanded);
-					const latestChars = Number(body.dataset?.gcQueryChars) || chars;
-					this._updateToggleLabel(btn, nextExpanded, latestChars);
-				});
-				if (body !== queryEl && typeof body.after === 'function' && body.parentElement) {
-					body.after(btn);
-				} else {
-					queryEl.append(btn);
-				}
-			}
-			if (btn) this._updateToggleLabel(btn, expanded, chars);
-		}
-
-		_updateToggleLabel(btn, expanded, chars) {
-			btn.setAttribute('aria-expanded', String(expanded));
-			btn.textContent = expanded
-				? tr('queryCollapse', 'Collapse')
-				: tr('queryExpand', 'Show full message ({chars})', { chars: formatCompactChars(chars) });
 		}
 	}
 

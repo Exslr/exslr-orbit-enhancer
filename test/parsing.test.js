@@ -259,4 +259,58 @@ section('conversation: mergeTurns');
 	t('turns without id are preserved without colliding', withAnon.length === 3 && withAnon[0] === anon1 && withAnon[2] === anon2);
 }
 
+section('weighted context estimation, 60% attention redline & dock thresholds');
+{
+	t('IMAGE_TOKEN_ESTIMATE updated to 1000 and rich/text file weights defined',
+		GC.IMAGE_TOKEN_ESTIMATE === 1000 &&
+		GC.RICH_DOC_TOKEN_ESTIMATE === 12000 &&
+		GC.TEXT_FILE_TOKEN_ESTIMATE === 4000);
+	t('contextLevel applies 60% optimal attention redline (<45 cyan, 45-59.9 caution, >=60 warn)',
+		GC.contextLevel(0) === '' &&
+		GC.contextLevel(44.9) === '' &&
+		GC.contextLevel(45) === 'caution' &&
+		GC.contextLevel(59.9) === 'caution' &&
+		GC.contextLevel(60) === 'warn' &&
+		GC.contextLevel(95) === 'warn');
+	t('dockUsageLevel applies anti-anxiety thresholds (<70 calm, 70-84 caution, >=85 warn)',
+		GC.dockUsageLevel(0) === '' &&
+		GC.dockUsageLevel(69.9) === '' &&
+		GC.dockUsageLevel(70) === 'caution' &&
+		GC.dockUsageLevel(84.9) === 'caution' &&
+		GC.dockUsageLevel(85) === 'warn');
+
+	GC.conversation.recordPastedFileTokens('pasted-text-120000.txt', 2345);
+	const weightedSample = [{
+		id: 'wt_1',
+		prompt: 'analyze these',
+		reply: 'sure thing',
+		thinking: 'carefully inspecting all files',
+		docs: [],
+		files: [
+			{ name: 'shot.png', mime: 'image/png' },
+			{ name: 'deck.pdf', mime: 'application/pdf' },
+			{ name: 'notes.md', mime: 'text/markdown' },
+			{ name: 'pasted-text-120000.txt', mime: 'text/plain' }
+		],
+		model: '3.1 Pro'
+	}];
+	const wm = GC.conversation.computeMetrics(weightedSample);
+	t('classifies images, rich docs, text files, and smart-pasted exact .txt separately',
+		wm.attachments.imageCount === 1 &&
+		wm.attachments.richDocCount === 1 &&
+		wm.attachments.textFileCount === 1 &&
+		wm.attachments.pastedExactCount === 1 &&
+		wm.breakdown.imageEstimatedTokens === 1000 &&
+		wm.breakdown.richDocEstimatedTokens === 12000 &&
+		wm.breakdown.textFileEstimatedTokens === 4000 &&
+		wm.breakdown.pastedFileExactTokens === 2345,
+		JSON.stringify(wm.breakdown));
+	t('weightedTotalTokens includes visible text + attachments + system/turn framing + hidden reasoning',
+		wm.breakdown.systemOverheadTokens === GC.SYSTEM_BASE_TOKEN_ESTIMATE + GC.TURN_OVERHEAD_TOKEN_ESTIMATE &&
+		wm.breakdown.reasoningEstimatedTokens > 0 &&
+		wm.weightedTotalTokens === wm.totalTokens + wm.breakdown.hiddenOverheadTokens,
+		`${wm.weightedTotalTokens} vs ${wm.totalTokens} + ${wm.breakdown.hiddenOverheadTokens}`);
+	GC.conversation.removePastedFileTokens('pasted-text-120000.txt');
+}
+
 process.exit(report('parsing'));

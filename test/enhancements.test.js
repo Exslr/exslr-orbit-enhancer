@@ -307,36 +307,35 @@ function makeEnhancementsEnv({ bridgeAttach, initialSettings } = {}) {
 		t('off clears data-gc-wide', !ctx.document.documentElement.dataset.gcWide);
 	}
 
-	section('collapsible long user query bubbles');
+	section('collapseLongMessages removed & smart-paste exact token recording');
 	{
 		const { ctx, enh } = makeEnhancementsEnv();
-		const shortTurn = new El('user-query').answers('user-query', '[data-test-id="user-query"]');
-		const shortBody = new El('div').answers('.query-text');
-		shortBody.textContent = 'Short question';
-		shortTurn.append(shortBody);
+		t('collapseLongMessages is no longer in SETTINGS_DEFAULTS',
+			!Object.prototype.hasOwnProperty.call(ctx.GeminiCounter.SETTINGS_DEFAULTS, 'collapseLongMessages'));
 
-		const longTurn = new El('user-query').answers('user-query', '[data-test-id="user-query"]');
-		const longBody = new El('div').answers('.query-text');
-		longBody.textContent = Array.from({ length: 14 }, (_, i) => `Line ${i + 1}: ` + 'detail '.repeat(8)).join('\n');
-		longTurn.append(longBody);
-
-		ctx.document.body.append(shortTurn, longTurn);
-
-		enh.applySettings({ collapseLongMessages: true });
-		t('short user query is not collapsed', !shortBody.classList.contains('gc-query-collapsed') && !shortTurn.querySelector('.gc-query-toggle'));
-		const toggleBtn = longTurn.querySelector('.gc-query-toggle');
-		t('long user query is collapsed with a toggle pill',
-			longBody.classList.contains('gc-query-collapsed') && Boolean(toggleBtn) && toggleBtn.getAttribute('aria-expanded') === 'false');
-
-		toggleBtn.click();
-		t('clicking toggle expands the long query and persists expanded state across syncs',
-			!longBody.classList.contains('gc-query-collapsed') && toggleBtn.getAttribute('aria-expanded') === 'true');
-		enh.syncCollapsibleQueries();
-		t('manual expanded state survives subsequent DOM syncs', !longBody.classList.contains('gc-query-collapsed'));
-
-		enh.applySettings({ collapseLongMessages: false });
-		t('disabling collapseLongMessages restores all bubbles and removes toggle buttons',
-			!longBody.classList.contains('gc-query-collapsed') && !longTurn.querySelector('.gc-query-toggle'));
+		const recorded = new Map();
+		ctx.GeminiCounter.conversation = {
+			countDraftTokens: (s) => Math.ceil(s.length / 4),
+			recordPastedFileTokens: (name, n) => recorded.set(name, n),
+			removePastedFileTokens: (name) => recorded.delete(name)
+		};
+		enh.applySettings({ pasteAsFileThreshold: 3000 });
+		const longText = 'token '.repeat(700);
+		ctx.document.fire('paste', {
+			isTrusted: true,
+			target: ctx.__editor,
+			clipboardData: { files: [], getData: () => longText },
+			preventDefault() {},
+			stopImmediatePropagation() {}
+		});
+		await flush();
+		await flush();
+		t('smart paste records exact token count for the generated .txt attachment',
+			recorded.size === 1 && [...recorded.values()][0] === Math.ceil(longText.length / 4),
+			JSON.stringify([...recorded.entries()]));
+		const undoBtn = ctx.document.body.querySelector('.gc-toast__btn');
+		undoBtn.click();
+		t('undoing smart paste clears the recorded .txt token count', recorded.size === 0);
 	}
 
 	process.exit(report('enhancements'));

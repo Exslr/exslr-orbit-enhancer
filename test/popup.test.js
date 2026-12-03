@@ -92,6 +92,15 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 					byId.wideModeGroup.append(seg);
 				}
 			}
+			// Context counting mode segmented buttons matching popup.html.
+			if (byId.contextModeGroup) {
+				for (const mode of ['weighted', 'exact']) {
+					const seg = new El('button').answers('.seg-btn');
+					seg.dataset.contextMode = mode;
+					seg.textContent = mode;
+					byId.contextModeGroup.append(seg);
+				}
+			}
 			// The parts the popup reaches by more than an id.
 			const head = byId.viewHead || new El('div').answers('.head');
 			head.answers('.head');
@@ -549,6 +558,25 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		t('Sponsor button opens GitHub Sponsors profile',
 			opened[1] === 'https://github.com/sponsors/Exslr',
 			opened[1]);
+	}
+
+	section('context estimate mode setting (weighted vs exact)');
+	{
+		const { byId, saved } = await popup({ store: twoAccounts() });
+		const group = byId.contextModeGroup;
+		const weightedBtn = group.children.find((b) => b.dataset.contextMode === 'weighted');
+		const exactBtn = group.children.find((b) => b.dataset.contextMode === 'exact');
+		t('defaults to weighted context counting mode',
+			weightedBtn.getAttribute('aria-checked') === 'true' && exactBtn.getAttribute('aria-checked') === 'false');
+		group.fire('click', { target: exactBtn });
+		await settle(5);
+		t('clicking Exact text updates aria-checked and persists contextEstimateMode="exact"',
+			exactBtn.getAttribute('aria-checked') === 'true' &&
+			weightedBtn.getAttribute('aria-checked') === 'false' &&
+			saved['gc:settings']?.contextEstimateMode === 'exact',
+			JSON.stringify(saved['gc:settings']));
+		t('collapseLongMessages switch is removed from popup HTML',
+			!byId.enhance.querySelector('input[data-key="collapseLongMessages"]'));
 	}
 
 	process.exit(report('popup'));

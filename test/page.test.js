@@ -107,7 +107,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		const chip = chipOf(dom);
 		t('the open chat is read by its id', calls.conversation[0] === '80eeb4ca73c8a8fa');
 		t('the chip sits at the top left of the chat column', dom.column.firstElementChild === chipBoxOf(dom) && !!chip);
-		t('chip shows the count', /^Token Counter: [\d,.\s]+ tokens$/.test(chip?.textContent || ''), chip?.textContent);
+		t('chip shows the weighted count with ~ prefix by default', /^Token Counter: ~?[\d,.\s]+ tokens$/.test(chip?.textContent || ''), chip?.textContent);
 		t('the usage row has no chip in it', !rowOf(dom).children.some((c) => c.classList.contains('gc-chip')));
 		chip.click();
 		const pop = GC.ui && dom.right.parentElement.parentElement.children.find((c) => c.classList.contains('gc-popover'));
@@ -119,11 +119,12 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			head?.querySelector('.gc-popover__model')?.textContent === '3.1 Pro' &&
 			head?.querySelector('.gc-popover__planBadge')?.textContent === 'Context window',
 			head?.textContent);
-		t('popover shows dynamic breakdown, thinking summary, and detected model',
-			popText.includes('Token breakdown') &&
+		t('popover splits visible exact text and weighted hidden overhead sections',
+			popText.includes('Visible text (exact)') &&
 			popText.includes('Prompts') &&
 			popText.includes('Replies') &&
-			popText.includes('Thinking summary') &&
+			popText.includes('Attachments & hidden overhead (est.)') &&
+			popText.includes('Hidden reasoning') &&
 			popText.includes('3.1 Pro \u00b7 1 turn'),
 			popText);
 		t('popover has zero hardcoded Argon or Flash-Lite rows', !popText.includes('Argon') && !popText.includes('Flash-Lite'), popText);
@@ -134,7 +135,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		const { dom } = await page({ turns: [] });
 		t('an empty chat shows no count, not "0 tokens"', !chipOf(dom));
 		t('and nothing to export', headerOf(dom).children.length === 0);
-		t('the usage still shows', shown(rowOf(dom)) && rowOf(dom).textContent.includes('Hourly: 67%'));
+		t('the usage still shows', shown(rowOf(dom)) && rowOf(dom).textContent.includes('Hourly') && rowOf(dom).textContent.includes('67%'));
 	}
 	{
 		const { dom, calls } = await page({ pathname: '/u/1/app' });
@@ -198,18 +199,56 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 	{
 		const { dom, GC } = await page();
 		const row = dom.inner.lastElementChild;
-		const text = row.textContent;
-		t('row visible with data', !row.classList.contains('gc-hidden'));
-		t('formats hourly usage with reset countdown', /Hourly: 67% \(resets in /.test(text), text);
-		t('whole percentages (23.2 reads 23)', text.includes('Weekly: 23%') && !text.includes('23.2'), text);
 		const groups = row.children.filter((c) => c.classList.contains('gc-usageGroup'));
 		const kinds = (g) => g.children.map((c) => c.className.split(' ')[0]).join(',');
-		t('both hourly and weekly capsules lead with an orbital arc dial before the label', kinds(groups[0]) === 'gc-orbitDial,gc-usageText' && kinds(groups[1]) === 'gc-orbitDial,gc-usageText', groups.map(kinds).join(' | '));
+		t('row visible with data', !row.classList.contains('gc-hidden'));
+		t('both hourly and weekly capsules render slim horizontal bars with label, bar, and meta',
+			kinds(groups[0]) === 'gc-usageLabel,gc-usageBar,gc-usageMeta' &&
+			kinds(groups[1]) === 'gc-usageLabel,gc-usageBar,gc-usageMeta',
+			groups.map(kinds).join(' | '));
+		t('below 70%, both bars keep reset countdown visible while hiding inline percentage',
+			groups[0].classList.contains('gc-usageGroup--calm') &&
+			groups[0].querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
+			!groups[0].querySelector('.gc-usageReset').classList.contains('gc-hidden') &&
+			groups[1].classList.contains('gc-usageGroup--calm') &&
+			groups[1].querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
+			!groups[1].querySelector('.gc-usageReset').classList.contains('gc-hidden') &&
+			groups[0].querySelector('.gc-usagePct').textContent === '67%' &&
+			groups[1].querySelector('.gc-usagePct').textContent === '23%',
+			`${groups[0].children[2].textContent} | ${groups[1].children[2].textContent}`);
 		t('usage source recorded', GC.main.readState().usageFrom === 'rpc');
 	}
 	{
-		const { dom } = await page({ usage: [2, []] });
-		t('no windows: the row stays hidden', !shown(rowOf(dom)));
+		// Independent anti-anxiety expansion: 76% hourly turns amber & expands % while 23% weekly hides % and keeps countdown.
+		const now = Math.floor(Date.now() / 1000);
+		const mixed = [2, [[1, 0.76, 1, [[now + 7200, 0]]], [1, 0.23, 2, [[now + 86400 * 3, 0]]]], false];
+		const { dom } = await page({ usage: mixed });
+		const groups = rowOf(dom).children.filter((c) => c.classList.contains('gc-usageGroup'));
+		t('70%–84% hourly expands percentage in amber while <70% weekly hides percentage and keeps countdown',
+			groups[0].classList.contains('gc-usageGroup--caution') &&
+			!groups[0].querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
+			groups[0].querySelector('.gc-usagePct').textContent === '76%' &&
+			!groups[0].querySelector('.gc-usageReset').classList.contains('gc-hidden') &&
+			groups[1].classList.contains('gc-usageGroup--calm') &&
+			groups[1].querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
+			!groups[1].querySelector('.gc-usageReset').classList.contains('gc-hidden'),
+			`${groups[0].className} (${groups[0].children[2].textContent}) | ${groups[1].className}`);
+	}
+	{
+		// >= 85% switches to red warn state and remains expanded.
+		const now = Math.floor(Date.now() / 1000);
+		const high = [2, [[1, 0.88, 1, [[now + 3600, 0]]], [1, 0.91, 2, [[now + 86400, 0]]]], false];
+		const { dom } = await page({ usage: high });
+		const groups = rowOf(dom).children.filter((c) => c.classList.contains('gc-usageGroup'));
+		t('>= 85% switches to red warn alert and keeps percentage & countdown expanded',
+			groups[0].classList.contains('gc-usageGroup--warn') &&
+			!groups[0].querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
+			groups[1].classList.contains('gc-usageGroup--warn') &&
+			!groups[1].querySelector('.gc-usagePct').classList.contains('gc-hidden'));
+	}
+	{
+		const { dom } = await page({ store: { 'gc:settings': { snippetLibrary: false } }, usage: [2, []] });
+		t('no windows and snippetLibrary off: the row stays hidden', !shown(rowOf(dom)));
 		t('the count still shows', !!chipOf(dom));
 	}
 	{
@@ -217,8 +256,13 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		// began at once, empty, one window length later (seen 2026-10-19).
 		const ended = [2, [[1, 0.9, 1, [[Math.floor(Date.now() / 1000) - 60, 0]]], [1, 0.4, 2, [[Math.floor(Date.now() / 1000) + 3600, 0]]]], false];
 		const { dom } = await page({ usage: ended });
-		const text = dom.inner.lastElementChild.textContent;
-		t('an ended window is shown as the next one, empty', /Hourly: 0% \(resets in 4h 59m\)/.test(text) && text.includes('Weekly: 40%'), text);
+		const groups = rowOf(dom).children.filter((c) => c.classList.contains('gc-usageGroup'));
+		t('an ended window is shown as the next one, empty',
+			groups[0].querySelector('.gc-usagePct').textContent === '0%' &&
+			groups[0].querySelector('.gc-usageReset').textContent.includes('4h 59m') &&
+			groups[0].classList.contains('gc-usageGroup--calm') &&
+			groups[1].querySelector('.gc-usagePct').textContent === '40%',
+			`${groups[0].children[2].textContent} | ${groups[1].children[2].textContent}`);
 	}
 
 	section('popup snapshot');
@@ -253,7 +297,8 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 	{
 		const store = { 'gc:usageSnapshot:1': { account: '1', updatedAt: 1, session: { utilization: 42, resets_at: later(3600e3) }, weekly: null } };
 		const { dom, GC } = await page({ store, usage: () => { throw new Error('offline'); } });
-		t('this account\u2019s stored reading shows while the live one fails', dom.inner.lastElementChild.textContent.includes('Hourly: 42%'));
+		const rowText = dom.inner.lastElementChild.textContent;
+		t('this account\u2019s stored reading shows while the live one fails', rowText.includes('Hourly') && rowText.includes('42%'), rowText);
 		t('and is marked a seed, not a reading', GC.main.readState().seeded === true);
 	}
 
@@ -362,7 +407,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		btn.click();
 		for (let i = 0; i < 10; i++) await flush();
 		t('a failed refresh says so on the button', btn.classList.contains('gc-refreshBtn--error'));
-		t('and marks the figures still shown as old', row.classList.contains('gc-usageRow--stale') && row.textContent.includes('Hourly: 67%'));
+		t('and marks the figures still shown as old', row.classList.contains('gc-usageRow--stale') && row.textContent.includes('Hourly') && row.textContent.includes('67%'));
 		ctx.GeminiCounter.bridge.requestUsage = async () => ({ data: liveUsage() });
 		await ctx.GeminiCounter.main.refreshUsage();
 		t('a good reading clears the mark', !row.classList.contains('gc-usageRow--stale'));
@@ -413,7 +458,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		ctx.GeminiCounter.bridge.requestConversation = async () => ({ turns: fixture('hello-conversation.json')[0], truncated: true });
 		ctx.GeminiCounter.main.handleReplyEnd();
 		for (let i = 0; i < 10; i++) await flush();
-		t('a truncated chat reads as at least the count', /^Token Counter: ≥ \d/.test(chipOf(dom).textContent), chipOf(dom).textContent);
+		t('a truncated chat reads as at least the count', /^Token Counter: ≥ ~?\d/.test(chipOf(dom).textContent), chipOf(dom).textContent);
 	}
 
 	section('export');
@@ -442,15 +487,17 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 	section('elapsed-time marker');
 	{
 		const { dom } = await page();
-		const marker = rowOf(dom).children[0].children[0].children[2];
-		t('a 5-hour window 4 hours from reset shows the orbital marker', marker.classList.contains('gc-orbitDial__marker') && !marker.classList.contains('gc-hidden'));
+		const sessionGroup = rowOf(dom).children.find((c) => c.classList.contains('gc-usageGroup'));
+		const marker = sessionGroup.querySelector('.gc-usageBar__marker');
+		t('a 5-hour window 4 hours from reset shows the vertical pace marker', marker.classList.contains('gc-usageBar__marker') && !marker.classList.contains('gc-hidden'));
 	}
 	{
 		// More time left than the window is long proves the nominal wrong: the marker hides, for good.
 		const now = Math.floor(Date.now() / 1000);
 		const long = [2, [[1, 0.5, 1, [[now + 6 * 3600, 0]]], [1, 0.2, 2, [[now + 3 * 86400, 0]]]], false];
 		const { dom, ctx } = await page({ usage: long });
-		const marker = rowOf(dom).children[0].children[0].children[2];
+		const sessionGroup = rowOf(dom).children.find((c) => c.classList.contains('gc-usageGroup'));
+		const marker = sessionGroup.querySelector('.gc-usageBar__marker');
 		t('a reading longer than the window hides the marker', marker.classList.contains('gc-hidden'));
 		ctx.GeminiCounter.bridge.requestUsage = async () => ({ data: liveUsage() });
 		await ctx.GeminiCounter.main.refreshUsage();
@@ -462,7 +509,10 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		const now = Date.now();
 		const soon = [2, [[1, 0.8, 1, [[Math.ceil((now + 1500) / 1000), 0]]], [1, 0.2, 2, [[Math.floor(now / 1000) + 86400, 0]]]], false];
 		const { dom, ctx, calls } = await page({ usage: soon });
-		t('shown before it ends', rowOf(dom).textContent.includes('Hourly: 80%'));
+		const sessionGroup = rowOf(dom).children.find((c) => c.classList.contains('gc-usageGroup'));
+		t('shown and expanded at 80% before it ends',
+			!sessionGroup.querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
+			sessionGroup.querySelector('.gc-usagePct').textContent === '80%');
 		// The confirming read is held open, to see what shows in the meantime.
 		ctx.GeminiCounter.bridge.requestUsage = () => { calls.usage++; return new Promise(() => {}); };
 		const before = calls.usage;
@@ -470,8 +520,35 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		await new Promise((r) => setTimeout(r, 2600));
 		ctx.GeminiCounter.main.tick();
 		for (let i = 0; i < 10; i++) await flush();
-		t('it rolls straight into the next window, empty, never "—"', /Hourly: 0% \(resets in (4h 59m|5h 0m)\)/.test(rowOf(dom).textContent), rowOf(dom).textContent);
+		t('it rolls straight into the next window, empty, never "—"',
+			sessionGroup.querySelector('.gc-usagePct').textContent === '0%' &&
+			/(4h 59m|5h 0m)/.test(sessionGroup.querySelector('.gc-usageReset').textContent) &&
+			sessionGroup.classList.contains('gc-usageGroup--calm'),
+			sessionGroup.children[2].textContent);
 		t('and usage is read to confirm it', calls.usage > before);
+	}
+
+	section('60% optimal attention redline & exact vs weighted counting mode');
+	{
+		const { ctx, dom, GC } = await page({
+			store: { 'gc:settings': { contextEstimateMode: 'exact' } },
+			build: (c) => {
+				const tier = new El('span').answers('.mavatar-tier-label');
+				tier.textContent = 'Pro';
+				c.document.body.appendChild(tier);
+			}
+		});
+		GC.main.tick();
+		const chip = chipOf(dom);
+		t('exact mode omits ~ prefix on chip', !chip.textContent.includes('~'), chip.textContent);
+		chip.click();
+		const pop = ctx.document.body.children.find((c) => c.classList.contains('gc-popover'));
+		t('240-deg arc meter renders 60% redline tick and explanation card',
+			Boolean(pop.querySelector('.gc-arcMeter__redline')) &&
+			pop.textContent.includes('60%') &&
+			pop.textContent.includes('600K') &&
+			pop.textContent.includes('not counted in Exact mode'),
+			pop.textContent);
 	}
 
 	section('dynamic model extraction (conversation & DOM picker)');
@@ -722,18 +799,21 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			const { dom, GC } = await page();
 			GC.main.tick();
 			const chip = chipOf(dom);
-			t('unknown plan keeps classic tokens format', /^Token Counter: [\d,.\s]+ tokens$/.test(chip.textContent), chip.textContent);
+			t('unknown plan keeps classic tokens format', /^Token Counter: ~?[\d,.\s]+ tokens$/.test(chip.textContent), chip.textContent);
 			t('unknown plan sets neither caution nor warn class', !chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn'));
 		}
-		// FREE (32K): normal, caution (75%+), and warn (90%+).
+		// FREE (32K): 60% attention redline -> normal (<45%), caution (45%–59.9%), warn (60%+).
 		{
-			const { ctx, dom, GC } = await page({ build: (c) => addPlan(c, null) });
+			const { ctx, dom, GC } = await page({
+				store: { 'gc:settings': { contextEstimateMode: 'exact' } },
+				build: (c) => addPlan(c, null)
+			});
 			GC.main.tick();
 			const chip = chipOf(dom);
 			t('FREE plan formats chip against 32K window', /\/ 32K \(/.test(chip.textContent), chip.textContent);
 			t('low usage on FREE has no caution/warn class', !chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn'));
 
-			// Simulate ~78% of 32K (25,000 tokens -> 12,500 prompt + 12,500 reply).
+			// Simulate 50% of 32K (16,000 tokens -> 8,000 prompt + 8,000 reply): inside 45%–59.9% caution zone.
 			const origCount = ctx.GPTTokenizer_o200k_base.countTokens;
 			const base = fixture('hello-conversation.json')[0];
 			const makeSizedTurn = (id) => {
@@ -742,23 +822,23 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 				return copy;
 			};
 			try {
-				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 12500 : 0);
+				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 8000 : 0);
 				ctx.GeminiCounter.bridge.requestConversation = async () => ({ turns: [makeSizedTurn('r_caution')] });
 				await GC.main.handleReplyEnd();
 				for (let i = 0; i < 5; i++) await flush();
-				t('75%+ usage applies gc-chip--caution and shows percentage',
+				t('45%–59.9% usage applies gc-chip--caution and shows compact K notation >= 10K',
 					chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn') &&
-					chip.textContent.includes(`${(25000).toLocaleString()} / 32K (78%)`),
+					chip.textContent.includes('16K / 32K (50%)'),
 					chip.textContent);
 
-				// Simulate ~94% of 32K (30,000 tokens -> 15,000 prompt + 15,000 reply).
-				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 15000 : 0);
+				// Simulate ~63% of 32K (20,000 tokens -> 10,000 prompt + 10,000 reply): crosses 60% attention redline.
+				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 10000 : 0);
 				ctx.GeminiCounter.bridge.requestConversation = async () => ({ turns: [makeSizedTurn('r_warn')] });
 				await GC.main.handleReplyEnd();
 				for (let i = 0; i < 5; i++) await flush();
-				t('90%+ usage applies gc-chip--warn',
+				t('60%+ usage crosses attention redline and applies gc-chip--warn',
 					chip.classList.contains('gc-chip--warn') && !chip.classList.contains('gc-chip--caution') &&
-					chip.textContent.includes(`${(30000).toLocaleString()} / 32K (94%)`),
+					chip.textContent.includes('20K / 32K (63%)'),
 					chip.textContent);
 			} finally {
 				ctx.GPTTokenizer_o200k_base.countTokens = origCount;
@@ -1550,26 +1630,64 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		});
 		const rail = ctx.document.querySelector('.gc-outline');
 		const card = ctx.document.querySelector('.gc-outline__card');
+		const loader = ctx.document.querySelector('.gc-outline__loader');
 		let dots = rail.querySelectorAll('.gc-outline__dot');
-		t('long chat renders only dots for DOM-mounted turns (10 instead of 100)', dots.length === 10, String(dots.length));
-		t('viewport at newest turn highlights the last dot (100 of 100)', dots[9].classList.contains('gc-outline__dot--active'));
+		t('long chat renders full 1..100 history nodes (90 unmounted + 10 mounted)',
+			dots.length === 100 &&
+			dots[0].classList.contains('gc-outline__dot--unmounted') &&
+			!dots[90].classList.contains('gc-outline__dot--unmounted') &&
+			!dots[99].classList.contains('gc-outline__dot--unmounted'),
+			`len=${dots.length}`);
+		t('viewport at newest turn highlights the last dot (100 of 100)', dots[99].classList.contains('gc-outline__dot--active'));
 
 		dots[0].fire('mouseenter');
-		const firstCount = card.querySelector('.gc-outline__count')?.textContent || '';
-		const firstPrompt = card.querySelector('.gc-outline__prompt')?.textContent || '';
-		dots[9].fire('mouseenter');
+		const earliestCount = card.querySelector('.gc-outline__count')?.textContent || '';
+		const earliestPrompt = card.querySelector('.gc-outline__prompt')?.textContent || '';
+		const earliestHint = card.querySelector('.gc-outline__hint')?.textContent || '';
+		dots[90].fire('mouseenter');
+		const firstMountedCount = card.querySelector('.gc-outline__count')?.textContent || '';
+		dots[99].fire('mouseenter');
 		const lastCount = card.querySelector('.gc-outline__count')?.textContent || '';
 		const lastPrompt = card.querySelector('.gc-outline__prompt')?.textContent || '';
-		t('hover previews show true global positions (91 of 100 and 100 of 100)',
-			firstCount === '91 of 100' && firstPrompt === 'Long conversation question number 91' &&
+		t('hover previews work across unmounted earliest turn and mounted latest turns',
+			earliestCount === '1 of 100' && earliestPrompt === 'Long conversation question number 1' &&
+			earliestHint.includes('click to load') &&
+			firstMountedCount === '91 of 100' &&
 			lastCount === '100 of 100' && lastPrompt === 'Long conversation question number 100',
-			`${firstCount} (${firstPrompt}) | ${lastCount} (${lastPrompt})`);
+			`${earliestCount} (${earliestHint}) | ${firstMountedCount} | ${lastCount}`);
 
-		// Clicking topmost loaded dot (91 of 100, globalIndex=90 > 0) scrolls turn 91 AND nudges scroller to top=0.
-		dots[0].click();
+		// Clicking topmost loaded dot (91 of 100, index=90) scrolls turn 91 AND nudges scroller to top=0.
+		dots[90].click();
 		t('clicking topmost loaded dot scrolls turn 91 into view and nudges scroll container to top=0',
 			initialDomEls[0]._scrollIntoViewCount === 1 && scrollerScrolledTo?.top === 0,
 			JSON.stringify(scrollerScrolledTo));
+
+		// Clicking an unmounted turn (e.g. turn 1 via top button) starts cancellable upward lazy-load state machine.
+		const topBtn = rail.querySelector('.gc-outline__topBtn');
+		topBtn.click();
+		// Already pinned at top=0 from previous click, so nudge steps down briefly then returns to 0 after 60ms.
+		await new Promise((r) => setTimeout(r, 90));
+		t('clicking jump-to-top button on unmounted first turn opens progress capsule loader and nudges scroller back to top=0',
+			!loader.classList.contains('gc-hidden') && scrollerScrolledTo?.top === 0 && loader.textContent.includes('(10/100)'),
+			`${loader.textContent} | ${JSON.stringify(scrollerScrolledTo)}`);
+
+		// Simulate Gemini scroll-anchoring raising scrollTop from 0 to 2400 when prepending a batch:
+		// must NOT falsely cancel the upward loader!
+		scroller.scrollTop = 2400;
+		scroller.fire('scroll');
+		t('browser scroll-anchoring (scrollTop jump during prepend) does NOT cancel upward lazy-load',
+			!loader.classList.contains('gc-hidden'));
+
+		// Genuine user downward wheel cancels immediately.
+		ctx.document.fire('wheel', { deltaY: 120 });
+		t('user downward wheel cancels upward lazy-load immediately', loader.classList.contains('gc-hidden'));
+
+		// Clicking Cancel button also stops upward lazy-load cleanly.
+		dots[0].click();
+		t('clicking unmounted turn dot opens progress capsule loader', !loader.classList.contains('gc-hidden'));
+		loader.querySelector('.gc-outline__loaderCancel').click();
+		t('clicking Cancel stops upward lazy-load and hides loader capsule',
+			loader.classList.contains('gc-hidden'));
 
 		// Simulate Gemini lazy-loading 10 older turns (81..90) above turns 91..100.
 		for (let num = 90; num >= 81; num--) {
@@ -1577,17 +1695,90 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		}
 		GC.main.tick();
 		dots = rail.querySelectorAll('.gc-outline__dot');
-		dots[0].fire('mouseenter');
-		const prependedCount = card.querySelector('.gc-outline__count')?.textContent || '';
-		const prependedPrompt = card.querySelector('.gc-outline__prompt')?.textContent || '';
-		dots[19].fire('mouseenter');
-		const tailCountAfter = card.querySelector('.gc-outline__count')?.textContent || '';
-		t('when Gemini prepends 10 older turns, rail expands automatically to 20 dots (81..100 of 100)',
-			dots.length === 20 &&
-			prependedCount === '81 of 100' &&
-			prependedPrompt === 'Long conversation question number 81' &&
-			tailCountAfter === '100 of 100',
-			`len=${dots.length}, first=${prependedCount} (${prependedPrompt}), last=${tailCountAfter}`);
+		t('when Gemini prepends 10 older turns, nodes 81..90 upgrade from unmounted to mounted',
+			dots.length === 100 &&
+			dots[79].classList.contains('gc-outline__dot--unmounted') &&
+			!dots[80].classList.contains('gc-outline__dot--unmounted') &&
+			!dots[99].classList.contains('gc-outline__dot--unmounted'));
+	}
+	{
+		// Widescreen bottom-highlight fix + empty trailing placeholder filtering + scroll-to-bottom button & Answer now avoidance.
+		const base = fixture('hello-conversation.json')[0][0];
+		const makeTurn = (num) => {
+			const copy = JSON.parse(JSON.stringify(base));
+			copy[0][1] = `r_btm_${num}`;
+			copy[2][0][0] = `Turn ${num}`;
+			copy[3][0][0][1] = [`Short answer ${num}`];
+			return copy;
+		};
+		const scroller = new El('div');
+		scroller.scrollHeight = 2000;
+		scroller.clientHeight = 900;
+		// Scrolled all the way to the bottom (distBottom = 0 <= 24), while turn 2's top sits at 520px (> 38% of 900 = 342px).
+		scroller.scrollTop = 1100;
+		let jumpedBottom = null;
+		scroller.scrollTo = (opts) => { jumpedBottom = opts; scroller.scrollTop = opts?.top ?? 0; };
+
+		const t1 = new El('div').answers('.conversation-container');
+		t1.className = 'conversation-container';
+		t1.setAttribute('id', 'r_btm_1');
+		t1._rect = { top: -200, left: 0, right: 1000, bottom: 500, width: 1000, height: 700 };
+		t1.textContent = 'Turn 1';
+
+		const t2 = new El('div').answers('.conversation-container');
+		t2.className = 'conversation-container';
+		t2.setAttribute('id', 'r_btm_2');
+		t2._rect = { top: 520, left: 0, right: 1000, bottom: 720, width: 1000, height: 200 };
+		t2.textContent = 'Turn 2';
+
+		// Trailing empty placeholder container Gemini occasionally appends.
+		const emptyPlaceholder = new El('div').answers('.conversation-container');
+		emptyPlaceholder.className = 'conversation-container';
+		emptyPlaceholder._rect = { top: 740, left: 0, right: 1000, bottom: 740, width: 1000, height: 0 };
+
+		const { ctx, dom, GC } = await page({
+			turns: [makeTurn(2), makeTurn(1)],
+			build: (c, d) => {
+				d.area._rect = { top: 810, left: 200, right: 1000, bottom: 890, width: 800, height: 80 };
+				scroller.append(t1, t2, emptyPlaceholder);
+				c.document.body.appendChild(scroller);
+			}
+		});
+		const rail = ctx.document.querySelector('.gc-outline');
+		const dots = rail.querySelectorAll('.gc-outline__dot');
+		const bottomBtn = ctx.document.querySelector('.gc-scrollBottom');
+		t('widescreen scrolled to bottom locks active highlight on final turn and ignores empty placeholder',
+			dots.length === 2 && dots[1].classList.contains('gc-outline__dot--active'),
+			`dots=${dots.length}, active0=${dots[0]?.classList.contains('gc-outline__dot--active')}, active1=${dots[1]?.classList.contains('gc-outline__dot--active')}`);
+		t('scroll-to-bottom button stays hidden when already at the bottom', bottomBtn.classList.contains('gc-hidden'));
+
+		// Scroll up so distBottom = 700 > 180 -> button appears centered above composer.
+		scroller.scrollTop = 400;
+		GC.main.tick();
+		t('scroll-to-bottom button fades in when scrolled > 180px above bottom',
+			!bottomBtn.classList.contains('gc-hidden') &&
+			bottomBtn.classList.contains('gc-scrollBottom--visible') &&
+			bottomBtn.style.left === '600px',
+			`hidden=${bottomBtn.classList.contains('gc-hidden')}, left=${bottomBtn.style.left}`);
+
+		// Native "Answer now" capsule appears above composer -> Orbit's button auto-hides to yield.
+		const answerNow = new El('button').answers('button');
+		answerNow.textContent = 'Answer now';
+		answerNow._rect = { top: 760, left: 540, right: 660, bottom: 794, width: 120, height: 34 };
+		ctx.document.body.appendChild(answerNow);
+		GC.main.tick();
+		t('scroll-to-bottom button yields automatically when native "Answer now" capsule is visible',
+			bottomBtn.classList.contains('gc-hidden'));
+
+		// Native capsule disappears -> button reappears and clicking smoothly scrolls to bottom.
+		answerNow.remove();
+		GC.main.tick();
+		t('scroll-to-bottom button returns once native capsule disappears', !bottomBtn.classList.contains('gc-hidden'));
+		bottomBtn.click();
+		t('clicking scroll-to-bottom button smoothly scrolls container to bottom',
+			jumpedBottom?.top === 2000 && jumpedBottom?.behavior === 'smooth',
+			JSON.stringify(jumpedBottom));
+		void dom;
 	}
 	{
 		// Disabling chatOutline: false hides the rail even with >= 2 turns.
@@ -1627,10 +1818,9 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		const card = ctx.document.querySelector('.gc-outline__card');
 		rail.querySelectorAll('.gc-outline__dot')[0].fire('mouseenter');
 		t('auto-detects Chinese from Gemini <html lang="zh-CN"> for usage dock, popover, and outline',
-			rowText.includes('5小时:') &&
-			rowText.includes('本周:') &&
-			rowText.includes('后重置') &&
-			pop.textContent.includes('Token 明细') &&
+			rowText.includes('5小时') &&
+			rowText.includes('本周') &&
+			pop.textContent.includes('可见文本（精确）') &&
 			card.querySelector('.gc-outline__count')?.textContent === '第 1 / 2 轮',
 			`${rowText} | ${card.querySelector('.gc-outline__count')?.textContent}`);
 	}
@@ -1642,7 +1832,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		});
 		GC.main.tick();
 		t('manual language="en" overrides Gemini zh-CN page language',
-			rowOf(dom).textContent.includes('Hourly:') && rowOf(dom).textContent.includes('Weekly:'),
+			rowOf(dom).textContent.includes('Hourly') && rowOf(dom).textContent.includes('Weekly'),
 			rowOf(dom).textContent);
 	}
 

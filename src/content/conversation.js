@@ -76,6 +76,76 @@
 	const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|svg)$/i;
 	const isImageFile = (f) => IMAGE_MIME.test(f?.mime || '') || IMAGE_EXT.test(f?.name || '');
 
+	const RICH_DOC_MIME = /(?:^application\/pdf$|officedocument|msword|ms-excel|ms-powerpoint|opendocument|application\/rtf|application\/epub)/i;
+	const RICH_DOC_EXT = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|epub)$/i;
+	const isRichDocFile = (f) => RICH_DOC_MIME.test(f?.mime || '') || RICH_DOC_EXT.test(f?.name || '');
+
+	const MAX_PASTED_TOKEN_RECORDS = 100;
+	const pastedFileTokens = new Map();
+
+	function persistPastedFileTokens() {
+		const storage = GC.getStorage?.();
+		const key = GC.PASTED_TOKENS_KEY;
+		if (!storage || !key) return;
+		const obj = {};
+		for (const [name, tokens] of pastedFileTokens.entries()) obj[name] = tokens;
+		try {
+			Promise.resolve(storage.set({ [key]: obj })).catch(() => {});
+		} catch {
+			// Ignore storage write errors.
+		}
+	}
+
+	function recordPastedFileTokens(filename, tokens) {
+		const name = typeof filename === 'string' ? filename.trim() : '';
+		const count = typeof tokens === 'number' && Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : 0;
+		if (!name || !count) return;
+		if (pastedFileTokens.has(name)) pastedFileTokens.delete(name);
+		pastedFileTokens.set(name, count);
+		while (pastedFileTokens.size > MAX_PASTED_TOKEN_RECORDS) {
+			const oldest = pastedFileTokens.keys().next().value;
+			if (oldest === undefined) break;
+			pastedFileTokens.delete(oldest);
+		}
+		turnTokenCache.clear();
+		persistPastedFileTokens();
+	}
+
+	function removePastedFileTokens(filename) {
+		const name = typeof filename === 'string' ? filename.trim() : '';
+		if (!name || !pastedFileTokens.has(name)) return;
+		pastedFileTokens.delete(name);
+		turnTokenCache.clear();
+		persistPastedFileTokens();
+	}
+
+	function getPastedFileTokens(filename) {
+		const name = typeof filename === 'string' ? filename.trim() : '';
+		return name && pastedFileTokens.has(name) ? pastedFileTokens.get(name) : 0;
+	}
+
+	async function loadPastedFileTokens() {
+		const key = GC.PASTED_TOKENS_KEY;
+		if (!key || typeof GC.storageGet !== 'function') return;
+		const stored = (await GC.storageGet(key))?.[key];
+		if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return;
+		let changed = false;
+		for (const [name, val] of Object.entries(stored)) {
+			const clean = typeof name === 'string' ? name.trim() : '';
+			const count = typeof val === 'number' && Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+			if (clean && count && !pastedFileTokens.has(clean)) {
+				pastedFileTokens.set(clean, count);
+				changed = true;
+			}
+		}
+		while (pastedFileTokens.size > MAX_PASTED_TOKEN_RECORDS) {
+			const oldest = pastedFileTokens.keys().next().value;
+			if (oldest === undefined) break;
+			pastedFileTokens.delete(oldest);
+		}
+		if (changed) turnTokenCache.clear();
+	}
+
 	// Text that merely mentions a special token ("<|endoftext|>", common in chats
 	// about models) is counted as text; by default the tokenizer throws on it, and
 	// the whole message counted 0.
@@ -145,13 +215,39 @@
 		const thinkingTokens = countTokens(thinking);
 
 		let imageCount = 0;
-		let otherFileCount = 0;
+		let richDocCount = 0;
+		let textFileCount = 0;
+		let pastedExactCount = 0;
+		let pastedExactTokens = 0;
 		for (const f of files) {
-			if (isImageFile(f)) imageCount++;
-			else otherFileCount++;
+			if (isImageFile(f)) {
+				imageCount++;
+				continue;
+			}
+			const exact = getPastedFileTokens(f?.name);
+			if (exact > 0) {
+				pastedExactCount++;
+				pastedExactTokens += exact;
+			} else if (isRichDocFile(f)) {
+				richDocCount++;
+			} else {
+				textFileCount++;
+			}
 		}
+		const otherFileCount = richDocCount + textFileCount + pastedExactCount;
 
-		const measured = { promptTokens, replyTokens, docsTokens, thinkingTokens, imageCount, otherFileCount };
+		const measured = {
+			promptTokens,
+			replyTokens,
+			docsTokens,
+			thinkingTokens,
+			imageCount,
+			richDocCount,
+			textFileCount,
+			pastedExactCount,
+			pastedExactTokens,
+			otherFileCount
+		};
 		if (key && globalThis.GPTTokenizer_o200k_base?.countTokens) {
 			if (turnTokenCache.size >= MAX_TURN_CACHE) {
 				turnTokenCache.delete(turnTokenCache.keys().next().value);
@@ -162,12 +258,12 @@
 	}
 
 	/**
-	 * What the model reads back on the next turn, as far as the page lets us see it:
-	 * every prompt, every reply, and the documents replies made. Thinking is left out
-	 * of `totalTokens` (it is a summary, and not sent back), as are uploaded files and
-	 * images (their content never reaches the page) and Gemini's own system prompt and
-	 * tools. Thinking tokens and attachment counts/estimates are reported separately
-	 * in `breakdown` and `attachments`.
+	 * What the model reads back on the next turn:
+	 * - `totalTokens` is the exact local o200k_base count of visible text (prompts,
+	 *   replies, and Canvas/Deep Research documents).
+	 * - `weightedTotalTokens` adds estimated overhead for images, PDFs/rich docs,
+	 *   plain-text files (or exact recorded counts for Orbit smart-pasted .txt files),
+	 *   system/turn framing, and hidden reasoning when thinking summaries are present.
 	 */
 	function computeMetrics(turns) {
 		const list = Array.isArray(turns) ? turns : [];
@@ -176,9 +272,17 @@
 		let docsTokens = 0;
 		let thinkingTokens = 0;
 		let imageCount = 0;
+		let richDocCount = 0;
+		let textFileCount = 0;
+		let pastedExactCount = 0;
+		let pastedFileExactTokens = 0;
 		let otherFileCount = 0;
+		let reasoningEstimatedTokens = 0;
 		let latestModel = '';
 		const modelCounts = new Map();
+
+		const thinkingMul = typeof GC.THINKING_OVERHEAD_MULTIPLIER === 'number' ? GC.THINKING_OVERHEAD_MULTIPLIER : 2.5;
+		const thinkingCap = typeof GC.THINKING_OVERHEAD_TURN_CAP === 'number' ? GC.THINKING_OVERHEAD_TURN_CAP : 16000;
 
 		for (const t of list) {
 			if (!t || typeof t !== 'object') continue;
@@ -188,7 +292,15 @@
 			docsTokens += m.docsTokens;
 			thinkingTokens += m.thinkingTokens;
 			imageCount += m.imageCount;
+			richDocCount += m.richDocCount;
+			textFileCount += m.textFileCount;
+			pastedExactCount += m.pastedExactCount;
+			pastedFileExactTokens += m.pastedExactTokens;
 			otherFileCount += m.otherFileCount;
+
+			if (m.thinkingTokens > 0) {
+				reasoningEstimatedTokens += Math.min(Math.round(m.thinkingTokens * thinkingMul), thinkingCap);
+			}
 
 			const model = typeof t.model === 'string' ? t.model.trim() : '';
 			if (model) {
@@ -200,21 +312,42 @@
 		}
 
 		const totalTokens = promptTokens + replyTokens + docsTokens;
-		const imageEstimatedTokens = imageCount * (GC.IMAGE_TOKEN_ESTIMATE || 258);
+		const imageEstimatedTokens = imageCount * (GC.IMAGE_TOKEN_ESTIMATE || 1000);
+		const richDocEstimatedTokens = richDocCount * (GC.RICH_DOC_TOKEN_ESTIMATE || 12000);
+		const textFileEstimatedTokens = textFileCount * (GC.TEXT_FILE_TOKEN_ESTIMATE || 4000);
+		const systemOverheadTokens = list.length > 0
+			? (GC.SYSTEM_BASE_TOKEN_ESTIMATE || 2000) + list.length * (GC.TURN_OVERHEAD_TOKEN_ESTIMATE || 120)
+			: 0;
+		const attachmentsEstimatedTokens = imageEstimatedTokens + richDocEstimatedTokens + textFileEstimatedTokens + pastedFileExactTokens;
+		const hiddenOverheadTokens = list.length > 0
+			? attachmentsEstimatedTokens + systemOverheadTokens + reasoningEstimatedTokens
+			: 0;
+		const weightedTotalTokens = list.length > 0 ? totalTokens + hiddenOverheadTokens : 0;
 		const models = Array.from(modelCounts, ([name, count]) => ({ name, turns: count })).reverse();
 
 		return {
 			totalTokens,
+			weightedTotalTokens,
 			turns: list.length,
 			breakdown: {
 				promptTokens,
 				replyTokens,
 				docsTokens,
 				thinkingTokens,
-				imageEstimatedTokens
+				imageEstimatedTokens,
+				richDocEstimatedTokens,
+				textFileEstimatedTokens,
+				pastedFileExactTokens,
+				attachmentsEstimatedTokens,
+				systemOverheadTokens,
+				reasoningEstimatedTokens,
+				hiddenOverheadTokens
 			},
 			attachments: {
 				imageCount,
+				richDocCount,
+				textFileCount,
+				pastedExactCount,
 				otherFileCount,
 				totalFiles: imageCount + otherFileCount
 			},
@@ -270,5 +403,15 @@
 		return out;
 	}
 
-	GC.conversation = { parseConversation, computeMetrics, cleanReply, countDraftTokens, mergeTurns };
+	GC.conversation = {
+		parseConversation,
+		computeMetrics,
+		cleanReply,
+		countDraftTokens,
+		mergeTurns,
+		recordPastedFileTokens,
+		removePastedFileTokens,
+		getPastedFileTokens,
+		loadPastedFileTokens
+	};
 })();
