@@ -4,7 +4,7 @@
     "description": "扩展显示名称"
   },
   "extDescription": {
-    "message": "为 Google Gemini 打造的纯本地增强工具：实时上下文与额度监控、长对话目录、默认模型切换、宽屏阅读与超长粘贴转附件。",
+    "message": "专为 Google Gemini 打造的效率增强扩展：侧边栏文件夹、/ 提示词库、长对话时间线、额度与上下文监控、默认模型自动切换及输入阅读增强。",
     "description": "扩展管理页与商店展示简介"
   }
 }

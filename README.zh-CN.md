@@ -4,7 +4,7 @@
 
 # Exslr Orbit - Gemini 增强助手
 
-**专为 Google Gemini 打造的开源浏览器增强套件：加权实时上下文 Token 计数与 60% 注意力红线、右侧时间线导航栏、防焦虑额度底栏、本地侧边栏文件夹、提示词库与输入体验增强——100% 本地运行，MIT 开源。**
+**专为 Google Gemini 打造的纯本地增强扩展：侧边栏文件夹、`/` 提示词库、实时上下文与额度监控、右侧时间线导航栏与输入增强——数据绝不外传，MIT 开源。**
 
 <p>
   <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://orbit.exslr.com">官方网站</a> · <a href="#-使用指南">使用指南</a> · <a href="./PRIVACY.md">隐私声明</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues">问题反馈</a>
@@ -41,7 +41,7 @@
 
 <br />
 
-<img src="./docs/assets/orbit-demo-zh.gif" alt="Exslr Orbit 功能演示：轨道座舱、上下文计、节点大纲、额度弧环与增强套件" width="880" />
+<img src="./docs/assets/orbit-demo-zh.gif" alt="Exslr Orbit 功能演示：控制台、上下文计数、侧边栏文件夹与提示词库、右侧时间线导航栏与增强设置" width="880" />
 
 </div>
 
@@ -49,20 +49,20 @@
 
 ## ✨ 核心特性
 
-Google Gemini 具备超长上下文窗口与强大的深度推理能力，但网页端本身隐藏了剩余配额、每次新对话都需要重复切换模型，也缺少长对话大纲跳转与重度输入交互增强。
+Google Gemini 网页版平时用起来有几个绕不开的痛点：看不到还剩多少额度、新开对话总要重新切模型、长对话翻历史费劲，聊多了也没有顺手的文件夹和提示词库。
 
-**Exslr Orbit** 为 `gemini.google.com` 注入原生质感的轨道控制台——**零后端服务器、零遥测上传、最小权限原则（仅声明 `storage` 权限）**。
+**Exslr Orbit** 把这些高频功能直接做进了 `gemini.google.com` 页面里——**纯本地运行、不上传任何数据、不接第三方服务器、仅申请 `storage` 权限**。
 
-| 功能模块 | 解决的痛点与核心能力 |
+| 功能模块 | 实用能力一览 |
 | :--- | :--- |
-| **轨道座舱弹窗（Cockpit）** | 三标签控制台（`仪表盘` · `增强` · `设置`），直观展示 5 小时与每周配额圆环、本地重置倒计时、多账号切换（`/u/0`、`/u/1` 等）以及首页直达宽屏阅读宽度切换。 |
-| **加权上下文与 Token 计** | 内置本地 `o200k_base` 分词器，支持**加权估算 / 仅可见文本**双模式与 **60% 最佳注意力红线**提醒；精确记录智能粘贴 `.txt` 词元，`10K` 以下精确显示、`10K+` 紧凑缩写。 |
-| **右侧时间线导航栏** | 完整 `1..N` 轮次节点覆盖，支持 `↑` 直达第 1 轮（自动向上懒加载并可随时中断）、底部居中毛玻璃回到底部按钮，以及一键本地导出 Markdown / 纯文本。 |
-| **防焦虑额度底栏** | 输入框下方极简水平进度条，重置倒计时常驻可见，百分比分级显隐（`<70%` 隐藏保持专注、`70%–84%` 琥珀提醒、`≥85%` 红色预警）。 |
-| **侧边栏本地文件夹** | 原生视觉风格挂载在 `Notebooks` 与 `全部` 之间，支持拖拽归档、`⋮` 批量归档弹窗（自动向下加载历史列表）、置顶/重命名、优先无刷新 SPA 跳转、已删对话轻提示，以及原生删除对话时自动同步移除。 |
-| **提示词库（`/` 快捷唤起）** | 额度底栏左侧胶囊或空输入框键入 `/` 即开，支持标签筛选、`{{}}` / `{{提示}}` 光标定位，以及「置顶最优先 → 当前文件夹关联提示词紧随其后」的智能排序。 |
-| **零闪烁默认模型与思考切换** | 新建对话时静默切回你偏好的默认模型与思考深度（`关闭` / `低` / `中` / `高`）；点击 `扫描` 自动同步当前账号下的实时模型列表。 |
-| **输入增强与本地 JSON 备份** | 超长粘贴自动转 `.txt` 附件、反转 `Enter` / `Ctrl+Enter` 发送（完整保护中文输入法选词）、宽屏阅读模式（`标准 / 宽屏 / 铺满`）以及单文件本地 JSON 导出与恢复。 |
+| **控制台弹窗（仪表盘 · 增强 · 设置）** | 一眼查看 5 小时和每周已用额度与重置倒计时，支持多账号独立记录（`/u/0`、`/u/1` 等），首页可直接切换阅读宽度。 |
+| **实时上下文与 Token 计数** | 内置本地 `o200k_base` 分词器，支持**加权估算 / 仅可见文本**双模式，精确记录智能粘贴的 `.txt` 词元，自动匹配套餐上限。 |
+| **侧边栏本地文件夹** | 直接挂在左侧 `Notebooks` 与 `全部` 之间，支持拖拽归档、`⋮` 批量归档、置顶/重命名、点击无刷新直达，原生删对话时也会自动同步移除。 |
+| **提示词库（`/` 快捷唤起）** | 点击底栏左侧「提示词」或在空输入框敲 `/` 即可呼出，支持 `#标签` 筛选、`{{}}` / `{{提示}}` 光标定位，打开文件夹内的对话时自动把关联模板排在置顶下方。 |
+| **右侧时间线导航栏** | 完整标出 `1..N` 每一轮对话，支持悬停预览、`↑` 一键直达第 1 轮、底部居中 `↓` 回底，以及一键本地导出 Markdown / 纯文本。 |
+| **页面内额度进度条** | 输入框下方精简展示 5 小时与每周额度进度条和重置倒计时，不用反复点开弹窗。 |
+| **默认模型与思考深度自动切换** | 新开对话时后台静默切回你常用的模型和思考深度（`关闭` / `低` / `中` / `高`），点一下「扫描」就能同步账号最新可用模型。 |
+| **输入增强与本地 JSON 备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（兼容中文输入法）、宽屏阅读（`标准 / 宽屏 / 铺满`），以及单文件本地 JSON 备份与恢复。 |
 
 ---
 
@@ -73,17 +73,17 @@ Google Gemini 具备超长上下文窗口与强大的深度推理能力，但网
 
 <br />
 
-| 01 · 轨道座舱与默认模型 | 02 · 实时上下文与 Token 计 |
+| 01 · 控制台与默认模型切换 | 02 · 实时上下文与 Token 计数 |
 | :---: | :---: |
-| <img src="./docs/assets/zh/01-cockpit.png" alt="轨道座舱" width="420" /> | <img src="./docs/assets/zh/02-context-meter.png" alt="实时上下文与 Token 计" width="420" /> |
+| <img src="./docs/assets/zh/01-cockpit.png" alt="控制台与默认模型切换" width="420" /> | <img src="./docs/assets/zh/02-context-meter.png" alt="实时上下文与 Token 计数" width="420" /> |
 
-| 03 · 右侧节点悬浮大纲 | 04 · 页面内额度轨道弧环 |
+| 03 · 侧边栏文件夹与提示词库 | 04 · 右侧时间线导航栏与额度底栏 |
 | :---: | :---: |
-| <img src="./docs/assets/zh/03-dot-rail-outline.png" alt="节点悬浮大纲" width="420" /> | <img src="./docs/assets/zh/04-usage-arc-dock.png" alt="额度轨道弧环" width="420" /> |
+| <img src="./docs/assets/zh/03-folders-prompts.png" alt="侧边栏文件夹与提示词库" width="420" /> | <img src="./docs/assets/zh/04-chat-timeline.png" alt="右侧时间线导航栏与额度底栏" width="420" /> |
 
 <div align="center">
-  <strong>05 · 增强套件与偏好设置</strong><br /><br />
-  <img src="./docs/assets/zh/05-enhancements.png" alt="增强套件与设置" width="620" />
+  <strong>05 · 输入增强、本地 JSON 备份与零外传隐私</strong><br /><br />
+  <img src="./docs/assets/zh/05-enhancements-privacy.png" alt="输入增强与本地 JSON 备份" width="620" />
 </div>
 
 </details>
@@ -97,8 +97,8 @@ Google Gemini 具备超长上下文窗口与强大的深度推理能力，但网
 1. 前往 [Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb)、[Microsoft Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) 或 [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) 安装 **Exslr Orbit**（同样兼容 Brave、Arc、Opera、Vivaldi 等 Chromium 浏览器）。
 2. 将浏览器右上角的 **Exslr Orbit** 图标固定（Pin）到工具栏，方便随时查看额度与切换增强选项。
 3. 打开 [`https://gemini.google.com`](https://gemini.google.com)，插件会自动就绪：
-   - **Token 上下文计** 与 **额度弧环** 会自然融入工作区；
-   - 对话轮次增加后，页面右侧会出现 **节点大纲导轨**；
+   - 左上角显示 **Token 上下文计数**，输入框下方显示 **提示词库入口与额度进度条**，左侧栏挂出 **本地文件夹**；
+   - 对话轮次多起来后，页面右侧会出现 **右侧时间线导航栏**；
    - 点击工具栏图标即可打开三标签控制台（`仪表盘` · `增强` · `设置`）。
 
 ### 2. 仪表盘：配额追踪与多账号管理

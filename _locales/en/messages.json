@@ -4,7 +4,7 @@
     "description": "Extension display name"
   },
   "extDescription": {
-    "message": "Unofficial Gemini enhancer: token & context meter, chat outline, usage arcs, default model switch, paste-to-txt & widescreen.",
+    "message": "Productivity enhancer for Google Gemini: folders, / prompt library, chat timeline, usage & context tracker, and default model.",
     "description": "Extension short description shown in browser extension managers and stores"
   }
 }

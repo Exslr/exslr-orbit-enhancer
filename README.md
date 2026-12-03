@@ -4,7 +4,7 @@
 
 # Exslr Orbit - Enhancer for Gemini
 
-**Precision cockpit, live weighted token & context meter, Chat Timeline, sidebar folders, prompt library, and composer enhancements for Google Gemini — 100% local, MIT open-source.**
+**Precision cockpit, sidebar folders, `/` prompt library, live token & context meter, Chat Timeline, and composer enhancements for Google Gemini — 100% local, MIT open-source.**
 
 <p>
   <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues">Issues</a>
@@ -41,7 +41,7 @@
 
 <br />
 
-<img src="./docs/assets/orbit-demo.gif" alt="Exslr Orbit live walkthrough: Cockpit, Context Meter, Dot-Rail Outline, Usage Arcs, and Enhancements" width="880" />
+<img src="./docs/assets/orbit-demo.gif" alt="Exslr Orbit live walkthrough: Cockpit, Context Meter, Sidebar Folders & Prompt Library, Chat Timeline, and Enhancements" width="880" />
 
 </div>
 
@@ -56,11 +56,11 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 | Module | What It Gives You |
 | :--- | :--- |
 | **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with 5-hour & weekly usage rings, reset countdowns, multi-account switching (`/u/0`, `/u/1`, …), and quick Reading Width control. |
-| **Weighted Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, a **60% Optimal Attention Redline** indicator, exact smart-pasted `.txt` token tracking, and clean `<10K` exact / `10K+` compact chip formatting. |
-| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with jump-to-first-turn (`↑`) upward lazy-loading, a centered frosted scroll-to-bottom (`↓`) pill, and one-click local Markdown / Plain Text export. |
-| **Anti-Anxiety Usage Dock** | Slim horizontal 5-hour & weekly progress bars below the composer with permanently visible reset countdowns and progressive disclosure (`<70%` calm, `70%–84%` amber, `>=85%` red). |
+| **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, exact smart-pasted `.txt` tracking, live draft count, and model-aware window ceiling (`Free 32K`, `Plus 128K`, `Pro 1M`, `Ultra 1M`). |
 | **Sidebar Local Folders** | Native-aligned local folders mounted between Gemini's `Notebooks` and `All` — drag-and-drop archiving, `⋮` Batch Archive modal, zero-refresh SPA chat opening, deleted-chat toast, and auto-sync removal when you delete a chat natively. |
 | **Prompt Library (`/`)** | Quick-insert reusable prompt templates via the left dock pill or typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
+| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with jump-to-first-turn (`↑`), centered frosted scroll-to-bottom (`↓`), and one-click local Markdown / Plain Text export. |
+| **On-Page Usage Dock** | Compact horizontal 5-hour & weekly progress bars with reset countdowns right below the composer. |
 | **Zero-Flash Model & Thinking Switcher** | Automatically selects your preferred default model and thinking level (`Off`, `Low`, `Medium`, `High`) on new chats, with one-click `Scan` model detection. |
 | **Composer & Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), and single-file local JSON backup & restore. |
 
@@ -77,13 +77,13 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 | :---: | :---: |
 | <img src="./docs/assets/en/01-cockpit.png" alt="Orbital Cockpit" width="420" /> | <img src="./docs/assets/en/02-context-meter.png" alt="Context Meter" width="420" /> |
 
-| 03 · Dot-Rail Floating Outline | 04 · On-Page Usage Arc Dock |
+| 03 · Sidebar Folders & Prompt Library | 04 · Chat Timeline & Usage Dock |
 | :---: | :---: |
-| <img src="./docs/assets/en/03-dot-rail-outline.png" alt="Dot-Rail Outline" width="420" /> | <img src="./docs/assets/en/04-usage-arc-dock.png" alt="Usage Arc Dock" width="420" /> |
+| <img src="./docs/assets/en/03-folders-prompts.png" alt="Sidebar Folders and Prompt Library" width="420" /> | <img src="./docs/assets/en/04-chat-timeline.png" alt="Chat Timeline and Usage Dock" width="420" /> |
 
 <div align="center">
-  <strong>05 · Enhancements Suite & Settings</strong><br /><br />
-  <img src="./docs/assets/en/05-enhancements.png" alt="Enhancements Suite" width="620" />
+  <strong>05 · Enhancements, Local JSON Backup & Zero Telemetry</strong><br /><br />
+  <img src="./docs/assets/en/05-enhancements-privacy.png" alt="Enhancements and Local Backup" width="620" />
 </div>
 
 </details>
@@ -97,8 +97,8 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 1. Install **Exslr Orbit** from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) (also works on Brave, Arc, Opera, and Vivaldi).
 2. Pin the **Exslr Orbit** icon to your browser toolbar for one-click access.
 3. Open [`https://gemini.google.com`](https://gemini.google.com). Orbit activates automatically:
-   - The **Token & Context Meter** and **Usage Arc Dock** appear cleanly around your workspace.
-   - The **Dot-Rail Outline** appears along the right edge as your conversation grows.
+   - The **Token & Context Meter**, **Sidebar Local Folders**, **Prompt Library**, and **Usage Dock** appear cleanly inside Gemini.
+   - The **Chat Timeline** appears along the right edge as your conversation grows.
    - Click the toolbar icon to open the **3-tab Cockpit** (`Cockpit` · `Enhance` · `Settings`).
 
 ### 2. Cockpit: Usage Tracking & Multi-Account Sync
