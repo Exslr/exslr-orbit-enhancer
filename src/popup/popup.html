@@ -194,6 +194,19 @@
 				</div>
 			</section>
 
+			<div class="glass-card enhance-card">
+				<div class="dock-card__head">
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="wideModeEyebrow">Reading width</span>
+					<span class="dock-card__note" data-i18n="wideModeNote">Chat column</span>
+				</div>
+				<div class="segmented segmented--3" id="wideModeGroup" role="radiogroup" aria-label="Reading width" data-i18n-aria="wideModeEyebrow">
+					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-wide="off" data-i18n="wideOff">Standard</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-wide="wide" data-i18n="wideWide">Wide</button>
+					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-wide="full" data-i18n="wideFull">Max</button>
+				</div>
+				<p class="enhance-hint" data-i18n="wideModeHint">Wider reading canvas for wide tables and long code blocks.</p>
+			</div>
+
 			<div class="support-nudge" id="supportNudge" hidden>
 				<span class="support-nudge__text" data-i18n="nudgeText">Enjoying Exslr Orbit?</span>
 				<div class="support-nudge__actions">
@@ -203,11 +216,66 @@
 				</div>
 			</div>
 
+			<div class="cockpit-star-row">
+				<button type="button" class="support-btn support-btn--sponsor cockpit-star-btn" id="starGithubBtn">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+						<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+					</svg>
+					<span data-i18n="btnStarGithub">Star on GitHub</span>
+				</button>
+			</div>
+
 			<p class="status" id="stamp" role="status" aria-live="polite"></p>
 		</section>
 
-		<!-- ENHANCE VIEW: Smart Paste-to-.txt, Send Shortcut Swap & Widescreen -->
+		<!-- ENHANCE VIEW: Composer & Workflow, Smart Paste-to-.txt, and Chat Workspace -->
 		<section id="enhance" class="panel-view" hidden>
+			<div class="settings-group">
+				<span class="settings-eyebrow" data-i18n="composerEnhanceEyebrow">Composer &amp; reading</span>
+				<div class="glass-card settings-card">
+					<label class="opt opt--row">
+						<input type="checkbox" role="switch" data-key="swapEnterToSend" />
+						<span class="opt__ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+								<path d="M9 10l-5 5 5 5" />
+								<path d="M20 4v7a4 4 0 0 1-4 4H4" />
+							</svg>
+						</span>
+						<span class="opt__text">
+							<span class="opt__title" data-i18n="optSwapEnterTitle">Swap Enter to send</span>
+							<span class="opt__desc" id="swapEnterDesc">Enter for newline &middot; Ctrl+Enter to send</span>
+						</span>
+						<span class="sw"></span>
+					</label>
+					<label class="opt opt--row">
+						<input type="checkbox" role="switch" data-key="snippetLibrary" />
+						<span class="opt__ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+								<path d="M12 3l2 5.2L19.2 10 14 12l-2 5.2L10 12 4.8 10 10 8.2z" />
+							</svg>
+						</span>
+						<span class="opt__text">
+							<span class="opt__title" data-i18n="optSnippetsTitle">Template library</span>
+							<span class="opt__desc" data-i18n="optSnippetsDesc">Bottom pill &amp; / quick palette</span>
+						</span>
+						<span class="sw"></span>
+					</label>
+					<label class="opt opt--row">
+						<input type="checkbox" role="switch" data-key="localFolders" />
+						<span class="opt__ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+								<path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4.1l2 2.2h6.9a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+							</svg>
+						</span>
+						<span class="opt__text">
+							<span class="opt__title" data-i18n="optFoldersTitle">Sidebar folders</span>
+							<span class="opt__desc" data-i18n="optFoldersDesc">Local folders between Notebooks &amp; All</span>
+						</span>
+						<span class="sw"></span>
+					</label>
+				</div>
+			</div>
+
 			<div class="glass-card enhance-card">
 				<div class="dock-card__head">
 					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="pasteFileEyebrow">Smart paste to .txt</span>
@@ -226,39 +294,6 @@
 				</p>
 			</div>
 
-			<div class="settings-group">
-				<span class="settings-eyebrow" data-i18n="composerEnhanceEyebrow">Composer &amp; reading</span>
-				<div class="glass-card settings-card">
-					<label class="opt opt--row">
-						<input type="checkbox" role="switch" data-key="swapEnterToSend" />
-						<span class="opt__ico" aria-hidden="true">
-							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-								<path d="M9 10l-5 5 5 5" />
-								<path d="M20 4v7a4 4 0 0 1-4 4H4" />
-							</svg>
-						</span>
-						<span class="opt__text">
-							<span class="opt__title" data-i18n="optSwapEnterTitle">Swap Enter to send</span>
-							<span class="opt__desc" id="swapEnterDesc">Enter for newline &middot; Ctrl+Enter to send</span>
-						</span>
-						<span class="sw"></span>
-					</label>
-				</div>
-			</div>
-
-			<div class="glass-card enhance-card">
-				<div class="dock-card__head">
-					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="wideModeEyebrow">Reading width</span>
-					<span class="dock-card__note" data-i18n="wideModeNote">Chat column</span>
-				</div>
-				<div class="segmented segmented--3" id="wideModeGroup" role="radiogroup" aria-label="Reading width" data-i18n-aria="wideModeEyebrow">
-					<button type="button" class="seg-btn" role="radio" aria-checked="true" data-wide="off" data-i18n="wideOff">Standard</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-wide="wide" data-i18n="wideWide">Wide</button>
-					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-wide="full" data-i18n="wideFull">Max</button>
-				</div>
-				<p class="enhance-hint" data-i18n="wideModeHint">Wider reading canvas for wide tables and long code blocks.</p>
-			</div>
-
 			<div class="glass-card guide-card">
 				<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="shortcutsGuideEyebrow">Quick guide</span>
 				<div class="guide-list">
@@ -272,10 +307,7 @@
 					</div>
 				</div>
 			</div>
-		</section>
 
-		<!-- SETTINGS VIEW: Workspace, Context Mode, Usage Dock, Appearance, Language & Support -->
-		<section id="settings" class="panel-view" hidden>
 			<div class="settings-group">
 				<span class="settings-eyebrow" data-i18n="chatWorkspaceEyebrow">Chat workspace</span>
 				<div class="glass-card settings-card">
@@ -339,7 +371,10 @@
 				</div>
 				<p class="enhance-hint" data-i18n="contextModeHint">Weighted adds local estimates for attachments, framing, and hidden reasoning.</p>
 			</div>
+		</section>
 
+		<!-- SETTINGS VIEW: Usage Dock, Appearance, Language, Local JSON Backup & Support -->
+		<section id="settings" class="panel-view" hidden>
 			<div class="glass-card dock-card">
 				<div class="dock-card__head">
 					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="usageDockEyebrow">Usage dock</span>
@@ -401,6 +436,34 @@
 					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-lang="en" data-i18n="langEnglish">English</button>
 					<button type="button" class="seg-btn" role="radio" aria-checked="false" data-lang="zh" data-i18n="langChinese">中文</button>
 				</div>
+			</div>
+
+			<div class="glass-card backup-card">
+				<div class="dock-card__head">
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="backupEyebrow">Local backup</span>
+					<span class="dock-card__note" data-i18n="backupNote">Single JSON file</span>
+				</div>
+				<p class="support-card__desc" data-i18n="backupDesc">Export or restore settings, folders, and saved templates locally. Nothing leaves your browser.</p>
+				<div class="support-actions">
+					<button type="button" class="support-btn" id="backupExportBtn">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+							<path d="M12 4v11" />
+							<path d="M7.5 10.5L12 15l4.5-4.5" />
+							<path d="M5 19h14" />
+						</svg>
+						<span data-i18n="backupExportBtn">Export JSON</span>
+					</button>
+					<button type="button" class="support-btn" id="backupImportBtn">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+							<path d="M12 15V4" />
+							<path d="M7.5 8.5L12 4l4.5 4.5" />
+							<path d="M5 19h14" />
+						</svg>
+						<span data-i18n="backupImportBtn">Import JSON</span>
+					</button>
+				</div>
+				<input type="file" id="backupFileInput" accept=".json,application/json" hidden />
+				<p class="backup-status" id="backupStatus" role="status" aria-live="polite" hidden></p>
 			</div>
 
 			<div class="glass-card support-card">

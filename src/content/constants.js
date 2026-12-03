@@ -42,7 +42,12 @@
 		// The account chip at the bottom of the sidebar. A paid plan adds a tier label
 		// ("Pro"); a free account has the chip and no label.
 		ACCOUNT_INFO: '.mavatar-user-info',
-		TIER_LABEL: '.mavatar-tier-label'
+		TIER_LABEL: '.mavatar-tier-label',
+		// Left sidebar structure (verified on Gemini 2026 DOM):
+		// bard-sidenav.sidenav-open > ... > infinite-scroller > expandable-section[data-test-id="chats-expandable-section"]
+		SIDE_NAV: 'bard-sidenav, side-navigation-content, .sidenav-with-history-container',
+		CHATS_SECTION: 'expandable-section[data-test-id="chats-expandable-section"]',
+		SIDE_NAV_SCROLLER: 'div[data-test-id="overflow-container"] infinite-scroller, .sidenav-with-history-container infinite-scroller'
 	});
 
 	// Context window sizes by Gemini plan (Google's limits page).
@@ -92,6 +97,11 @@
 	GC.MODEL_SCAN_KEY = 'gc:modelScan';
 	GC.PASTE_PROMPTED_KEY = 'gc:pastePrompted';
 	GC.PASTED_TOKENS_KEY = 'gc:pastedFileTokens';
+	GC.FOLDERS_KEY = 'gc:folders';
+	GC.SNIPPETS_KEY = 'gc:snippets';
+	GC.BACKUP_SCHEMA = 'exslr-orbit-backup';
+	GC.BACKUP_VERSION = 1;
+	GC.BACKUP_MAX_BYTES = 2 * 1024 * 1024;
 	GC.SUPPORT_NUDGE_KEY = 'gc:supportNudge';
 	GC.SUPPORT_NUDGE_DAYS = 7;
 	GC.DIAG_KEY = 'gc:diag';
@@ -439,11 +449,159 @@
 	/** Normalize context counting mode to 'weighted' (default) or 'exact'. */
 	GC.normalizeContextEstimateMode = (raw) => (raw === 'exact' ? 'exact' : 'weighted');
 
+	const CHAT_ID_RE = /^[0-9a-f]{8,64}$/;
+	const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+	const RELATIVE_CHAT_PATH_RE = /^\/(?:u\/\d{1,2}\/)?(?:app|gem\/[a-zA-Z0-9_-]{1,64})\/[0-9a-f]{8,64}$/;
+
+	/** Sanitize local folders store (`gc:folders`) — metadata and chat ID/title mappings only, never message bodies. */
+	GC.sanitizeFoldersStore = (raw) => {
+		const out = { collapsedSection: false, showAll: false, folders: [] };
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+		out.collapsedSection = raw.collapsedSection === true;
+		out.showAll = raw.showAll === true;
+		const list = Array.isArray(raw.folders) ? raw.folders : [];
+		const seenFolders = new Set();
+		for (const item of list) {
+			if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+			const id = typeof item.id === 'string' && SAFE_ID_RE.test(item.id.trim()) ? item.id.trim() : '';
+			const name = typeof item.name === 'string' ? item.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+			if (!id || !name || seenFolders.has(id)) continue;
+			seenFolders.add(id);
+			const chats = [];
+			const seenChats = new Set();
+			for (const entry of Array.isArray(item.chats) ? item.chats : []) {
+				if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+				const cid = typeof entry.id === 'string' && CHAT_ID_RE.test(entry.id.trim()) ? entry.id.trim() : '';
+				if (!cid || seenChats.has(cid)) continue;
+				seenChats.add(cid);
+				const title = typeof entry.title === 'string' ? entry.title.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+				const rawHref = typeof entry.href === 'string' ? entry.href.trim() : '';
+				const href = RELATIVE_CHAT_PATH_RE.test(rawHref) ? rawHref : `/app/${cid}`;
+				const addedAt = typeof entry.addedAt === 'number' && Number.isFinite(entry.addedAt) ? entry.addedAt : 0;
+				chats.push({ id: cid, title: title || 'Untitled chat', href, addedAt });
+				if (chats.length >= 200) break;
+			}
+			out.folders.push({
+				id,
+				name,
+				pinned: item.pinned === true,
+				expanded: item.expanded === true,
+				createdAt: typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) ? item.createdAt : 0,
+				chats
+			});
+			if (out.folders.length >= 80) break;
+		}
+		return out;
+	};
+
+	/** Sanitize local snippets store (`gc:snippets`). */
+	GC.sanitizeSnippetsStore = (raw) => {
+		const out = { items: [] };
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+		const list = Array.isArray(raw.items) ? raw.items : [];
+		const seen = new Set();
+		for (const item of list) {
+			if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+			const id = typeof item.id === 'string' && SAFE_ID_RE.test(item.id.trim()) ? item.id.trim() : '';
+			const title = typeof item.title === 'string' ? item.title.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+			const body = typeof item.body === 'string' ? item.body.slice(0, 16000) : '';
+			if (!id || !title || !body.trim() || seen.has(id)) continue;
+			seen.add(id);
+			const tags = [];
+			const seenTags = new Set();
+			for (const rawTag of Array.isArray(item.tags) ? item.tags : []) {
+				const tag = typeof rawTag === 'string' ? rawTag.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+				const key = tag.toLowerCase();
+				if (!tag || seenTags.has(key)) continue;
+				seenTags.add(key);
+				tags.push(tag);
+				if (tags.length >= 8) break;
+			}
+			const folderId = typeof item.folderId === 'string' && SAFE_ID_RE.test(item.folderId.trim()) ? item.folderId.trim() : '';
+			out.items.push({
+				id,
+				title,
+				body,
+				tags,
+				pinned: item.pinned === true,
+				folderId,
+				updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : 0
+			});
+			if (out.items.length >= 200) break;
+		}
+		return out;
+	};
+
+	/** Sanitize a settings object against GC.SETTINGS_DEFAULTS whitelist. */
+	GC.sanitizeSettings = (raw) => {
+		const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+		const def = GC.SETTINGS_DEFAULTS;
+		const bool = (k) => (typeof src[k] === 'boolean' ? src[k] : def[k]);
+		const defaultModel = typeof src.defaultModel === 'string' ? src.defaultModel.replace(/\s+/g, ' ').trim().slice(0, 48) : '';
+		const parsedThinking = typeof src.defaultThinkingLevel === 'string' && GC.parseThinkingLevel
+			? (GC.parseThinkingLevel(src.defaultThinkingLevel)?.canonical || '')
+			: '';
+		return {
+			tokenCounter: bool('tokenCounter'),
+			chatOutline: bool('chatOutline'),
+			exportButton: bool('exportButton'),
+			localFolders: bool('localFolders'),
+			snippetLibrary: bool('snippetLibrary'),
+			sessionBar: bool('sessionBar'),
+			weeklyBar: bool('weeklyBar'),
+			usageRefresh: bool('usageRefresh'),
+			defaultModel,
+			defaultThinkingLevel: parsedThinking,
+			popupTheme: GC.normalizePopupTheme(src.popupTheme),
+			language: GC.normalizeLanguage(src.language),
+			pasteAsFileThreshold: GC.normalizePasteThreshold(src.pasteAsFileThreshold),
+			swapEnterToSend: bool('swapEnterToSend'),
+			wideMode: GC.normalizeWideMode(src.wideMode),
+			contextEstimateMode: GC.normalizeContextEstimateMode(src.contextEstimateMode)
+		};
+	};
+
+	/** Validate and sanitize a local JSON backup payload before restoring into storage. */
+	GC.validateBackupPayload = (text) => {
+		if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'empty' };
+		const byteLen = typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : text.length * 2;
+		if (byteLen > GC.BACKUP_MAX_BYTES) return { ok: false, error: 'too_large' };
+		let parsed;
+		try {
+			parsed = JSON.parse(text);
+		} catch {
+			return { ok: false, error: 'invalid_json' };
+		}
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'invalid_schema' };
+		if (parsed.schema !== GC.BACKUP_SCHEMA || parsed.version !== GC.BACKUP_VERSION) {
+			return { ok: false, error: 'invalid_schema' };
+		}
+		if (parsed.settings !== undefined && (!parsed.settings || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings))) {
+			return { ok: false, error: 'invalid_schema' };
+		}
+		if (parsed.folders !== undefined && (!parsed.folders || typeof parsed.folders !== 'object' || Array.isArray(parsed.folders))) {
+			return { ok: false, error: 'invalid_schema' };
+		}
+		if (parsed.snippets !== undefined && (!parsed.snippets || typeof parsed.snippets !== 'object' || Array.isArray(parsed.snippets))) {
+			return { ok: false, error: 'invalid_schema' };
+		}
+		return {
+			ok: true,
+			data: {
+				settings: parsed.settings !== undefined ? GC.sanitizeSettings(parsed.settings) : null,
+				folders: parsed.folders !== undefined ? GC.sanitizeFoldersStore(parsed.folders) : null,
+				snippets: parsed.snippets !== undefined ? GC.sanitizeSnippetsStore(parsed.snippets) : null
+			}
+		};
+	};
+
 	// Every on-page element and preference the popup can configure.
 	GC.SETTINGS_DEFAULTS = Object.freeze({
 		tokenCounter: true,
 		chatOutline: true,
 		exportButton: false,
+		localFolders: true,
+		snippetLibrary: true,
 		sessionBar: true,
 		weeklyBar: true,
 		usageRefresh: true,

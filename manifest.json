@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "en",
   "name": "__MSG_extName__",
-  "version": "1.1.9",
+  "version": "1.2.0",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
   "optional_host_permissions": ["https://gemini.google.com/*"],
@@ -41,6 +41,8 @@
         "src/content/ui.js",
         "src/content/outline.js",
         "src/content/enhancements.js",
+        "src/content/folders.js",
+        "src/content/snippets.js",
         "src/content/main.js"
       ]
     },

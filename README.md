@@ -4,7 +4,7 @@
 
 # Exslr Orbit - Enhancer for Gemini
 
-**Precision cockpit, live token & context meter, floating outline, usage arcs, and composer enhancements for Google Gemini — 100% local, MIT open-source.**
+**Precision cockpit, live weighted token & context meter, Chat Timeline, sidebar folders, prompt library, and composer enhancements for Google Gemini — 100% local, MIT open-source.**
 
 <p>
   <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues">Issues</a>
@@ -55,12 +55,14 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 
 | Module | What It Gives You |
 | :--- | :--- |
-| **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with 5-hour & weekly usage rings, reset countdowns, and multi-account switching (`/u/0`, `/u/1`, …). |
-| **Live Token & Context Meter** | Real-time conversation token count using a locally bundled `o200k_base` BPE tokenizer, with context fill bar and model-aware window ceiling. |
-| **Dot-Rail Floating Outline** | Minimal edge dot-rail that expands into a searchable conversation outline so you can jump to any turn instantly—plus one-click local Markdown / JSON / TXT export. |
-| **Usage Arc Dock** | Unobtrusive on-page orbital gauges displaying live 5-hour and weekly quota percentages right inside Gemini. |
-| **Zero-Flash Model & Thinking Switcher** | Automatically selects your preferred default model and thinking depth on new chats, with a one-click `Scan` button to detect your account's exact model list. |
-| **Composer Enhancements** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send behavior (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), and Collapsible Long User Queries. |
+| **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with 5-hour & weekly usage rings, reset countdowns, multi-account switching (`/u/0`, `/u/1`, …), and quick Reading Width control. |
+| **Weighted Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, a **60% Optimal Attention Redline** indicator, exact smart-pasted `.txt` token tracking, and clean `<10K` exact / `10K+` compact chip formatting. |
+| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with jump-to-first-turn (`↑`) upward lazy-loading, a centered frosted scroll-to-bottom (`↓`) pill, and one-click local Markdown / Plain Text export. |
+| **Anti-Anxiety Usage Dock** | Slim horizontal 5-hour & weekly progress bars below the composer with permanently visible reset countdowns and progressive disclosure (`<70%` calm, `70%–84%` amber, `>=85%` red). |
+| **Sidebar Local Folders** | Native-aligned local folders mounted between Gemini's `Notebooks` and `All` — drag-and-drop archiving, `⋮` Batch Archive modal, zero-refresh SPA chat opening, deleted-chat toast, and auto-sync removal when you delete a chat natively. |
+| **Prompt Library (`/`)** | Quick-insert reusable prompt templates via the left dock pill or typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
+| **Zero-Flash Model & Thinking Switcher** | Automatically selects your preferred default model and thinking level (`Off`, `Low`, `Medium`, `High`) on new chats, with one-click `Scan` model detection. |
+| **Composer & Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), and single-file local JSON backup & restore. |
 
 ---
 
@@ -109,7 +111,7 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 
 1. Open any Gemini tab, click the **Exslr Orbit** toolbar icon, and look at the **Default Model** card in `Cockpit`.
 2. Click **`Scan`** — Orbit inspects Gemini's live model picker on your active tab and populates the exact model names available to your account.
-3. Pick your preferred model (or select **`Custom`** to match a specific model label) and choose a **Thinking Level** (`Auto`, `Low`, `Medium`, `High`).
+3. Pick your preferred model (or select **`Custom`** to match a specific model label) and choose a **Thinking Level** (`Off`, `Low`, `Medium`, `High`).
 4. Every new chat will quietly apply your chosen model and thinking level without visual flicker.
 
 ### 4. Composer & Reading Enhancements (`Enhance` Tab)
@@ -124,10 +126,14 @@ All enhancements can be toggled live—changes apply immediately to open Gemini 
 - **Swap `Enter` to Send**:
   - Makes `Enter` insert a newline and `Ctrl+Enter` (`⌘+Enter` on macOS) send your message—ideal for structured multi-paragraph prompts and code snippets.
   - Safely respects CJK / IME composition sessions and open autocomplete popups so pressing `Enter` to confirm characters never accidentally sends or breaks composition.
-- **Widescreen Reading Mode (`Standard` / `Wide` / `Max`)**:
-  - Widens the Gemini conversation column for wide tables, diffs, and long code blocks while preserving clean clearance for the right-edge dot-rail outline.
-- **Collapsible Long User Queries**:
-  - Automatically folds tall user message bubbles into a compact preview with a character count and one-click expand/collapse toggle, keeping long chats easy to scan.
+- **Widescreen Reading Mode (`Standard` / `Wide` / `Max`, in `Cockpit`)**:
+  - Widens the Gemini conversation column for wide tables, diffs, and long code blocks while preserving clean clearance for the right-edge Chat Timeline.
+- **Sidebar Local Folders**:
+  - Sits natively between `Notebooks` and `All`, mounting in sync with Gemini's sidebar.
+  - Drag and drop native sidebar chats onto any folder, use `⋮` → **Batch archive chats** (auto-loads older sidebar history as you scroll), pin/rename/delete folders, jump straight into chats via zero-refresh SPA navigation, and keep folders clean with automatic removal when you delete a chat natively.
+- **Prompt Library (`Prompts` pill or `/`)**:
+  - Click the `Prompts` pill next to the usage dock or type `/` in an empty composer to open the frosted palette.
+  - Supports `#tags`, live search, `{{}}` / `{{hint}}` cursor placement, pinning, and optional folder links (pinned prompts always stay on top, followed immediately by prompts linked to the current chat's folder).
 
 ### 5. Keyboard Shortcuts
 
@@ -135,13 +141,14 @@ All enhancements can be toggled live—changes apply immediately to open Gemini 
 | :--- | :--- | :--- |
 | Force inline plain-text paste once (bypass Smart Paste `.txt`) | `Ctrl` + `Shift` + `V` | `⌘` + `⌥` + `Shift` + `V` |
 | Send message when **Swap Enter** is enabled | `Ctrl` + `Enter` | `⌘` + `Enter` |
+| Open Prompt Library palette (when composer is empty) | `/` | `/` |
 | Insert newline when **Swap Enter** is enabled | `Enter` | `Enter` |
 
-### 6. Outline Navigation, Local Export & Preferences (`Settings` Tab)
+### 6. Chat Timeline, Local Export & Backup (`Settings` Tab)
 
-- **Dot-Rail Outline**: Hover over the right-edge dots to preview turn titles, click any entry to smooth-scroll directly to that turn, or use the search box to filter long conversations.
-- **Local Export**: Export the active conversation directly to **Markdown**, **JSON**, or **Plain Text**—written straight to your browser's Downloads folder, never uploaded anywhere.
-- **Settings**: Switch UI language (**English** / **简体中文**), theme (**Auto** / **Light** / **Dark**), or toggle individual on-page widgets (`Token Meter`, `Outline Rail`, `Usage Arcs`) on or off.
+- **Chat Timeline**: Hover over the right-edge dots to preview any turn (`1..N`), click to smooth-scroll directly to that turn (including cancellable upward lazy-loading for earlier turns and a `↑` jump-to-first-turn shortcut), or click the centered frosted `↓` pill to return to the bottom.
+- **Local Export**: Export the active conversation directly to **Markdown (`.md`)** or **Plain Text (`.txt`)**—written straight to your browser's Downloads folder, never uploaded anywhere.
+- **Settings & Local JSON Backup**: Switch UI language (**Auto** / **English** / **中文**), theme (**Device** / **Light** / **Dark**), context counting mode (**Weighted** / **Exact**), toggle individual widgets, and export or restore your settings, folders, and prompt templates in a single validated local JSON file (`<= 2 MiB`).
 
 ---
 
@@ -171,7 +178,7 @@ Exslr Orbit ships **zero runtime dependencies**. Dev dependencies (`eslint`) are
 git clone https://github.com/Exslr/exslr-orbit-enhancer-for-gemini.git
 cd exslr-orbit-enhancer-for-gemini
 
-# Run all 7 automated test suites (bridge, enhancements, outline, packaging, page, popup, security)
+# Run all 9 automated test suites (bridge, enhancements, packaging, page, parsing, popup, security, sponsors, workflow)
 npm test
 
 # Lint the codebase

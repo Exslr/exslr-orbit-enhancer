@@ -32,10 +32,16 @@ These keys in local extension storage, never transmitted:
   email is never put in `gc:diag` or a bug report. An account with no reading for
   30 days is deleted when the popup next opens
 - `gc:popupAccount` — which account you last picked in the popup
-- `gc:settings` — which on-page elements you have switched off and your optional
-  preferred default model name
-- `gc:knownModels` — short model display names observed in Gemini's model picker
-  so the popup Settings dropdown can list them
+- `gc:settings` — on-page widget toggles, context counting mode, reading width,
+  composer preferences, theme, language, and optional default model / thinking level
+- `gc:folders` — user-created local sidebar folders storing folder names and
+  chat ID/title/relative-path references (never message bodies)
+- `gc:snippets` — user-authored reusable prompt templates, tags, and optional
+  folder links
+- `gc:pastedFileTokens` — exact local token counts for `.txt` attachments created
+  by Smart Paste so weighted context counting stays accurate
+- `gc:knownModels` / `gc:knownThinkingLevels` — short labels observed in Gemini's
+  model picker so the popup can list them
 - `gc:diag` — Gemini's build label, the theme, which page anchors were found, your
   plan label, which of the extension's elements are showing, where the last usage
   reading came from, the account number, and the last few error messages. No
@@ -44,8 +50,9 @@ These keys in local extension storage, never transmitted:
 - `gc:pastePrompted` — a boolean recording whether the one-time Smart Paste `.txt` offer toast has been shown
 - `gc:supportNudge` — a local install timestamp (`firstSeenAt`) and dismissal flag (`dismissed`) for the one-time 7-day support reminder in the popup
 
-**No conversation content is stored.** Exports are written straight to a
-download and are never uploaded.
+**No conversation message bodies are stored.** Chat exports and local JSON
+backups (`<= 2 MiB`, schema-validated and prototype-safe sanitized before restore)
+stay strictly on your device and are never uploaded.
 
 ## Boundaries in the code
 

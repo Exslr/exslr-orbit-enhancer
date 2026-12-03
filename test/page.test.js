@@ -11,7 +11,9 @@ const CONTENT = [
 	'src/content/export.js',
 	'src/content/ui.js',
 	'src/content/outline.js',
-	'src/content/enhancements.js'
+	'src/content/enhancements.js',
+	'src/content/folders.js',
+	'src/content/snippets.js'
 ];
 
 // Where the parts end up: the export button's container in the top bar, the
@@ -206,6 +208,9 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			kinds(groups[0]) === 'gc-usageLabel,gc-usageBar,gc-usageMeta' &&
 			kinds(groups[1]) === 'gc-usageLabel,gc-usageBar,gc-usageMeta',
 			groups.map(kinds).join(' | '));
+		t('prompt library pill sits to the left of the usage bars',
+			row.children[0].classList.contains('gc-usageLeftSlot') &&
+			Boolean(row.children[0].querySelector('.gc-snippetsPill')));
 		t('below 70%, both bars keep reset countdown visible while hiding inline percentage',
 			groups[0].classList.contains('gc-usageGroup--calm') &&
 			groups[0].querySelector('.gc-usagePct').classList.contains('gc-hidden') &&
@@ -1818,6 +1823,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		const card = ctx.document.querySelector('.gc-outline__card');
 		rail.querySelectorAll('.gc-outline__dot')[0].fire('mouseenter');
 		t('auto-detects Chinese from Gemini <html lang="zh-CN"> for usage dock, popover, and outline',
+			rowText.includes('提示词') &&
 			rowText.includes('5小时') &&
 			rowText.includes('本周') &&
 			pop.textContent.includes('可见文本（精确）') &&

@@ -558,6 +558,10 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		t('Sponsor button opens GitHub Sponsors profile',
 			opened[1] === 'https://github.com/sponsors/Exslr',
 			opened[1]);
+		byId.starGithubBtn.click();
+		t('Star on GitHub button on Cockpit opens official GitHub repo',
+			opened[2] === 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini',
+			opened[2]);
 	}
 
 	section('context estimate mode setting (weighted vs exact)');
@@ -577,6 +581,52 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			JSON.stringify(saved['gc:settings']));
 		t('collapseLongMessages switch is removed from popup HTML',
 			!byId.enhance.querySelector('input[data-key="collapseLongMessages"]'));
+	}
+
+	section('local JSON backup export & validated restore');
+	{
+		const { byId, saved } = await popup({
+			store: {
+				...twoAccounts(),
+				'gc:folders': { collapsedSection: false, showAll: false, folders: [{ id: 'fld_1', name: 'Work', pinned: true, expanded: false, createdAt: 1, chats: [] }] },
+				'gc:snippets': { items: [{ id: 'snp_1', title: 'Review', body: 'Check {{code}}', tags: ['dev'], pinned: true, folderId: 'fld_1', updatedAt: 1 }] }
+			}
+		});
+		const validBackup = JSON.stringify({
+			schema: 'exslr-orbit-backup',
+			version: 1,
+			exportedAt: new Date().toISOString(),
+			settings: { tokenCounter: true, localFolders: false, snippetLibrary: true, contextEstimateMode: 'exact' },
+			folders: { collapsedSection: false, showAll: false, folders: [{ id: 'fld_2', name: 'Research', pinned: false, expanded: true, createdAt: 2, chats: [{ id: '0123456789abcdef', title: 'Paper', href: '/app/0123456789abcdef', addedAt: 2 }] }] },
+			snippets: { items: [{ id: 'snp_2', title: 'Summary', body: 'Summarize {{}}', tags: ['notes'], pinned: false, folderId: 'fld_2', updatedAt: 2 }] }
+		});
+		byId.backupFileInput.files = [{ size: validBackup.length, text: async () => validBackup }];
+		byId.backupFileInput.fire('change');
+		await settle(10);
+		t('importing valid JSON backup restores settings, folders, and snippets cleanly',
+			saved['gc:settings']?.localFolders === false &&
+			saved['gc:settings']?.contextEstimateMode === 'exact' &&
+			saved['gc:folders']?.folders?.[0]?.name === 'Research' &&
+			saved['gc:snippets']?.items?.[0]?.title === 'Summary' &&
+			byId.backupStatus.hidden === false &&
+			!byId.backupStatus.classList.contains('backup-status--error'),
+			`${byId.backupStatus.textContent} | ${JSON.stringify(saved['gc:folders'])}`);
+
+		// Oversized file (> 2 MiB) is rejected without touching storage.
+		byId.backupFileInput.files = [{ size: 3 * 1024 * 1024, text: async () => validBackup }];
+		byId.backupFileInput.fire('change');
+		await settle(5);
+		t('rejects backup files exceeding 2 MiB limit',
+			byId.backupStatus.classList.contains('backup-status--error') &&
+			byId.backupStatus.textContent.includes('2 MiB'));
+
+		// Malformed schema is rejected without overwriting restored data.
+		byId.backupFileInput.files = [{ size: 40, text: async () => '{"schema":"wrong","version":99}' }];
+		byId.backupFileInput.fire('change');
+		await settle(5);
+		t('rejects invalid backup schema without clobbering existing folders',
+			byId.backupStatus.classList.contains('backup-status--error') &&
+			saved['gc:folders']?.folders?.[0]?.name === 'Research');
 	}
 
 	process.exit(report('popup'));

@@ -4,6 +4,7 @@
 	// Shared with the content script: constants.js is loaded first by popup.html.
 	const GC = globalThis.GeminiCounter;
 	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues/new';
+	const REPO_URL = 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini';
 	const SPONSOR_URL = 'https://github.com/sponsors/Exslr';
 	const STORE_REVIEW_URLS = Object.freeze({
 		chrome: 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
@@ -1323,6 +1324,91 @@
 				showPanel(btn.dataset.tab);
 			});
 		}
+
+		// Local single-file JSON backup & restore (settings, folders, snippets).
+		const exportBtn = document.getElementById('backupExportBtn');
+		const importBtn = document.getElementById('backupImportBtn');
+		const fileInput = document.getElementById('backupFileInput');
+		const statusEl = document.getElementById('backupStatus');
+		const setBackupStatus = (msg, isError = false) => {
+			if (!statusEl) return;
+			statusEl.textContent = msg || '';
+			statusEl.hidden = !msg;
+			statusEl.classList.toggle('backup-status--error', isError);
+		};
+
+		exportBtn?.addEventListener('click', async () => {
+			try {
+				const [sItems, fItems, snItems] = await Promise.all([
+					GC.storageGet(GC.SETTINGS_KEY),
+					GC.FOLDERS_KEY ? GC.storageGet(GC.FOLDERS_KEY) : Promise.resolve(null),
+					GC.SNIPPETS_KEY ? GC.storageGet(GC.SNIPPETS_KEY) : Promise.resolve(null)
+				]);
+				const payload = {
+					schema: GC.BACKUP_SCHEMA || 'exslr-orbit-backup',
+					version: GC.BACKUP_VERSION || 1,
+					exportedAt: new Date().toISOString(),
+					settings: GC.sanitizeSettings ? GC.sanitizeSettings(sItems?.[GC.SETTINGS_KEY]) : buildNextSettings(),
+					folders: GC.sanitizeFoldersStore ? GC.sanitizeFoldersStore(fItems?.[GC.FOLDERS_KEY]) : { collapsedSection: false, showAll: false, folders: [] },
+					snippets: GC.sanitizeSnippetsStore ? GC.sanitizeSnippetsStore(snItems?.[GC.SNIPPETS_KEY]) : { items: [] }
+				};
+				const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+				a.href = url;
+				a.download = `exslr-orbit-backup-${stamp}.json`;
+				document.body?.appendChild?.(a);
+				a.click();
+				a.remove?.();
+				URL.revokeObjectURL(url);
+				setBackupStatus(tr('backupExportedMsg', 'Backup downloaded'), false);
+			} catch {
+				setBackupStatus(tr('backupErrFailed', 'Could not complete backup'), true);
+			}
+		});
+
+		importBtn?.addEventListener('click', () => {
+			if (fileInput) {
+				fileInput.value = '';
+				fileInput.click();
+			}
+		});
+
+		fileInput?.addEventListener('change', async () => {
+			const file = fileInput.files?.[0];
+			if (!file) return;
+			const maxBytes = GC.BACKUP_MAX_BYTES || 2 * 1024 * 1024;
+			if (typeof file.size === 'number' && file.size > maxBytes) {
+				setBackupStatus(tr('backupErrTooLarge', 'File exceeds 2 MiB limit'), true);
+				return;
+			}
+			try {
+				const rawText = typeof file.text === 'function' ? await file.text() : '';
+				const check = GC.validateBackupPayload ? GC.validateBackupPayload(rawText) : { ok: false, error: 'invalid_schema' };
+				if (!check.ok) {
+					const errMsg = check.error === 'too_large'
+						? tr('backupErrTooLarge', 'File exceeds 2 MiB limit')
+						: tr('backupErrInvalid', 'Invalid backup file format');
+					setBackupStatus(errMsg, true);
+					return;
+				}
+				const updates = {};
+				if (check.data.settings) updates[GC.SETTINGS_KEY] = check.data.settings;
+				if (check.data.folders && GC.FOLDERS_KEY) updates[GC.FOLDERS_KEY] = check.data.folders;
+				if (check.data.snippets && GC.SNIPPETS_KEY) updates[GC.SNIPPETS_KEY] = check.data.snippets;
+				await storage.set(updates);
+				if (check.data.settings) loadSettingsUi(check.data.settings);
+				const fCount = check.data.folders?.folders?.length || 0;
+				const sCount = check.data.snippets?.items?.length || 0;
+				setBackupStatus(tr('backupRestoredMsg', 'Restored settings, {folders} folders, {items} templates', {
+					folders: fCount,
+					items: sCount
+				}), false);
+			} catch {
+				setBackupStatus(tr('backupErrFailed', 'Could not complete backup'), true);
+			}
+		});
 	}
 
 	// --- Gentle 7-Day Review & GitHub Sponsor Support ---------------------------
@@ -1370,8 +1456,12 @@
 			dismissSupportNudge();
 			window.open(SPONSOR_URL, '_blank', 'noopener,noreferrer');
 		};
+		const openRepo = () => {
+			window.open(REPO_URL, '_blank', 'noopener,noreferrer');
+		};
 		document.getElementById('rateStoreBtn')?.addEventListener('click', openReview);
 		document.getElementById('sponsorBtn')?.addEventListener('click', openSponsor);
+		document.getElementById('starGithubBtn')?.addEventListener('click', openRepo);
 		document.getElementById('nudgeRateBtn')?.addEventListener('click', openReview);
 		document.getElementById('nudgeSponsorBtn')?.addEventListener('click', openSponsor);
 		document.getElementById('nudgeDismissBtn')?.addEventListener('click', dismissSupportNudge);

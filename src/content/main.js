@@ -395,6 +395,8 @@
 			ui?.refreshLocale?.();
 			outline?.refreshLocale?.();
 			enhancements?.refreshLocale?.();
+			folders?.refreshLocale?.();
+			snippets?.refreshLocale?.();
 		}
 	}
 
@@ -426,6 +428,26 @@
 		})
 		: null;
 	enhancements?.start();
+
+	const folders = GC.folders?.OrbitFolders
+		? new GC.folders.OrbitFolders({
+			getCurrentChat: () => (currentConversationId
+				? { id: currentConversationId, title: chatTitle(), href: window.location.pathname }
+				: null),
+			onChange: () => snippets?.notifyFoldersChanged?.()
+		})
+		: null;
+	folders?.initialize();
+
+	const snippets = GC.snippets?.OrbitSnippets
+		? new GC.snippets.OrbitSnippets({
+			onDraftChange: () => scheduleDraftUpdate(),
+			getFolders: () => folders?.getFolders?.() || [],
+			getActiveFolderIds: () => folders?.getFolderIdsForChat?.(currentConversationId) || new Set(),
+			mountTrigger: (el) => ui.setUsageLeftControl?.(el)
+		})
+		: null;
+	snippets?.initialize();
 
 	// --- model detection & default model auto-switch --------------------------
 
@@ -1916,6 +1938,8 @@
 		// The last chat's count is not this one's, and would stay if this read failed.
 		ui.setConversationMetrics();
 		outline?.setTurns([]);
+		folders?.tick?.();
+		snippets?.notifyFoldersChanged?.();
 		refreshConversation();
 	}
 
@@ -1927,6 +1951,8 @@
 		ui.applySettings(currentSettings);
 		outline?.applySettings(currentSettings);
 		enhancements?.applySettings(currentSettings);
+		folders?.applySettings(currentSettings);
+		snippets?.applySettings(currentSettings);
 		const nextDefault = typeof currentSettings.defaultModel === 'string'
 			? currentSettings.defaultModel.replace(/\s+/g, ' ').trim().slice(0, MODEL_NAME_MAX_LEN)
 			: '';
@@ -1956,6 +1982,8 @@
 	GC.extApi()?.storage?.onChanged?.addListener?.((changes, area) => {
 		if (area !== 'local') return;
 		if (changes[GC.SETTINGS_KEY]) applySettingsState(changes[GC.SETTINGS_KEY].newValue);
+		if (GC.FOLDERS_KEY && changes[GC.FOLDERS_KEY]) folders?.reloadFromStorage?.();
+		if (GC.SNIPPETS_KEY && changes[GC.SNIPPETS_KEY]) snippets?.reloadFromStorage?.();
 		if (GC.MODEL_SCAN_KEY && changes[GC.MODEL_SCAN_KEY]) {
 			const req = changes[GC.MODEL_SCAN_KEY].newValue;
 			if (req && req.req && !req.done && !document.hidden) {
@@ -2021,6 +2049,7 @@
 			ui.tick();
 			outline?.tick();
 			enhancements?.tick();
+			folders?.tick();
 			if (ticks++ % 5 === 0) publishDiagnostics();
 
 			if (pendingConversationRefresh && currentConversationId) refreshConversation();
