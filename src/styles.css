@@ -1170,21 +1170,30 @@ html[data-gc-wide="full"] {
 	--gc-col-max: min(1400px, calc(100% - 120px));
 }
 
-html[data-gc-wide] .conversation-container,
-html[data-gc-wide] .input-area-container,
+/* Keep outer wrappers full-width so column max-width is only subtracted once
+ * and native centered overlays (e.g. "Answer now") stay on the same axis. */
 html[data-gc-wide] .bottom-container,
-html[data-gc-wide] chat-window-content .content-container,
-html[data-gc-wide] user-query,
-html[data-gc-wide] model-response,
-html[data-gc-wide] .response-container,
-html[data-gc-wide] input-area-v2 {
-	max-width: var(--gc-col-max) !important;
-	transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+html[data-gc-wide] chat-window-content .content-container {
+	max-width: 100% !important;
 }
 
 html[data-gc-wide] .conversation-container,
 html[data-gc-wide] .input-area-container {
 	width: 100%;
+	max-width: var(--gc-col-max) !important;
+	margin-inline: auto;
+	transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-gc-wide] user-query,
+html[data-gc-wide] model-response,
+html[data-gc-wide] .response-container,
+html[data-gc-wide] input-area-v2 {
+	max-width: 100% !important;
+	transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-gc-wide] input-area-v2 {
 	margin-inline: auto;
 }
 
