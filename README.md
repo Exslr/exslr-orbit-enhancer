@@ -66,30 +66,6 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 
 ---
 
-## 📸 Screenshots
-
-<details open>
-<summary><strong>Click to expand / collapse full-resolution screenshots (5 views)</strong></summary>
-
-<br />
-
-| 01 · Orbital Cockpit & Default Model | 02 · Live Context & Token Meter |
-| :---: | :---: |
-| <img src="./docs/assets/en/01-cockpit.png" alt="Orbital Cockpit" width="420" /> | <img src="./docs/assets/en/02-context-meter.png" alt="Context Meter" width="420" /> |
-
-| 03 · Sidebar Folders & Prompt Library | 04 · Chat Timeline & Usage Dock |
-| :---: | :---: |
-| <img src="./docs/assets/en/03-folders-prompts.png" alt="Sidebar Folders and Prompt Library" width="420" /> | <img src="./docs/assets/en/04-chat-timeline.png" alt="Chat Timeline and Usage Dock" width="420" /> |
-
-<div align="center">
-  <strong>05 · Enhancements, Local JSON Backup & Zero Telemetry</strong><br /><br />
-  <img src="./docs/assets/en/05-enhancements-privacy.png" alt="Enhancements and Local Backup" width="620" />
-</div>
-
-</details>
-
----
-
 ## 📖 User Guide
 
 ### 1. Quick Start
@@ -198,6 +174,30 @@ npx eslint .
    node scripts/firefox-manifest.js dist/firefox/manifest.json
    ```
 2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and pick `dist/firefox/manifest.json`.
+
+---
+
+## 📸 Screenshots
+
+<details>
+<summary><strong>Click to expand full-resolution screenshots (5 views)</strong></summary>
+
+<br />
+
+| 01 · Orbital Cockpit & Default Model | 02 · Live Context & Token Meter |
+| :---: | :---: |
+| <img src="./docs/assets/en/01-cockpit.png" alt="Orbital Cockpit" width="420" /> | <img src="./docs/assets/en/02-context-meter.png" alt="Context Meter" width="420" /> |
+
+| 03 · Sidebar Folders & Prompt Library | 04 · Chat Timeline & Usage Dock |
+| :---: | :---: |
+| <img src="./docs/assets/en/03-folders-prompts.png" alt="Sidebar Folders and Prompt Library" width="420" /> | <img src="./docs/assets/en/04-chat-timeline.png" alt="Chat Timeline and Usage Dock" width="420" /> |
+
+<div align="center">
+  <strong>05 · Enhancements & Local JSON Backup</strong><br /><br />
+  <img src="./docs/assets/en/05-enhancements-privacy.png" alt="Enhancements and Local Backup" width="620" />
+</div>
+
+</details>
 
 ---
 

@@ -66,30 +66,6 @@ Google Gemini 网页版平时用起来有几个绕不开的痛点：看不到还
 
 ---
 
-## 📸 界面预览
-
-<details open>
-<summary><strong>点击展开 / 收起全部高清功能截图（5 张）</strong></summary>
-
-<br />
-
-| 01 · 控制台与默认模型切换 | 02 · 实时上下文与 Token 计数 |
-| :---: | :---: |
-| <img src="./docs/assets/zh/01-cockpit.png" alt="控制台与默认模型切换" width="420" /> | <img src="./docs/assets/zh/02-context-meter.png" alt="实时上下文与 Token 计数" width="420" /> |
-
-| 03 · 侧边栏文件夹与提示词库 | 04 · 右侧时间线导航栏与额度底栏 |
-| :---: | :---: |
-| <img src="./docs/assets/zh/03-folders-prompts.png" alt="侧边栏文件夹与提示词库" width="420" /> | <img src="./docs/assets/zh/04-chat-timeline.png" alt="右侧时间线导航栏与额度底栏" width="420" /> |
-
-<div align="center">
-  <strong>05 · 输入增强、本地 JSON 备份与零外传隐私</strong><br /><br />
-  <img src="./docs/assets/zh/05-enhancements-privacy.png" alt="输入增强与本地 JSON 备份" width="620" />
-</div>
-
-</details>
-
----
-
 ## 📖 使用指南
 
 ### 1. 快速上手
@@ -198,6 +174,30 @@ npx eslint .
    node scripts/firefox-manifest.js dist/firefox/manifest.json
    ```
 2. 打开 `about:debugging#/runtime/this-firefox`，点击 **临时载入附加组件…**，选择 `dist/firefox/manifest.json`。
+
+---
+
+## 📸 界面截图
+
+<details>
+<summary><strong>点击展开全部高清功能截图（5 张）</strong></summary>
+
+<br />
+
+| 01 · 控制台与默认模型切换 | 02 · 实时上下文与 Token 计数 |
+| :---: | :---: |
+| <img src="./docs/assets/zh/01-cockpit.png" alt="控制台与默认模型切换" width="420" /> | <img src="./docs/assets/zh/02-context-meter.png" alt="实时上下文与 Token 计数" width="420" /> |
+
+| 03 · 侧边栏文件夹与提示词库 | 04 · 右侧时间线导航栏与额度底栏 |
+| :---: | :---: |
+| <img src="./docs/assets/zh/03-folders-prompts.png" alt="侧边栏文件夹与提示词库" width="420" /> | <img src="./docs/assets/zh/04-chat-timeline.png" alt="右侧时间线导航栏与额度底栏" width="420" /> |
+
+<div align="center">
+  <strong>05 · 输入增强与本地 JSON 备份</strong><br /><br />
+  <img src="./docs/assets/zh/05-enhancements-privacy.png" alt="输入增强与本地 JSON 备份" width="620" />
+</div>
+
+</details>
 
 ---
 
