@@ -194,10 +194,13 @@ async function run() {
 			if (method === 'GET' && url.includes('spaces=appDataFolder')) {
 				return { ok: true, status: 200, json: async () => ({ files: hiddenFiles }) };
 			}
-			if (method === 'GET' && url.includes('mimeType')) {
-				return { ok: true, status: 200, json: async () => ({ files: [{ id: 'visible_folder_01', name: 'Exslr Orbit' }] }) };
+			if (method === 'GET' && url.includes('mimeType') && url.includes('Exslr+Orbit')) {
+				return { ok: true, status: 200, json: async () => ({ files: [{ id: 'visible_root_01', name: 'Exslr Orbit' }] }) };
 			}
-			if (method === 'GET' && url.includes('exslr-orbit-latest.json')) {
+			if (method === 'GET' && url.includes('mimeType') && url.includes('Gemini')) {
+				return { ok: true, status: 200, json: async () => ({ files: [{ id: 'visible_gemini_01', name: 'Gemini' }] }) };
+			}
+			if (method === 'GET' && url.includes('exslr-orbit-latest.json') && url.includes('visible_gemini_01')) {
 				return {
 					ok: true,
 					status: 200,
@@ -224,7 +227,7 @@ async function run() {
 		t('uploadBackup succeeds and keeps 3 hidden versions', res.ok && res.keptCount === 3 && res.visibleSynced === true);
 		t('rotates out 4th oldest hidden backup and deduplicates visible latest copy',
 			deletedIds.includes('hidden_old_0001') && deletedIds.includes('visible_dup_02') && !deletedIds.includes('hidden_old_0002'));
-		t('updates visible Exslr Orbit/exslr-orbit-latest.json via PATCH',
+		t('updates visible Exslr Orbit/Gemini/exslr-orbit-latest.json via PATCH',
 			uploadedCalls.some((c) => c.method === 'PATCH' && c.url.includes('visible_file_01')));
 
 		// List backups returns max 3 versions with counts.

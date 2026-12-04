@@ -16,7 +16,8 @@
 	const REQUEST_TIMEOUT_MS = 12000;
 	const KEEP_VERSIONS = GC.DRIVE_BACKUP_KEEP || 3;
 	const HIDDEN_PREFIX = 'exslr-orbit-backup-';
-	const VISIBLE_FOLDER_NAME = 'Exslr Orbit';
+	const VISIBLE_ROOT_FOLDER_NAME = 'Exslr Orbit';
+	const VISIBLE_PRODUCT_FOLDER_NAME = 'Gemini';
 	const VISIBLE_FILE_NAME = 'exslr-orbit-latest.json';
 	const SAFE_FILE_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -394,8 +395,9 @@
 		await driveFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}`, { method: 'DELETE', token }, fetchImpl);
 	}
 
-	async function ensureVisibleFolder(token, fetchImpl) {
-		const q = `mimeType = 'application/vnd.google-apps.folder' and name = '${VISIBLE_FOLDER_NAME}' and trashed = false`;
+	async function ensureDriveFolder(name, parentId, token, fetchImpl) {
+		const parentClause = parentId ? ` and '${parentId}' in parents` : '';
+		const q = `mimeType = 'application/vnd.google-apps.folder' and name = '${name}'${parentClause} and trashed = false`;
 		const params = new URLSearchParams({
 			spaces: 'drive',
 			q,
@@ -409,22 +411,31 @@
 		const folders = Array.isArray(data?.files) ? data.files : [];
 		if (folders.length > 0) return folders[0].id;
 
+		const meta = {
+			name,
+			mimeType: 'application/vnd.google-apps.folder'
+		};
+		if (parentId) meta.parents = [parentId];
+
 		const createResp = await driveFetch(
 			`${DRIVE_FILES_URL}?fields=id`,
 			{
 				method: 'POST',
 				token,
 				headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-				body: JSON.stringify({
-					name: VISIBLE_FOLDER_NAME,
-					mimeType: 'application/vnd.google-apps.folder'
-				})
+				body: JSON.stringify(meta)
 			},
 			fetchImpl
 		);
 		if (!createResp.ok) throw new Error(`drive_http_${createResp.status}`);
 		const created = await createResp.json();
 		return created?.id || '';
+	}
+
+	async function ensureVisibleFolder(token, fetchImpl) {
+		const rootId = await ensureDriveFolder(VISIBLE_ROOT_FOLDER_NAME, '', token, fetchImpl);
+		if (!rootId) return '';
+		return ensureDriveFolder(VISIBLE_PRODUCT_FOLDER_NAME, rootId, token, fetchImpl);
 	}
 
 	async function syncVisibleLatestCopy(jsonText, appProperties, token, fetchImpl) {
@@ -530,7 +541,7 @@
 	/**
 	 * Upload a validated backup payload:
 	 * 1) Creates timestamped backup in hidden appDataFolder and rotates to keep latest 3.
-	 * 2) Best-effort syncs single visible latest copy in `Exslr Orbit/exslr-orbit-latest.json`.
+	 * 2) Best-effort syncs single visible latest copy in `Exslr Orbit/Gemini/exslr-orbit-latest.json`.
 	 */
 	async function uploadBackup(payload, opts = {}) {
 		const jsonText = JSON.stringify(payload, null, 2);
@@ -655,7 +666,9 @@
 		DRIVE_SCOPES,
 		DRIVE_HOST_ORIGIN,
 		KEEP_VERSIONS,
-		VISIBLE_FOLDER_NAME,
+		VISIBLE_ROOT_FOLDER_NAME,
+		VISIBLE_PRODUCT_FOLDER_NAME,
+		VISIBLE_FOLDER_PATH: `${VISIBLE_ROOT_FOLDER_NAME}/${VISIBLE_PRODUCT_FOLDER_NAME}`,
 		VISIBLE_FILE_NAME,
 		getOAuthClientId,
 		getLocalStatus,
