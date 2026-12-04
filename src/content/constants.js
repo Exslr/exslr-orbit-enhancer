@@ -99,8 +99,10 @@
 	GC.PASTED_TOKENS_KEY = 'gc:pastedFileTokens';
 	GC.FOLDERS_KEY = 'gc:folders';
 	GC.SNIPPETS_KEY = 'gc:snippets';
+	GC.DRIVE_AUTH_KEY = 'gc:driveAuth';
+	GC.DRIVE_BACKUP_KEEP = 3;
 	GC.BACKUP_SCHEMA = 'exslr-orbit-backup';
-	GC.BACKUP_VERSION = 1;
+	GC.BACKUP_VERSION = 2;
 	GC.BACKUP_MAX_BYTES = 2 * 1024 * 1024;
 	GC.SUPPORT_NUDGE_KEY = 'gc:supportNudge';
 	GC.SUPPORT_NUDGE_DAYS = 7;
@@ -453,8 +455,24 @@
 	const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 	const RELATIVE_CHAT_PATH_RE = /^\/(?:u\/\d{1,2}\/)?(?:app|gem\/[a-zA-Z0-9_-]{1,64})\/[0-9a-f]{8,64}$/;
 
-	/** Sanitize local folders store (`gc:folders`) — metadata and chat ID/title mappings only, never message bodies. */
-	GC.sanitizeFoldersStore = (raw) => {
+	const BUCKET_KEY_RE = /^(?:default|a_[a-f0-9]{12})$/;
+
+	/** Deterministic privacy-preserving account bucket key (never stores plaintext email). */
+	GC.accountBucketKey = (email) => {
+		const norm = typeof email === 'string' ? email.trim().toLowerCase() : '';
+		if (!norm || !norm.includes('@')) return 'default';
+		let h1 = 0x811c9dc5;
+		let h2 = 0x9e3779b9;
+		for (let i = 0; i < norm.length; i++) {
+			const c = norm.charCodeAt(i);
+			h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+			h2 = Math.imul(h2 ^ ((c + i) & 0xff), 0x85ebca6b) >>> 0;
+		}
+		const hex = h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+		return `a_${hex.slice(0, 12)}`;
+	};
+
+	const sanitizeFolderBucket = (raw) => {
 		const out = { collapsedSection: false, showAll: false, folders: [] };
 		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
 		out.collapsedSection = raw.collapsedSection === true;
@@ -494,6 +512,64 @@
 		return out;
 	};
 
+	/** Sanitize local folders store (`gc:folders`) — metadata and chat ID/title mappings only, never message bodies. */
+	GC.sanitizeFoldersStore = (raw) => {
+		const base = sanitizeFolderBucket(raw);
+		const accounts = {};
+		if (raw && typeof raw === 'object' && raw.accounts && typeof raw.accounts === 'object' && !Array.isArray(raw.accounts)) {
+			let count = 0;
+			for (const [k, v] of Object.entries(raw.accounts)) {
+				if (!BUCKET_KEY_RE.test(k)) continue;
+				accounts[k] = sanitizeFolderBucket(v);
+				count++;
+				if (count >= 12) break;
+			}
+		}
+		return Object.keys(accounts).length > 0 ? { ...base, accounts } : base;
+	};
+
+	/** Read active account bucket from sanitized folders store (adopts legacy top-level folders on first migration). */
+	GC.getFoldersForBucket = (store, bucketKey = 'default') => {
+		const clean = GC.sanitizeFoldersStore(store);
+		const key = BUCKET_KEY_RE.test(bucketKey) ? bucketKey : 'default';
+		if (key === 'default') {
+			return { collapsedSection: clean.collapsedSection, showAll: clean.showAll, folders: clean.folders };
+		}
+		if (clean.accounts && Object.prototype.hasOwnProperty.call(clean.accounts, key)) {
+			return clean.accounts[key];
+		}
+		if (clean.folders.length > 0 && (!clean.accounts || Object.keys(clean.accounts).length === 0)) {
+			return { collapsedSection: clean.collapsedSection, showAll: clean.showAll, folders: clean.folders };
+		}
+		return { collapsedSection: false, showAll: false, folders: [] };
+	};
+
+	/** Write active account bucket back into folders store while preserving sibling account buckets. */
+	GC.setFoldersForBucket = (store, bucketKey, bucketState) => {
+		const clean = GC.sanitizeFoldersStore(store);
+		const nextBucket = sanitizeFolderBucket(bucketState);
+		const key = BUCKET_KEY_RE.test(bucketKey) ? bucketKey : 'default';
+		if (key === 'default') {
+			return clean.accounts ? { ...nextBucket, accounts: clean.accounts } : nextBucket;
+		}
+		const accounts = { ...(clean.accounts || {}), [key]: nextBucket };
+		return {
+			collapsedSection: false,
+			showAll: false,
+			folders: [],
+			accounts
+		};
+	};
+
+	/** Count total folders across all account buckets (or legacy flat list). */
+	GC.countTotalFolders = (store) => {
+		const clean = GC.sanitizeFoldersStore(store);
+		if (clean.accounts && Object.keys(clean.accounts).length > 0) {
+			return Object.values(clean.accounts).reduce((sum, b) => sum + (b.folders?.length || 0), 0);
+		}
+		return clean.folders.length;
+	};
+
 	/** Sanitize local snippets store (`gc:snippets`). */
 	GC.sanitizeSnippetsStore = (raw) => {
 		const out = { items: [] };
@@ -518,7 +594,19 @@
 				if (tags.length >= 8) break;
 			}
 			const folderId = typeof item.folderId === 'string' && SAFE_ID_RE.test(item.folderId.trim()) ? item.folderId.trim() : '';
-			out.items.push({
+			const folderBindings = {};
+			if (item.folderBindings && typeof item.folderBindings === 'object' && !Array.isArray(item.folderBindings)) {
+				let bCount = 0;
+				for (const [bk, fid] of Object.entries(item.folderBindings)) {
+					if (!BUCKET_KEY_RE.test(bk)) continue;
+					const cleanFid = typeof fid === 'string' && SAFE_ID_RE.test(fid.trim()) ? fid.trim() : '';
+					if (!cleanFid) continue;
+					folderBindings[bk] = cleanFid;
+					bCount++;
+					if (bCount >= 12) break;
+				}
+			}
+			const entry = {
 				id,
 				title,
 				body,
@@ -526,10 +614,47 @@
 				pinned: item.pinned === true,
 				folderId,
 				updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : 0
-			});
+			};
+			if (Object.keys(folderBindings).length > 0) entry.folderBindings = folderBindings;
+			out.items.push(entry);
 			if (out.items.length >= 200) break;
 		}
 		return out;
+	};
+
+	/** Resolve a snippet's folder binding for the active account bucket (backwards compatible with legacy folderId). */
+	GC.getSnippetFolderId = (item, bucketKey = 'default') => {
+		if (!item || typeof item !== 'object') return '';
+		const key = BUCKET_KEY_RE.test(bucketKey) ? bucketKey : 'default';
+		if (item.folderBindings && typeof item.folderBindings === 'object') {
+			if (Object.prototype.hasOwnProperty.call(item.folderBindings, key)) {
+				return item.folderBindings[key] || '';
+			}
+			if (key !== 'default' && Object.keys(item.folderBindings).length > 0) {
+				return '';
+			}
+		}
+		return item.folderId || '';
+	};
+
+	/** Update a snippet's folder binding for only the active account bucket without clobbering other accounts. */
+	GC.setSnippetFolderId = (item, bucketKey, folderId) => {
+		const key = BUCKET_KEY_RE.test(bucketKey) ? bucketKey : 'default';
+		const cleanFid = typeof folderId === 'string' && SAFE_ID_RE.test(folderId.trim()) ? folderId.trim() : '';
+		if (key === 'default') {
+			item.folderId = cleanFid;
+			if (item.folderBindings) {
+				if (cleanFid) item.folderBindings.default = cleanFid;
+				else delete item.folderBindings.default;
+			}
+			return;
+		}
+		const bindings = { ...(item.folderBindings || {}) };
+		if (cleanFid) bindings[key] = cleanFid;
+		else delete bindings[key];
+		if (Object.keys(bindings).length > 0) item.folderBindings = bindings;
+		else delete item.folderBindings;
+		item.folderId = '';
 	};
 
 	/** Sanitize a settings object against GC.SETTINGS_DEFAULTS whitelist. */
@@ -573,7 +698,7 @@
 			return { ok: false, error: 'invalid_json' };
 		}
 		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'invalid_schema' };
-		if (parsed.schema !== GC.BACKUP_SCHEMA || parsed.version !== GC.BACKUP_VERSION) {
+		if (parsed.schema !== GC.BACKUP_SCHEMA || (parsed.version !== 1 && parsed.version !== GC.BACKUP_VERSION)) {
 			return { ok: false, error: 'invalid_schema' };
 		}
 		if (parsed.settings !== undefined && (!parsed.settings || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings))) {

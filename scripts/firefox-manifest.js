@@ -14,6 +14,14 @@ const FIREFOX_GECKO_SETTINGS = Object.freeze({
 function buildFirefoxManifest(chromeManifest) {
 	const out = JSON.parse(JSON.stringify(chromeManifest));
 	delete out.minimum_chrome_version;
+	delete out.oauth2;
+	if (Array.isArray(out.optional_permissions) && out.optional_permissions.includes('identity')) {
+		const perms = Array.isArray(out.permissions) ? out.permissions : [];
+		if (!perms.includes('identity')) perms.push('identity');
+		out.permissions = perms;
+		out.optional_permissions = out.optional_permissions.filter((p) => p !== 'identity');
+		if (out.optional_permissions.length === 0) delete out.optional_permissions;
+	}
 	out.browser_specific_settings = {
 		gecko: JSON.parse(JSON.stringify(FIREFOX_GECKO_SETTINGS))
 	};

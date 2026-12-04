@@ -1325,6 +1325,357 @@
 			});
 		}
 
+		// Shared payload builder for both local JSON and Google Drive backups.
+		const buildBackupPayload = async () => {
+			const [sItems, fItems, snItems] = await Promise.all([
+				GC.storageGet(GC.SETTINGS_KEY),
+				GC.FOLDERS_KEY ? GC.storageGet(GC.FOLDERS_KEY) : Promise.resolve(null),
+				GC.SNIPPETS_KEY ? GC.storageGet(GC.SNIPPETS_KEY) : Promise.resolve(null)
+			]);
+			return {
+				schema: GC.BACKUP_SCHEMA || 'exslr-orbit-backup',
+				version: GC.BACKUP_VERSION || 2,
+				exportedAt: new Date().toISOString(),
+				settings: GC.sanitizeSettings ? GC.sanitizeSettings(sItems?.[GC.SETTINGS_KEY]) : buildNextSettings(),
+				folders: GC.sanitizeFoldersStore ? GC.sanitizeFoldersStore(fItems?.[GC.FOLDERS_KEY]) : { collapsedSection: false, showAll: false, folders: [] },
+				snippets: GC.sanitizeSnippetsStore ? GC.sanitizeSnippetsStore(snItems?.[GC.SNIPPETS_KEY]) : { items: [] }
+			};
+		};
+
+		const applyRestoredData = async (data) => {
+			const updates = {};
+			if (data.settings) updates[GC.SETTINGS_KEY] = data.settings;
+			if (data.folders && GC.FOLDERS_KEY) updates[GC.FOLDERS_KEY] = data.folders;
+			if (data.snippets && GC.SNIPPETS_KEY) updates[GC.SNIPPETS_KEY] = data.snippets;
+			await storage.set(updates);
+			if (data.settings) loadSettingsUi(data.settings);
+			const fCount = typeof GC.countTotalFolders === 'function'
+				? GC.countTotalFolders(data.folders)
+				: (data.folders?.folders?.length || 0);
+			const sCount = data.snippets?.items?.length || 0;
+			return { fCount, sCount };
+		};
+
+		// Google Drive cloud backup & 3-version restore (top section of backup card).
+		const driveMetaEl = document.getElementById('driveMeta');
+		const driveStatusBadge = document.getElementById('driveStatusBadge');
+		const driveStatusText = document.getElementById('driveStatusText');
+		const driveDisconnectBtn = document.getElementById('driveDisconnectBtn');
+		const driveDescEl = document.getElementById('driveDesc');
+		const driveLastBackupEl = document.getElementById('driveLastBackup');
+		const driveConnectWrap = document.getElementById('driveConnectWrap');
+		const driveConnectBtn = document.getElementById('driveConnectBtn');
+		const driveConnectLabel = document.getElementById('driveConnectLabel');
+		const driveActionsEl = document.getElementById('driveActions');
+		const driveUploadBtn = document.getElementById('driveUploadBtn');
+		const driveUploadLabel = document.getElementById('driveUploadLabel');
+		const driveRestoreBtn = document.getElementById('driveRestoreBtn');
+		const driveRestoreLabel = document.getElementById('driveRestoreLabel');
+		const driveListEl = document.getElementById('driveBackupList');
+		const driveStatusMsgEl = document.getElementById('driveStatusMsg');
+
+		let driveState = { state: 'disconnected', lastBackupAt: 0 };
+		let driveListOpen = false;
+		let driveItems = [];
+		let driveConfirmId = '';
+		let driveBusy = false;
+
+		const setDriveStatusMsg = (msg, isError = false) => {
+			if (!driveStatusMsgEl) return;
+			driveStatusMsgEl.textContent = msg || '';
+			driveStatusMsgEl.hidden = !msg;
+			driveStatusMsgEl.classList.toggle('backup-status--error', isError);
+		};
+
+		const formatDriveTime = (raw) => {
+			const ts = typeof raw === 'number' ? raw : Date.parse(raw || '');
+			if (!Number.isFinite(ts) || ts <= 0) return '';
+			const d = new Date(ts);
+			const pad = (n) => String(n).padStart(2, '0');
+			return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+		};
+
+		const renderDriveUi = () => {
+			const st = driveState.state;
+			const connected = st === 'connected';
+			const expired = st === 'expired';
+			const disconnected = !connected && !expired;
+
+			if (driveMetaEl) driveMetaEl.hidden = disconnected;
+			if (driveStatusBadge) driveStatusBadge.classList.toggle('is-expired', expired);
+			if (driveStatusText) {
+				driveStatusText.textContent = expired
+					? tr('driveExpiredBadge', 'Authorization expired')
+					: tr('driveConnectedBadge', 'Connected');
+			}
+			if (driveDescEl) driveDescEl.hidden = connected;
+			if (driveLastBackupEl) {
+				const formatted = formatDriveTime(driveState.lastBackupAt);
+				driveLastBackupEl.hidden = disconnected || !formatted;
+				driveLastBackupEl.textContent = formatted ? tr('driveLastBackup', 'Last backup: {time}', { time: formatted }) : '';
+			}
+			if (driveConnectWrap) driveConnectWrap.hidden = connected;
+			if (driveConnectLabel) {
+				driveConnectLabel.textContent = expired
+					? tr('driveReconnectBtn', 'Reconnect Google Drive')
+					: tr('driveConnectBtn', 'Connect Google Drive');
+			}
+			if (driveActionsEl) driveActionsEl.hidden = !connected;
+			if (driveRestoreLabel) {
+				driveRestoreLabel.textContent = driveListOpen
+					? tr('driveRestoreCloseBtn', 'Hide list')
+					: tr('driveRestoreBtn', 'Restore');
+			}
+			if (!connected) {
+				driveListOpen = false;
+				driveConfirmId = '';
+				if (driveListEl) driveListEl.hidden = true;
+			}
+		};
+
+		const renderDriveList = () => {
+			if (!driveListEl) return;
+			driveListEl.hidden = !driveListOpen || driveItems.length === 0;
+			if (driveListEl.hidden) {
+				driveListEl.replaceChildren();
+				return;
+			}
+			const rows = driveItems.map((item, idx) => {
+				const row = document.createElement('div');
+				row.className = 'drive-item';
+
+				if (driveConfirmId === item.id) {
+					const ask = document.createElement('span');
+					ask.className = 'drive-confirm-text';
+					ask.textContent = tr('driveConfirmText', 'Overwrite local data with this backup?');
+
+					const act = document.createElement('div');
+					act.className = 'drive-item__actions';
+
+					const cancelBtn = document.createElement('button');
+					cancelBtn.type = 'button';
+					cancelBtn.className = 'drive-mini-btn';
+					cancelBtn.textContent = tr('driveConfirmCancel', 'Cancel');
+					cancelBtn.disabled = driveBusy;
+					cancelBtn.addEventListener('click', () => {
+						driveConfirmId = '';
+						renderDriveList();
+					});
+
+					const okBtn = document.createElement('button');
+					okBtn.type = 'button';
+					okBtn.className = 'drive-mini-btn drive-mini-btn--primary';
+					okBtn.textContent = tr('driveConfirmOk', 'Confirm');
+					okBtn.disabled = driveBusy;
+					okBtn.addEventListener('click', async () => {
+						if (driveBusy || !GC.DriveSync) return;
+						driveBusy = true;
+						setDriveStatusMsg(tr('driveRestoringMsg', 'Restoring backup\u2026'), false);
+						renderDriveList();
+						try {
+							const dl = await GC.DriveSync.downloadBackup(item.id);
+							if (!dl?.ok) {
+								driveListOpen = false;
+								driveConfirmId = '';
+								await refreshDriveStatus();
+								setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
+								return;
+							}
+							const { fCount, sCount } = await applyRestoredData(dl.data);
+							driveListOpen = false;
+							driveConfirmId = '';
+							renderDriveUi();
+							renderDriveList();
+							setDriveStatusMsg(tr('backupRestoredMsg', 'Restored settings, {folders} folders, {items} templates', {
+								folders: fCount,
+								items: sCount
+							}), false);
+						} catch {
+							await GC.DriveSync.markExpired?.();
+							driveListOpen = false;
+							driveConfirmId = '';
+							await refreshDriveStatus();
+							setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
+						} finally {
+							driveBusy = false;
+							renderDriveList();
+						}
+					});
+
+					act.append(cancelBtn, okBtn);
+					row.append(ask, act);
+					return row;
+				}
+
+				const info = document.createElement('div');
+				info.className = 'drive-item__info';
+				const timeRow = document.createElement('div');
+				timeRow.className = 'drive-item__time';
+				const timeText = document.createElement('span');
+				timeText.textContent = formatDriveTime(item.createdTime) || item.name;
+				timeRow.appendChild(timeText);
+				if (idx === 0) {
+					const tag = document.createElement('span');
+					tag.className = 'drive-item__tag';
+					tag.textContent = tr('driveLatestTag', 'Latest');
+					timeRow.appendChild(tag);
+				}
+				const meta = document.createElement('span');
+				meta.className = 'drive-item__meta';
+				meta.textContent = tr('driveVersionMeta', '{folders} folders \u00b7 {items} templates', {
+					folders: item.folderCount || 0,
+					items: item.snippetCount || 0
+				});
+				info.append(timeRow, meta);
+
+				const act = document.createElement('div');
+				act.className = 'drive-item__actions';
+				const restoreItemBtn = document.createElement('button');
+				restoreItemBtn.type = 'button';
+				restoreItemBtn.className = 'drive-mini-btn drive-mini-btn--primary';
+				restoreItemBtn.textContent = tr('driveItemRestoreBtn', 'Restore');
+				restoreItemBtn.disabled = driveBusy;
+				restoreItemBtn.addEventListener('click', () => {
+					driveConfirmId = item.id;
+					renderDriveList();
+				});
+				act.appendChild(restoreItemBtn);
+
+				row.append(info, act);
+				return row;
+			});
+			driveListEl.replaceChildren(...rows);
+		};
+
+		const refreshDriveStatus = async () => {
+			if (!GC.DriveSync?.getLocalStatus) return;
+			try {
+				driveState = await GC.DriveSync.getLocalStatus();
+			} catch {
+				driveState = { state: 'disconnected', lastBackupAt: 0 };
+			}
+			renderDriveUi();
+		};
+
+		driveConnectBtn?.addEventListener('click', () => {
+			const api = GC.extApi?.();
+			const authUrl = api?.runtime?.getURL ? api.runtime.getURL('src/sync/drive-auth.html') : 'src/sync/drive-auth.html';
+			const width = 480;
+			const height = 540;
+			const left = Math.max(0, Math.round(((globalThis.screen?.availWidth || 1280) - width) / 2));
+			const top = Math.max(0, Math.round(((globalThis.screen?.availHeight || 800) - height) / 2));
+			if (api?.windows && typeof api.windows.create === 'function') {
+				try {
+					api.windows.create({ url: authUrl, type: 'popup', width, height, left, top, focused: true });
+					return;
+				} catch {
+					// Fallback below.
+				}
+			}
+			const opened = window.open(authUrl, 'exslr-orbit-drive-auth', `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+			if (!opened && api?.tabs && typeof api.tabs.create === 'function') {
+				try {
+					api.tabs.create({ url: authUrl });
+				} catch {
+					// Ignore fallback failure.
+				}
+			}
+		});
+
+		driveDisconnectBtn?.addEventListener('click', async () => {
+			if (!GC.DriveSync?.disconnect || driveBusy) return;
+			await GC.DriveSync.disconnect();
+			driveListOpen = false;
+			driveItems = [];
+			driveConfirmId = '';
+			await refreshDriveStatus();
+			renderDriveList();
+			setDriveStatusMsg(tr('driveDisconnectedMsg', 'Disconnected from Google Drive'), false);
+		});
+
+		driveUploadBtn?.addEventListener('click', async () => {
+			if (!GC.DriveSync?.uploadBackup || driveBusy) return;
+			driveBusy = true;
+			driveUploadBtn.disabled = true;
+			if (driveRestoreBtn) driveRestoreBtn.disabled = true;
+			if (driveUploadLabel) driveUploadLabel.textContent = tr('driveUploadingBtn', 'Backing up\u2026');
+			setDriveStatusMsg('', false);
+			try {
+				const payload = await buildBackupPayload();
+				const res = await GC.DriveSync.uploadBackup(payload);
+				await refreshDriveStatus();
+				if (!res?.ok) {
+					setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
+					return;
+				}
+				setDriveStatusMsg(tr('driveUploadedMsg', 'Backed up to Google Drive (kept {n} versions)', {
+					n: res.keptCount || 1
+				}), false);
+			} catch {
+				await GC.DriveSync.markExpired?.();
+				await refreshDriveStatus();
+				setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
+			} finally {
+				driveBusy = false;
+				driveUploadBtn.disabled = false;
+				if (driveRestoreBtn) driveRestoreBtn.disabled = false;
+				if (driveUploadLabel) driveUploadLabel.textContent = tr('driveUploadBtn', 'Back up now');
+			}
+		});
+
+		driveRestoreBtn?.addEventListener('click', async () => {
+			if (!GC.DriveSync?.listBackups || driveBusy) return;
+			if (driveListOpen) {
+				driveListOpen = false;
+				driveConfirmId = '';
+				renderDriveUi();
+				renderDriveList();
+				return;
+			}
+			driveBusy = true;
+			driveRestoreBtn.disabled = true;
+			setDriveStatusMsg(tr('driveLoadingList', 'Loading backups\u2026'), false);
+			try {
+				const res = await GC.DriveSync.listBackups();
+				if (!res?.ok) {
+					await refreshDriveStatus();
+					setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
+					return;
+				}
+				driveItems = res.items || [];
+				if (driveItems.length === 0) {
+					driveListOpen = false;
+					setDriveStatusMsg(tr('driveEmptyList', 'No backups found in Google Drive yet'), false);
+					renderDriveUi();
+					renderDriveList();
+					return;
+				}
+				driveListOpen = true;
+				driveConfirmId = '';
+				setDriveStatusMsg('', false);
+				renderDriveUi();
+				renderDriveList();
+			} catch {
+				await GC.DriveSync.markExpired?.();
+				await refreshDriveStatus();
+				setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
+			} finally {
+				driveBusy = false;
+				driveRestoreBtn.disabled = false;
+			}
+		});
+
+		const storageEvents = GC.extApi?.()?.storage?.onChanged;
+		if (storageEvents && typeof storageEvents.addListener === 'function') {
+			storageEvents.addListener((changes, area) => {
+				if (area === 'local' && GC.DRIVE_AUTH_KEY && changes?.[GC.DRIVE_AUTH_KEY]) {
+					refreshDriveStatus();
+				}
+			});
+		}
+
+		refreshDriveStatus();
+
 		// Local single-file JSON backup & restore (settings, folders, snippets).
 		const exportBtn = document.getElementById('backupExportBtn');
 		const importBtn = document.getElementById('backupImportBtn');
@@ -1339,19 +1690,7 @@
 
 		exportBtn?.addEventListener('click', async () => {
 			try {
-				const [sItems, fItems, snItems] = await Promise.all([
-					GC.storageGet(GC.SETTINGS_KEY),
-					GC.FOLDERS_KEY ? GC.storageGet(GC.FOLDERS_KEY) : Promise.resolve(null),
-					GC.SNIPPETS_KEY ? GC.storageGet(GC.SNIPPETS_KEY) : Promise.resolve(null)
-				]);
-				const payload = {
-					schema: GC.BACKUP_SCHEMA || 'exslr-orbit-backup',
-					version: GC.BACKUP_VERSION || 1,
-					exportedAt: new Date().toISOString(),
-					settings: GC.sanitizeSettings ? GC.sanitizeSettings(sItems?.[GC.SETTINGS_KEY]) : buildNextSettings(),
-					folders: GC.sanitizeFoldersStore ? GC.sanitizeFoldersStore(fItems?.[GC.FOLDERS_KEY]) : { collapsedSection: false, showAll: false, folders: [] },
-					snippets: GC.sanitizeSnippetsStore ? GC.sanitizeSnippetsStore(snItems?.[GC.SNIPPETS_KEY]) : { items: [] }
-				};
+				const payload = await buildBackupPayload();
 				const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
 				const url = URL.createObjectURL(blob);
 				const a = document.createElement('a');
@@ -1393,14 +1732,7 @@
 					setBackupStatus(errMsg, true);
 					return;
 				}
-				const updates = {};
-				if (check.data.settings) updates[GC.SETTINGS_KEY] = check.data.settings;
-				if (check.data.folders && GC.FOLDERS_KEY) updates[GC.FOLDERS_KEY] = check.data.folders;
-				if (check.data.snippets && GC.SNIPPETS_KEY) updates[GC.SNIPPETS_KEY] = check.data.snippets;
-				await storage.set(updates);
-				if (check.data.settings) loadSettingsUi(check.data.settings);
-				const fCount = check.data.folders?.folders?.length || 0;
-				const sCount = check.data.snippets?.items?.length || 0;
+				const { fCount, sCount } = await applyRestoredData(check.data);
 				setBackupStatus(tr('backupRestoredMsg', 'Restored settings, {folders} folders, {items} templates', {
 					folders: fCount,
 					items: sCount

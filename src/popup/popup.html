@@ -440,10 +440,78 @@
 
 			<div class="glass-card backup-card">
 				<div class="dock-card__head">
-					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="backupEyebrow">Local backup</span>
-					<span class="dock-card__note" data-i18n="backupNote">Single JSON file</span>
+					<span class="settings-eyebrow settings-eyebrow--flush" data-i18n="backupEyebrow">Data backup</span>
+					<span class="dock-card__note" data-i18n="backupNote">Cloud &amp; local</span>
 				</div>
-				<p class="support-card__desc" data-i18n="backupDesc">Export or restore settings, folders, and saved templates locally. Nothing leaves your browser.</p>
+
+				<!-- Google Drive Cloud Backup (top section inside backup card) -->
+				<div class="drive-section" id="driveSection">
+					<div class="drive-head">
+						<span class="drive-brand">
+							<svg viewBox="0 0 87.3 78" width="15" height="14" aria-hidden="true">
+								<path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+								<path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3L1.2 48.5A9.06 9.06 0 0 0 0 53h27.5z" fill="#00ac47"/>
+								<path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75L86.1 57.5c.8-1.4 1.2-2.95 1.2-4.5H59.798l5.852 11.5z" fill="#ea4335"/>
+								<path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+								<path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+								<path d="M73.4 26.5L60.7 4.5c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+							</svg>
+							<span class="drive-brand__title" data-i18n="driveEyebrow">Google Drive</span>
+						</span>
+						<div class="drive-meta" id="driveMeta" hidden>
+							<span class="drive-status" id="driveStatusBadge">
+								<span class="drive-status__dot" aria-hidden="true"></span>
+								<span id="driveStatusText">Connected</span>
+							</span>
+							<button type="button" class="drive-disconnect" id="driveDisconnectBtn" data-i18n="driveDisconnectBtn">Disconnect</button>
+						</div>
+					</div>
+					<p class="support-card__desc" id="driveDesc" data-i18n="driveDesc">Back up and restore your settings, folders, and templates with your own Google Drive (keeps latest 3 versions).</p>
+					<p class="drive-last-backup" id="driveLastBackup" hidden></p>
+
+					<!-- Disconnected / Expired action -->
+					<div class="drive-connect-wrap" id="driveConnectWrap">
+						<button type="button" class="support-btn support-btn--sponsor drive-connect-btn" id="driveConnectBtn">
+							<svg viewBox="0 0 87.3 78" width="14" height="13" aria-hidden="true">
+								<path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+								<path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3L1.2 48.5A9.06 9.06 0 0 0 0 53h27.5z" fill="#00ac47"/>
+								<path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75L86.1 57.5c.8-1.4 1.2-2.95 1.2-4.5H59.798l5.852 11.5z" fill="#ea4335"/>
+								<path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+								<path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+								<path d="M73.4 26.5L60.7 4.5c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+							</svg>
+							<span id="driveConnectLabel" data-i18n="driveConnectBtn">Connect Google Drive</span>
+						</button>
+					</div>
+
+					<!-- Connected actions -->
+					<div class="support-actions" id="driveActions" hidden>
+						<button type="button" class="support-btn support-btn--sponsor" id="driveUploadBtn">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+								<path d="M12 15V4" />
+								<path d="M7.5 8.5L12 4l4.5 4.5" />
+								<path d="M5 19h14" />
+							</svg>
+							<span id="driveUploadLabel" data-i18n="driveUploadBtn">Back up now</span>
+						</button>
+						<button type="button" class="support-btn" id="driveRestoreBtn">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
+								<path d="M12 4v11" />
+								<path d="M7.5 10.5L12 15l4.5-4.5" />
+								<path d="M5 19h14" />
+							</svg>
+							<span id="driveRestoreLabel" data-i18n="driveRestoreBtn">Restore</span>
+						</button>
+					</div>
+
+					<div class="drive-list" id="driveBackupList" hidden></div>
+					<p class="backup-status" id="driveStatusMsg" role="status" aria-live="polite" hidden></p>
+				</div>
+
+				<div class="backup-divider" aria-hidden="true"></div>
+
+				<!-- Local JSON Backup (bottom section inside backup card) -->
+				<p class="support-card__desc" data-i18n="backupDesc">Back up or restore settings, folders, and saved templates locally as JSON.</p>
 				<div class="support-actions">
 					<button type="button" class="support-btn" id="backupExportBtn">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true">
@@ -505,6 +573,7 @@
 
 	<script src="../content/constants.js"></script>
 	<script src="../content/i18n.js"></script>
+	<script src="../sync/drive-sync.js"></script>
 	<script src="popup.js"></script>
 </body>
 

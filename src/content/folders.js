@@ -218,6 +218,7 @@
 	class OrbitFolders {
 		constructor({
 			getCurrentChat,
+			getAccountBucket,
 			onChange,
 			navSpaSettleMs = NAV_SPA_SETTLE_MS,
 			navSpaVerifyMs = NAV_SPA_REDIRECT_CHECK_MS,
@@ -225,6 +226,7 @@
 			deleteVerifyMs = DELETE_VERIFY_MS
 		} = {}) {
 			this._getCurrentChat = typeof getCurrentChat === 'function' ? getCurrentChat : () => null;
+			this._getAccountBucket = typeof getAccountBucket === 'function' ? getAccountBucket : () => 'default';
 			this._onChange = typeof onChange === 'function' ? onChange : null;
 			this._navSpaSettleMs = navSpaSettleMs;
 			this._navSpaVerifyMs = navSpaVerifyMs;
@@ -232,6 +234,8 @@
 			this._deleteVerifyMs = deleteVerifyMs;
 
 			this.enabled = true;
+			this._rawStore = { collapsedSection: false, showAll: false, folders: [] };
+			this._activeBucket = 'default';
 			this.state = { collapsedSection: false, showAll: false, folders: [] };
 			this.creatingNew = false;
 			this.renamingId = '';
@@ -370,13 +374,33 @@
 			this.reloadFromStorage();
 		}
 
+		_bucketKey() {
+			const k = this._getAccountBucket?.();
+			return typeof k === 'string' && k ? k : 'default';
+		}
+
+		syncAccountBucket() {
+			const next = this._bucketKey();
+			if (next === this._activeBucket) return;
+			this._activeBucket = next;
+			this.state = typeof GC.getFoldersForBucket === 'function'
+				? GC.getFoldersForBucket(this._rawStore, next)
+				: this.state;
+			this._render();
+			this._onChange?.();
+		}
+
 		async reloadFromStorage() {
 			const key = GC.FOLDERS_KEY;
 			if (!key || typeof GC.storageGet !== 'function') return;
 			const stored = (await GC.storageGet(key))?.[key];
-			this.state = typeof GC.sanitizeFoldersStore === 'function'
+			this._rawStore = typeof GC.sanitizeFoldersStore === 'function'
 				? GC.sanitizeFoldersStore(stored)
 				: { collapsedSection: false, showAll: false, folders: [] };
+			this._activeBucket = this._bucketKey();
+			this.state = typeof GC.getFoldersForBucket === 'function'
+				? GC.getFoldersForBucket(this._rawStore, this._activeBucket)
+				: this._rawStore;
 			this._render();
 			this._onChange?.();
 			this._checkPendingNavResult();
@@ -419,9 +443,14 @@
 		_persist() {
 			const storage = GC.getStorage?.();
 			const key = GC.FOLDERS_KEY;
+			const bucket = this._bucketKey();
+			this._activeBucket = bucket;
+			this._rawStore = typeof GC.setFoldersForBucket === 'function'
+				? GC.setFoldersForBucket(this._rawStore, bucket, this.state)
+				: this.state;
 			if (storage && key) {
 				try {
-					Promise.resolve(storage.set({ [key]: this.state })).catch(() => {});
+					Promise.resolve(storage.set({ [key]: this._rawStore })).catch(() => {});
 				} catch {
 					// Ignore storage write errors.
 				}

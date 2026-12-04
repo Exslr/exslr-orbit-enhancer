@@ -54,8 +54,10 @@ t('firefox manifest sets gecko id, min version 128+, and zero data collection',
 	JSON.stringify(fx.browser_specific_settings?.gecko?.data_collection_permissions) === '{"required":["none"]}',
 	JSON.stringify(fx.browser_specific_settings));
 t('firefox manifest preserves least-privilege permissions and content scripts',
-	JSON.stringify(fx.permissions) === '["storage"]' &&
-	JSON.stringify(fx.optional_host_permissions) === '["https://gemini.google.com/*"]' &&
+	JSON.stringify(fx.permissions) === '["storage","identity"]' &&
+	!('optional_permissions' in fx) &&
+	!('oauth2' in fx) &&
+	JSON.stringify(fx.optional_host_permissions) === '["https://gemini.google.com/*","https://www.googleapis.com/*"]' &&
 	JSON.stringify(fx.content_scripts) === JSON.stringify(manifest.content_scripts));
 
 process.exit(report('packaging'));

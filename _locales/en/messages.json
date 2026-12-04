@@ -4,7 +4,7 @@
     "description": "Extension display name"
   },
   "extDescription": {
-    "message": "Productivity enhancer for Google Gemini: folders, / prompt library, chat timeline, usage & context tracker, and default model.",
+    "message": "Enhancer for Google Gemini: folders, / prompts, chat timeline, usage & context tracker, default model, and Google Drive backup.",
     "description": "Extension short description shown in browser extension managers and stores"
   }
 }

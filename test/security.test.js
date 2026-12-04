@@ -10,8 +10,11 @@ const manifest = JSON.parse(read('manifest.json'));
 // Every script that ships, from the manifest and the popup page themselves, so a
 // new file is scanned without anyone remembering to list it.
 const popupScripts = [...read('src/popup/popup.html').matchAll(/<script src="([^"]+)"/g)].map((m) => path.posix.join('src/popup', m[1]));
-const SHIPPED = [...new Set([...manifest.content_scripts.flatMap((c) => c.js), ...popupScripts])].filter((f) => !f.startsWith('src/vendor/'));
+const syncScripts = [...read('src/sync/drive-auth.html').matchAll(/<script src="([^"]+)"/g)].map((m) => path.posix.join('src/sync', m[1]));
+const SHIPPED = [...new Set([...manifest.content_scripts.flatMap((c) => c.js), ...popupScripts, ...syncScripts])].filter((f) => !f.startsWith('src/vendor/'));
+const CONTENT_SHIPPED = [...new Set(manifest.content_scripts.flatMap((c) => c.js))].filter((f) => !f.startsWith('src/vendor/'));
 const code = SHIPPED.map(read).join('\n');
+const contentCode = CONTENT_SHIPPED.map(read).join('\n');
 
 section('no code execution primitives');
 t('no eval', !/\beval\s*\(/.test(code));
@@ -21,9 +24,11 @@ t('no document.write', !/document\.write/.test(code));
 t('no string-bodied timers', !/set(Timeout|Interval)\s*\(\s*['"`]/.test(code));
 
 section('least privilege');
-t('storage is the only permission', JSON.stringify(manifest.permissions) === '["storage"]');
+t('storage is the only install-time permission', JSON.stringify(manifest.permissions) === '["storage"]');
+t('optional_permissions is identity only', JSON.stringify(manifest.optional_permissions) === '["identity"]');
 t('no install-time host permissions', !manifest.host_permissions);
-t('optional host access is gemini.google.com only', JSON.stringify(manifest.optional_host_permissions) === '["https://gemini.google.com/*"]');
+t('optional host access is gemini.google.com and www.googleapis.com only',
+	JSON.stringify(manifest.optional_host_permissions) === '["https://gemini.google.com/*","https://www.googleapis.com/*"]');
 t('content scripts run on gemini.google.com only', manifest.content_scripts.every((c) => JSON.stringify(c.matches) === '["https://gemini.google.com/*"]'));
 t('nothing is web-accessible', !manifest.web_accessible_resources);
 t('nothing is externally connectable', !manifest.externally_connectable);
@@ -55,10 +60,11 @@ t('accepts a real conversation id', pattern.test('80eeb4ca73c8a8fa'));
 
 section('no credentials, no third-party endpoints');
 t('no hardcoded tokens', !/(gh[pousr]_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._-]{20,}|api[_-]?key\s*[:=]\s*['"])/i.test(code));
-t('no Authorization headers', !/Authorization/i.test(code));
+t('no Authorization headers in content scripts or bridge', !/(?:['"]Authorization['"]|\bAuthorization)\s*:/i.test(contentCode));
 const hosts = [...code.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
 // googleusercontent.com appears only as a pattern to strip from reply text;
-// the three official browser store hosts appear only as user-clicked review links (never fetched).
+// the three official browser store hosts appear only as user-clicked review links (never fetched);
+// www.googleapis.com & accounts.google.com are used strictly for opt-in Google Drive backup in src/sync/.
 const allowed = new Set([
 	'gemini.google.com',
 	'github.com',
@@ -66,9 +72,13 @@ const allowed = new Set([
 	'googleusercontent.com',
 	'chromewebstore.google.com',
 	'microsoftedge.microsoft.com',
-	'addons.mozilla.org'
+	'addons.mozilla.org',
+	'www.googleapis.com',
+	'accounts.google.com'
 ]);
 t('only expected hosts appear: ' + [...new Set(hosts)].join(', '), hosts.every((h) => allowed.has(h)));
+const contentHosts = [...contentCode.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
+t('content scripts never reference Google Drive endpoints', contentHosts.every((h) => h !== 'www.googleapis.com' && h !== 'accounts.google.com'));
 t('no analytics or telemetry', !/analytics|telemetry|sentry|mixpanel|segment\.io/i.test(code));
 
 section('supply chain');

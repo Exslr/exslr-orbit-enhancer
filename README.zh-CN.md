@@ -4,7 +4,7 @@
 
 # Exslr Orbit - Gemini 增强助手
 
-**专为 Google Gemini 打造的纯本地增强扩展：侧边栏文件夹、`/` 提示词库、实时上下文与额度监控、右侧时间线导航栏与输入增强——数据绝不外传，MIT 开源。**
+**专为 Google Gemini 打造的效率增强扩展：侧边栏文件夹、`/` 提示词库、实时上下文与额度监控、右侧时间线导航栏、Google Drive 云端备份与输入增强——本地优先、零追踪、MIT 开源。**
 
 <p>
   <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://orbit.exslr.com">官方网站</a> · <a href="#-使用指南">使用指南</a> · <a href="./PRIVACY.md">隐私声明</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues">问题反馈</a>
@@ -51,18 +51,18 @@
 
 Google Gemini 网页版平时用起来有几个绕不开的痛点：看不到还剩多少额度、新开对话总要重新切模型、长对话翻历史费劲，聊多了也没有顺手的文件夹和提示词库。
 
-**Exslr Orbit** 把这些高频功能直接做进了 `gemini.google.com` 页面里——**纯本地运行、不上传任何数据、不接第三方服务器、仅申请 `storage` 权限**。
+**Exslr Orbit** 把这些高频功能直接做进了 `gemini.google.com` 页面里——**本地优先运行、零统计追踪、无第三方服务器、安装仅申请 `storage` 权限**，同时支持按需连接个人 Google Drive 进行云端备份。
 
 | 功能模块 | 实用能力一览 |
 | :--- | :--- |
 | **控制台弹窗（仪表盘 · 增强 · 设置）** | 一眼查看 5 小时和每周已用额度与重置倒计时，支持多账号独立记录（`/u/0`、`/u/1` 等），首页可直接切换阅读宽度。 |
 | **实时上下文与 Token 计数** | 内置本地 `o200k_base` 分词器，支持**加权估算 / 仅可见文本**双模式，精确记录智能粘贴的 `.txt` 词元，自动匹配套餐上限。 |
-| **侧边栏本地文件夹** | 直接挂在左侧 `Notebooks` 与 `全部` 之间，支持拖拽归档、`⋮` 批量归档、置顶/重命名、点击无刷新直达，原生删对话时也会自动同步移除。 |
+| **侧边栏本地文件夹** | 直接挂在左侧 `Notebooks` 与 `全部` 之间，多账号下自动独立隔离，支持拖拽归档、`⋮` 批量归档、置顶/重命名、点击无刷新直达，原生删对话时也会自动同步移除。 |
 | **提示词库（`/` 快捷唤起）** | 点击底栏左侧「提示词」或在空输入框敲 `/` 即可呼出，支持 `#标签` 筛选、`{{}}` / `{{提示}}` 光标定位，打开文件夹内的对话时自动把关联模板排在置顶下方。 |
 | **右侧时间线导航栏** | 完整标出 `1..N` 每一轮对话，支持悬停预览、`↑` 一键直达第 1 轮、底部居中 `↓` 回底，以及一键本地导出 Markdown / 纯文本。 |
 | **页面内额度进度条** | 输入框下方精简展示 5 小时与每周额度进度条和重置倒计时，不用反复点开弹窗。 |
 | **默认模型与思考深度自动切换** | 新开对话时后台静默切回你常用的模型和思考深度（`关闭` / `低` / `中` / `高`），点一下「扫描」就能同步账号最新可用模型。 |
-| **输入增强与本地 JSON 备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（兼容中文输入法）、宽屏阅读（`标准 / 宽屏 / 铺满`），以及单文件本地 JSON 备份与恢复。 |
+| **输入增强与云端/本地备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（兼容中文输入法）、宽屏阅读（`标准 / 宽屏 / 铺满`），支持 **Google Drive 云端备份（保留最近 3 个版本随时恢复）**与单文件本地 JSON 备份。 |
 
 ---
 
@@ -124,7 +124,8 @@ Google Gemini 网页版平时用起来有几个绕不开的痛点：看不到还
 
 - **右侧时间线导航栏**：完整展示 `1..N` 轮次节点，鼠标滑过右侧圆点即可预览提问标题，点击直达对应轮次（支持 `↑` 一键向上懒加载直达第 1 轮并可随时取消），搭配底部居中毛玻璃 `↓` 按钮一键回底。
 - **本地对话导出**：支持将当前对话一键导出为 **Markdown (`.md`)** 或 **纯文本 (`.txt`)**，直接写入浏览器下载目录，绝不经过任何中转服务器。
-- **个性化设置与本地 JSON 备份**：支持 **自动 / English / 中文** 语言切换、**跟随设备 / 浅色 / 深色** 主题切换、上下文计数模式切换（**加权估算 / 仅可见文本**），并可将设置、本地文件夹与提示词库导出为单一本地 JSON 文件（`≤ 2 MiB`，带严格 Schema 校验）随时恢复。
+- **Google Drive 云端备份与本地 JSON**：在 `设置 → 数据备份` 中可按需连接个人 **Google Drive**，一键上传备份设置、文件夹与提示词库，云端自动保留**最近 3 个历史版本**，恢复时可自由选择任意时间点；也同样支持纯本地 JSON 文件（`≤ 2 MiB`）一键导出与恢复。
+- **个性化设置**：支持 **自动 / English / 中文** 语言切换、**跟随设备 / 浅色 / 深色** 主题切换、上下文计数模式切换（**加权估算 / 仅可见文本**），所有页面小组件均可独立开关。
 
 ---
 
@@ -134,9 +135,9 @@ Exslr Orbit 从架构设计上确保 **你的任何对话数据都不会离开�
 
 | 审计维度 | 具体保障 |
 | :--- | :--- |
-| **最小权限声明** | 仅请求 `storage` 单一权限（用于保存本地偏好与额度缓存），不申请 `tabs`、`cookies`、`history` 或全站权限。 |
-| **站点作用域** | 严格限定在 `https://gemini.google.com/*` 单一域名下生效。 |
-| **外部网络请求** | **0 KB 外部流量。** 无埋点统计、无错误上报服务器、无远程字体加载、无第三方接口。 |
+| **最小权限声明** | Chrome/Edge 安装时仅请求 `storage` 权限；可选权限仅在无 Gemini 标签页点击刷新或主动连接 Google Drive 备份时按需申请。不申请 `tabs`、`cookies`、`history` 或全站权限。 |
+| **站点作用域** | 内容脚本严格限定在 `https://gemini.google.com/*`；手动执行 Google Drive 云端备份时仅直连你的个人 Google Drive。 |
+| **统计与第三方服务器** | **零遥测、无自建服务器。** 无埋点统计、无错误上报、无远程字体加载。 |
 | **离线内置依赖** | `o200k_base` 分词器与弹窗字体均本地打包，并通过 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) 中的 SHA-256 校验值锁定。 |
 | **Firefox 隐私声明** | 在清单中明确声明 `data_collection_permissions.required = ["none"]`（零数据收集）。 |
 | **代码安全边界** | 发行代码零 `eval`、零 `new Function`、零 `innerHTML`，每次提交均由自动化安全测试套件强制校验。 |
@@ -154,7 +155,7 @@ Exslr Orbit **零运行时第三方依赖**，仅在开发与 CI 阶段使用 ES
 git clone https://github.com/Exslr/exslr-orbit-enhancer-for-gemini.git
 cd exslr-orbit-enhancer-for-gemini
 
-# 运行全部 9 组自动化测试（bridge / enhancements / packaging / page / parsing / popup / security / sponsors / workflow）
+# 运行全部 10 组自动化测试（bridge / drive / enhancements / packaging / page / parsing / popup / security / sponsors / workflow）
 npm test
 
 # 代码规范检查
@@ -193,8 +194,8 @@ npx eslint .
 | <img src="./docs/assets/zh/03-folders-prompts.png" alt="侧边栏文件夹与提示词库" width="420" /> | <img src="./docs/assets/zh/04-chat-timeline.png" alt="右侧时间线导航栏与额度底栏" width="420" /> |
 
 <div align="center">
-  <strong>05 · 输入增强与本地 JSON 备份</strong><br /><br />
-  <img src="./docs/assets/zh/05-enhancements-privacy.png" alt="输入增强与本地 JSON 备份" width="620" />
+  <strong>05 · 输入增强与 Google Drive / 本地备份</strong><br /><br />
+  <img src="./docs/assets/zh/05-enhancements-privacy.png" alt="输入增强与 Google Drive 及本地备份" width="620" />
 </div>
 
 </details>

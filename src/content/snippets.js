@@ -213,10 +213,11 @@
 	}
 
 	class OrbitSnippets {
-		constructor({ onDraftChange, getFolders, getActiveFolderIds, mountTrigger } = {}) {
+		constructor({ onDraftChange, getFolders, getActiveFolderIds, getAccountBucket, mountTrigger } = {}) {
 			this._onDraftChange = typeof onDraftChange === 'function' ? onDraftChange : null;
 			this._getFolders = typeof getFolders === 'function' ? getFolders : () => [];
 			this._getActiveFolderIds = typeof getActiveFolderIds === 'function' ? getActiveFolderIds : () => new Set();
+			this._getAccountBucket = typeof getAccountBucket === 'function' ? getAccountBucket : () => 'default';
 			this._mountTrigger = typeof mountTrigger === 'function' ? mountTrigger : null;
 
 			this.enabled = true;
@@ -333,6 +334,17 @@
 			return [...map.values()];
 		}
 
+		_bucketKey() {
+			const k = this._getAccountBucket?.();
+			return typeof k === 'string' && k ? k : 'default';
+		}
+
+		_folderIdOf(item) {
+			return typeof GC.getSnippetFolderId === 'function'
+				? GC.getSnippetFolderId(item, this._bucketKey())
+				: (item?.folderId || '');
+		}
+
 		_filteredItems() {
 			const activeFolders = this._getActiveFolderIds();
 			const q = this.searchQuery.trim().toLowerCase();
@@ -349,8 +361,10 @@
 				const aPin = a.pinned ? 1 : 0;
 				const bPin = b.pinned ? 1 : 0;
 				if (aPin !== bPin) return bPin - aPin;
-				const aFolder = a.folderId && activeFolders.has(a.folderId) ? 1 : 0;
-				const bFolder = b.folderId && activeFolders.has(b.folderId) ? 1 : 0;
+				const aFid = this._folderIdOf(a);
+				const bFid = this._folderIdOf(b);
+				const aFolder = aFid && activeFolders.has(aFid) ? 1 : 0;
+				const bFolder = bFid && activeFolders.has(bFid) ? 1 : 0;
 				if (aFolder !== bFolder) return bFolder - aFolder;
 				return (b.updatedAt || 0) - (a.updatedAt || 0);
 			});
@@ -362,6 +376,7 @@
 			if (!cleanTitle || !cleanBody.trim()) return null;
 			const cleanTags = Array.isArray(tags) ? tags : parseTagsInput(tags);
 			const now = Date.now();
+			const bucket = this._bucketKey();
 
 			if (id) {
 				const existing = this.items.find((it) => it.id === id);
@@ -369,7 +384,8 @@
 					existing.title = cleanTitle;
 					existing.body = cleanBody;
 					existing.tags = cleanTags;
-					existing.folderId = String(folderId || '');
+					if (typeof GC.setSnippetFolderId === 'function') GC.setSnippetFolderId(existing, bucket, folderId);
+					else existing.folderId = String(folderId || '');
 					existing.pinned = Boolean(pinned);
 					existing.updatedAt = now;
 					this._persist();
@@ -382,10 +398,12 @@
 				title: cleanTitle,
 				body: cleanBody,
 				tags: cleanTags,
-				folderId: String(folderId || ''),
+				folderId: '',
 				pinned: Boolean(pinned),
 				updatedAt: now
 			};
+			if (typeof GC.setSnippetFolderId === 'function') GC.setSnippetFolderId(created, bucket, folderId);
+			else created.folderId = String(folderId || '');
 			this.items.unshift(created);
 			this._persist();
 			return created;
@@ -648,10 +666,11 @@
 				titleSpan.textContent = item.title;
 				topLine.appendChild(titleSpan);
 
-				if (item.folderId && activeFolders.has(item.folderId)) {
+				const itemFolderId = this._folderIdOf(item);
+				if (itemFolderId && activeFolders.has(itemFolderId)) {
 					const badge = document.createElement('span');
 					badge.className = 'gc-snippets__badge gc-snippets__badge--folder';
-					badge.textContent = foldersById.get(item.folderId) || tr('snippetsFolderBadge', 'Folder');
+					badge.textContent = foldersById.get(itemFolderId) || tr('snippetsFolderBadge', 'Folder');
 					topLine.appendChild(badge);
 				}
 
@@ -765,7 +784,7 @@
 				const opt = document.createElement('option');
 				opt.value = f.id;
 				opt.textContent = f.name;
-				if (existing?.folderId === f.id) opt.selected = true;
+				if (existing && this._folderIdOf(existing) === f.id) opt.selected = true;
 				folderSelect.appendChild(opt);
 			}
 

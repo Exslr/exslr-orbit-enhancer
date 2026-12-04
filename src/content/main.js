@@ -429,11 +429,18 @@
 		: null;
 	enhancements?.start();
 
+	let snapshotEmail = '';
+	const activeAccountBucket = () => {
+		const em = readEmail() || snapshotEmail;
+		return typeof GC.accountBucketKey === 'function' ? GC.accountBucketKey(em) : 'default';
+	};
+
 	const folders = GC.folders?.OrbitFolders
 		? new GC.folders.OrbitFolders({
 			getCurrentChat: () => (currentConversationId
 				? { id: currentConversationId, title: chatTitle(), href: window.location.pathname }
 				: null),
+			getAccountBucket: () => activeAccountBucket(),
 			onChange: () => snippets?.notifyFoldersChanged?.()
 		})
 		: null;
@@ -444,6 +451,7 @@
 			onDraftChange: () => scheduleDraftUpdate(),
 			getFolders: () => folders?.getFolders?.() || [],
 			getActiveFolderIds: () => folders?.getFolderIdsForChat?.(currentConversationId) || new Set(),
+			getAccountBucket: () => activeAccountBucket(),
 			mountTrigger: (el) => ui.setUsageLeftControl?.(el)
 		})
 		: null;
@@ -1684,6 +1692,11 @@
 	async function seedFromSnapshot() {
 		const key = GC.snapshotKey(account());
 		const snapshot = (await GC.storageGet(key))?.[key];
+		if (snapshot?.email && snapshot.account === account()) {
+			snapshotEmail = snapshot.email;
+			folders?.syncAccountBucket?.();
+			snippets?.notifyFoldersChanged?.();
+		}
 		if (!snapshot || usageState || snapshot.account !== account()) return;
 		// One that has reset since is followed by the next, empty: shown as that.
 		const usable = (w) => typeof w?.utilization === 'number' && Number.isFinite(Date.parse(w.resets_at));

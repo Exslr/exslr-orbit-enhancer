@@ -4,7 +4,7 @@
 
 # Exslr Orbit - Enhancer for Gemini
 
-**Precision cockpit, sidebar folders, `/` prompt library, live token & context meter, Chat Timeline, and composer enhancements for Google Gemini — 100% local, MIT open-source.**
+**Precision cockpit, sidebar folders, `/` prompt library, live token & context meter, Chat Timeline, Google Drive cloud backup, and composer enhancements for Google Gemini — local-first, MIT open-source.**
 
 <p>
   <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues">Issues</a>
@@ -51,18 +51,18 @@
 
 Google Gemini handles massive context windows and multi-turn research sessions, yet the web interface hides your remaining quota, forces repetitive model switching, and lacks long-thread navigation or composer ergonomics.
 
-**Exslr Orbit** adds a native-feeling, glass-morphic cockpit directly to `gemini.google.com` with **zero backend servers**, **zero telemetry**, and **least-privilege permissions** (`storage` only).
+**Exslr Orbit** adds a native-feeling, glass-morphic cockpit directly to `gemini.google.com` with **zero developer backend**, **zero telemetry**, **optional personal Google Drive backup**, and **least-privilege permissions** (`storage` only at install).
 
 | Module | What It Gives You |
 | :--- | :--- |
 | **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with 5-hour & weekly usage rings, reset countdowns, multi-account switching (`/u/0`, `/u/1`, …), and quick Reading Width control. |
 | **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, exact smart-pasted `.txt` tracking, live draft count, and model-aware window ceiling (`Free 32K`, `Plus 128K`, `Pro 1M`, `Ultra 1M`). |
-| **Sidebar Local Folders** | Native-aligned local folders mounted between Gemini's `Notebooks` and `All` — drag-and-drop archiving, `⋮` Batch Archive modal, zero-refresh SPA chat opening, deleted-chat toast, and auto-sync removal when you delete a chat natively. |
+| **Sidebar Local Folders** | Native-aligned local folders mounted between Gemini's `Notebooks` and `All` — separate spaces per Google account, drag-and-drop & `⋮` Batch Archive, zero-refresh SPA chat opening, deleted-chat toast, and auto-sync removal when you delete a chat natively. |
 | **Prompt Library (`/`)** | Quick-insert reusable prompt templates via the left dock pill or typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
 | **Chat Timeline Navigator** | Full `1..N` right-edge timeline with jump-to-first-turn (`↑`), centered frosted scroll-to-bottom (`↓`), and one-click local Markdown / Plain Text export. |
 | **On-Page Usage Dock** | Compact horizontal 5-hour & weekly progress bars with reset countdowns right below the composer. |
 | **Zero-Flash Model & Thinking Switcher** | Automatically selects your preferred default model and thinking level (`Off`, `Low`, `Medium`, `High`) on new chats, with one-click `Scan` model detection. |
-| **Composer & Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), and single-file local JSON backup & restore. |
+| **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (keeps latest 3 versions to restore anytime), and single-file local JSON backup & restore. |
 
 ---
 
@@ -124,7 +124,8 @@ All enhancements can be toggled live—changes apply immediately to open Gemini 
 
 - **Chat Timeline**: Hover over the right-edge dots to preview any turn (`1..N`), click to smooth-scroll directly to that turn (including cancellable upward lazy-loading for earlier turns and a `↑` jump-to-first-turn shortcut), or click the centered frosted `↓` pill to return to the bottom.
 - **Local Export**: Export the active conversation directly to **Markdown (`.md`)** or **Plain Text (`.txt`)**—written straight to your browser's Downloads folder, never uploaded anywhere.
-- **Settings & Local JSON Backup**: Switch UI language (**Auto** / **English** / **中文**), theme (**Device** / **Light** / **Dark**), context counting mode (**Weighted** / **Exact**), toggle individual widgets, and export or restore your settings, folders, and prompt templates in a single validated local JSON file (`<= 2 MiB`).
+- **Google Drive Cloud Backup & Local JSON**: Inside `Settings → Data backup`, connect your personal **Google Drive** anytime to manually upload backups of your settings, folders, and prompt library—keeping the **latest 3 versions** so you can pick which snapshot to restore—or use one-click **Local JSON** export/import (`<= 2 MiB`) completely offline.
+- **Appearance & Counting Mode**: Switch UI language (**Auto** / **English** / **中文**), theme (**Device** / **Light** / **Dark**), context counting mode (**Weighted** / **Exact**), and toggle individual widgets live.
 
 ---
 
@@ -134,9 +135,9 @@ Exslr Orbit is architected so that **your conversations never leave your browser
 
 | Check | Guarantee |
 | :--- | :--- |
-| **Declared Permissions** | Only `storage` (for local preferences & cached quota snapshots). No `tabs`, no `cookies`, no `history`, no `<all_urls>`. |
-| **Site Access** | Strictly scoped to `https://gemini.google.com/*`. |
-| **External Network Requests** | **Zero (0 KB).** No analytics, no crash reporters, no remote CDN fonts, no third-party APIs. |
+| **Declared Permissions** | Only `storage` at install (on Chrome/Edge). Optional `identity` and host access are requested only if you click Refresh without a Gemini tab open or opt into Google Drive backup. No `tabs`, no `cookies`, no `history`, no `<all_urls>`. |
+| **Site Access** | Content scripts run strictly on `https://gemini.google.com/*`. Optional Google Drive backup talks directly to your own Google Drive only when you click upload or restore. |
+| **Telemetry & Backend** | **Zero (0 KB).** No developer servers, no analytics, no crash reporters, no remote CDN fonts. |
 | **Bundled Assets** | `o200k_base` tokenizer and popup Latin font are vendored locally and verified by SHA-256 checksums in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). |
 | **Firefox Data Declaration** | Declares `browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`. |
 | **No Dynamic Code** | Zero `eval`, zero `new Function`, zero `innerHTML` in shipped code. Verified automatically by the security test suite on every commit. |
@@ -154,7 +155,7 @@ Exslr Orbit ships **zero runtime dependencies**. Dev dependencies (`eslint`) are
 git clone https://github.com/Exslr/exslr-orbit-enhancer-for-gemini.git
 cd exslr-orbit-enhancer-for-gemini
 
-# Run all 9 automated test suites (bridge, enhancements, packaging, page, parsing, popup, security, sponsors, workflow)
+# Run all 10 automated test suites (bridge, drive, enhancements, packaging, page, parsing, popup, security, sponsors, workflow)
 npm test
 
 # Lint the codebase
@@ -193,8 +194,8 @@ npx eslint .
 | <img src="./docs/assets/en/03-folders-prompts.png" alt="Sidebar Folders and Prompt Library" width="420" /> | <img src="./docs/assets/en/04-chat-timeline.png" alt="Chat Timeline and Usage Dock" width="420" /> |
 
 <div align="center">
-  <strong>05 · Enhancements & Local JSON Backup</strong><br /><br />
-  <img src="./docs/assets/en/05-enhancements-privacy.png" alt="Enhancements and Local Backup" width="620" />
+  <strong>05 · Enhancements &amp; Google Drive / Local Backup</strong><br /><br />
+  <img src="./docs/assets/en/05-enhancements-privacy.png" alt="Enhancements and Google Drive or Local Backup" width="620" />
 </div>
 
 </details>
