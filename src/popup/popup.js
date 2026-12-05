@@ -1470,6 +1470,8 @@
 					okBtn.addEventListener('click', async () => {
 						if (driveBusy || !GC.DriveSync) return;
 						driveBusy = true;
+						if (driveUploadBtn) driveUploadBtn.disabled = true;
+						if (driveRestoreBtn) driveRestoreBtn.disabled = true;
 						setDriveStatusMsg(tr('driveRestoringMsg', 'Restoring backup\u2026'), false);
 						renderDriveList();
 						try {
@@ -1484,8 +1486,6 @@
 							const { fCount, sCount } = await applyRestoredData(dl.data);
 							driveListOpen = false;
 							driveConfirmId = '';
-							renderDriveUi();
-							renderDriveList();
 							setDriveStatusMsg(tr('backupRestoredMsg', 'Restored settings, {folders} folders, {items} templates', {
 								folders: fCount,
 								items: sCount
@@ -1498,6 +1498,9 @@
 							setDriveStatusMsg(tr('driveExpiredMsg', 'Google Drive authorization expired. Please reconnect and try again.'), true);
 						} finally {
 							driveBusy = false;
+							if (driveUploadBtn) driveUploadBtn.disabled = false;
+							if (driveRestoreBtn) driveRestoreBtn.disabled = false;
+							renderDriveUi();
 							renderDriveList();
 						}
 					});
@@ -1596,10 +1599,13 @@
 		driveUploadBtn?.addEventListener('click', async () => {
 			if (!GC.DriveSync?.uploadBackup || driveBusy) return;
 			driveBusy = true;
+			driveListOpen = false;
+			driveConfirmId = '';
 			driveUploadBtn.disabled = true;
 			if (driveRestoreBtn) driveRestoreBtn.disabled = true;
 			if (driveUploadLabel) driveUploadLabel.textContent = tr('driveUploadingBtn', 'Backing up\u2026');
 			setDriveStatusMsg('', false);
+			renderDriveList();
 			try {
 				const payload = await buildBackupPayload();
 				const res = await GC.DriveSync.uploadBackup(payload);
@@ -1620,6 +1626,8 @@
 				driveUploadBtn.disabled = false;
 				if (driveRestoreBtn) driveRestoreBtn.disabled = false;
 				if (driveUploadLabel) driveUploadLabel.textContent = tr('driveUploadBtn', 'Back up now');
+				renderDriveUi();
+				renderDriveList();
 			}
 		});
 
@@ -1634,6 +1642,7 @@
 			}
 			driveBusy = true;
 			driveRestoreBtn.disabled = true;
+			if (driveUploadBtn) driveUploadBtn.disabled = true;
 			setDriveStatusMsg(tr('driveLoadingList', 'Loading backups\u2026'), false);
 			try {
 				const res = await GC.DriveSync.listBackups();
@@ -1646,15 +1655,11 @@
 				if (driveItems.length === 0) {
 					driveListOpen = false;
 					setDriveStatusMsg(tr('driveEmptyList', 'No backups found in Google Drive yet'), false);
-					renderDriveUi();
-					renderDriveList();
 					return;
 				}
 				driveListOpen = true;
 				driveConfirmId = '';
 				setDriveStatusMsg('', false);
-				renderDriveUi();
-				renderDriveList();
 			} catch {
 				await GC.DriveSync.markExpired?.();
 				await refreshDriveStatus();
@@ -1662,6 +1667,9 @@
 			} finally {
 				driveBusy = false;
 				driveRestoreBtn.disabled = false;
+				if (driveUploadBtn) driveUploadBtn.disabled = false;
+				renderDriveUi();
+				renderDriveList();
 			}
 		});
 

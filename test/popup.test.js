@@ -50,7 +50,7 @@ function storageWith(items, { failGet = false } = {}) {
 	return { store, chrome: { storage: { local, onChanged: { addListener() {} } }, permissions: { request: async () => true } } };
 }
 
-async function popup({ store = {}, fetch, failGet } = {}) {
+async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 	const { store: saved, chrome } = storageWith(store, { failGet });
 	const byId = {};
 	const opened = [];
@@ -148,6 +148,7 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 			c.window.open = (url) => opened.push(url);
 		}
 	}, 'src/content/constants.js', 'src/content/i18n.js');
+	if (driveSync) ctx.GeminiCounter.DriveSync = driveSync;
 	run(ctx, 'src/popup/popup.js');
 	await settle(10);
 	const items = () => byId.accountMenu.children;
@@ -627,6 +628,54 @@ async function popup({ store = {}, fetch, failGet } = {}) {
 		t('rejects invalid backup schema without clobbering existing folders',
 			byId.backupStatus.classList.contains('backup-status--error') &&
 			saved['gc:folders']?.folders?.[0]?.name === 'Research');
+	}
+
+	section('Google Drive backup list & restore buttons stay clickable');
+	{
+		let downloadedId = '';
+		const { byId, saved } = await popup({
+			store: twoAccounts(),
+			driveSync: {
+				getLocalStatus: async () => ({ state: 'connected', lastBackupAt: Date.now() }),
+				listBackups: async () => ({
+					ok: true,
+					items: [{ id: 'drive_bak_001', name: 'exslr-orbit-backup-20261206.json', createdTime: '2026-12-06T03:00:00Z', folderCount: 1, snippetCount: 1 }]
+				}),
+				downloadBackup: async (id) => {
+					downloadedId = id;
+					return {
+						ok: true,
+						data: {
+							settings: { tokenCounter: true, localFolders: true, snippetLibrary: true, contextEstimateMode: 'exact' },
+							folders: { collapsedSection: false, showAll: false, folders: [{ id: 'fld_cloud', name: 'CloudFolder', pinned: false, expanded: false, createdAt: 1, chats: [] }] },
+							snippets: { items: [{ id: 'snp_cloud', title: 'CloudTpl', body: 'Hello {{}}', tags: [], pinned: false, folderId: '', updatedAt: 1 }] }
+						}
+					};
+				},
+				markExpired: async () => {}
+			}
+		});
+		byId.driveRestoreBtn.fire('click');
+		await settle(15);
+		const row = byId.driveBackupList.children[0];
+		const restoreItemBtn = row?.children?.[1]?.children?.[0];
+		t('per-version Restore button is enabled after backup list finishes loading',
+			byId.driveBackupList.hidden === false && Boolean(restoreItemBtn) && restoreItemBtn.disabled === false);
+
+		restoreItemBtn.fire('click');
+		await settle(5);
+		const confirmRow = byId.driveBackupList.children[0];
+		const okBtn = confirmRow?.children?.[1]?.children?.[1];
+		t('clicking row Restore reveals enabled inline Confirm button',
+			Boolean(okBtn) && okBtn.disabled === false);
+
+		okBtn.fire('click');
+		await settle(15);
+		t('clicking inline Confirm downloads and restores selected Drive backup',
+			downloadedId === 'drive_bak_001' &&
+			saved['gc:folders']?.folders?.[0]?.name === 'CloudFolder' &&
+			saved['gc:snippets']?.items?.[0]?.title === 'CloudTpl' &&
+			byId.driveBackupList.hidden === true);
 	}
 
 	process.exit(report('popup'));
