@@ -1,6 +1,6 @@
-# Runs on every push and pull request. This is the workflow worth making a
-# required status check: it is what stops a broken or less-safe build reaching
-# a release tag.
+# Runs on every push and pull request to main, plus manual dropdown builds.
+# This is the workflow worth making a required status check: it is what stops
+# a broken or less-safe build reaching a release tag.
 name: CI
 
 on:
@@ -8,6 +8,26 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Extension platform(s) to package"
+        type: choice
+        required: true
+        default: "all"
+        options:
+          - all
+          - gemini
+          - grok
+      browser:
+        description: "Browser target(s) to package"
+        type: choice
+        required: true
+        default: "all"
+        options:
+          - all
+          - chrome
+          - firefox
 
 # Read-only. Nothing here needs to write to the repository.
 permissions:
@@ -47,21 +67,75 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Chromium only: there is no Firefox build of this extension.
-      - name: The release build actually produces the zip
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+
+      - name: Build and verify isolated packages
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          BROWSER: ${{ inputs.browser }}
         run: |
           set -euo pipefail
-          mkdir -p dist/chrome
-          cp -r src icons manifest.json LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/chrome/
-          (cd dist/chrome && zip -qr ../chrome.zip *)
-          test -s dist/chrome.zip
-          # Tests, screenshots and design sources must never reach a published zip.
-          if unzip -l dist/chrome.zip | grep -qE "node_modules|/test/|img/|design/"; then
-            echo "::error::a non-extension directory leaked into the zip"
+          node scripts/build.js "${PLATFORM:-all}" "${BROWSER:-all}"
+          mkdir -p dist/artifacts
+
+          BUILT_COUNT=0
+          for TARGET in gemini-chrome gemini-firefox grok-chrome grok-firefox; do
+            DIR="dist/${TARGET}"
+            if [ ! -d "$DIR" ]; then
+              continue
+            fi
+            BUILT_COUNT=$((BUILT_COUNT + 1))
+            ZIP="dist/artifacts/exslr-orbit-${TARGET}.zip"
+            (cd "$DIR" && zip -qr "../artifacts/exslr-orbit-${TARGET}.zip" .)
+            test -s "$ZIP"
+
+            # Tests, build scripts, screenshots and design sources must never reach a published zip.
+            if unzip -l "$ZIP" | grep -qE "node_modules|/test/|scripts/|img/|design/"; then
+              echo "::error::a non-extension directory leaked into $ZIP"
+              exit 1
+            fi
+
+            # Cross-platform isolation checks.
+            if [[ "$TARGET" == gemini-* ]] && unzip -l "$ZIP" | grep -q "src/platforms/grok/"; then
+              echo "::error::Grok scripts leaked into $ZIP"
+              exit 1
+            fi
+            if [[ "$TARGET" == grok-* ]] && unzip -l "$ZIP" | grep -qE "src/injected/bridge\.js|src/content/main\.js"; then
+              echo "::error::Gemini-only scripts leaked into $ZIP"
+              exit 1
+            fi
+
+            # Every file the built manifest names must exist in the zip.
+            for f in $(jq -r '[(.icons // {})[], (.action.default_icon // {})[], (.action.default_popup // empty), (.content_scripts[] | (.js // [])[], (.css // [])[])] | unique[]' "$DIR/manifest.json"); do
+              unzip -l "$ZIP" | grep -q " $f$" || { echo "::error::$f is declared in $TARGET/manifest.json but missing from $ZIP"; exit 1; }
+            done
+
+            if [[ "$TARGET" == *-firefox ]]; then
+              EXPECTED_GECKO="orbit@exslr.com"
+              if [[ "$TARGET" == grok-* ]]; then
+                EXPECTED_GECKO="orbit-grok@exslr.com"
+              fi
+              unzip -p "$ZIP" manifest.json | jq -e --arg id "$EXPECTED_GECKO" '
+                .browser_specific_settings.gecko.id == $id and
+                .browser_specific_settings.gecko.strict_min_version == "128.0" and
+                (.minimum_chrome_version == null) and
+                ((.browser_specific_settings.gecko.data_collection_permissions.required // []) == ["none"])
+              ' > /dev/null
+            fi
+
+            echo "${TARGET} $(du -h "$ZIP" | cut -f1)"
+          done
+
+          if [ "$BUILT_COUNT" -eq 0 ]; then
+            echo "::error::No packages were built"
             exit 1
           fi
-          # Every file the manifest names is in the zip.
-          for f in $(jq -r '[.icons[], .action.default_icon[], .action.default_popup, (.content_scripts[] | .js[], (.css // [])[])] | unique[]' manifest.json); do
-            unzip -l dist/chrome.zip | grep -q " $f$" || { echo "::error::$f is declared but not packaged"; exit 1; }
-          done
-          echo "chrome $(du -h dist/chrome.zip | cut -f1)"
+
+      - name: Upload built packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exslr-orbit-packages
+          path: dist/artifacts/*.zip
+          retention-days: 14

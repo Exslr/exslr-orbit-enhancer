@@ -1,62 +1,147 @@
 name: Build and Release Extension
 
-# Bumping "version" in manifest.json on main is the release: this creates the
-# v<version> tag and the GitHub release. Pushes that touch manifest.json without
-# changing the version (a permission edit, say) find the tag already there and stop.
-# Run it by hand (from main) to retry a release that failed part-way (it updates
-# the existing one). Pushing a v*.*.* tag by hand does nothing.
+# Bumping "version" in manifest.json (Gemini) or platforms/grok/manifest.json (Grok)
+# on main cuts that platform's tag and GitHub release independently.
+# Run manually from Actions with dropdown choices to build downloadable ZIPs
+# or cut a release for a chosen platform and browser set.
 on:
   push:
     branches: ["main"]
-    paths: ["manifest.json"]
+    paths:
+      - "manifest.json"
+      - "platforms/grok/manifest.json"
   workflow_dispatch:
+    inputs:
+      platform:
+        description: "Extension platform to build / release"
+        type: choice
+        required: true
+        default: "gemini"
+        options:
+          - gemini
+          - grok
+          - all
+      browser:
+        description: "Browser package(s) to build"
+        type: choice
+        required: true
+        default: "all"
+        options:
+          - all
+          - chrome
+          - firefox
+      mode:
+        description: "Build downloadable ZIP artifacts only, or publish a GitHub Release"
+        type: choice
+        required: true
+        default: "build-only"
+        options:
+          - build-only
+          - release
 
 # Two quick pushes must not race to create the same tag.
 concurrency:
   group: release
   cancel-in-progress: false
 
-# Default to read-only; the release job opts into what it needs.
+# Default to read-only; release jobs opt into contents: write.
 permissions:
   contents: read
 
 jobs:
   check:
-    name: Is this a new version?
+    name: Resolve targets and versions
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      release: ${{ steps.version.outputs.release }}
+      run_gemini: ${{ steps.resolve.outputs.run_gemini }}
+      run_grok: ${{ steps.resolve.outputs.run_grok }}
+      mode: ${{ steps.resolve.outputs.mode }}
+      browser: ${{ steps.resolve.outputs.browser }}
+      gemini_tag: ${{ steps.resolve.outputs.gemini_tag }}
+      grok_tag: ${{ steps.resolve.outputs.grok_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
-      - id: version
+      - id: resolve
+        env:
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_BROWSER: ${{ inputs.browser }}
+          INPUT_MODE: ${{ inputs.mode }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          # A manual run can be started from any branch; releases come from main only.
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Releases are cut from main, not $GITHUB_REF"
+          GEMINI_VER=$(jq -r .version manifest.json)
+          GROK_VER=$(jq -r .version platforms/grok/manifest.json)
+          if ! [[ "$GEMINI_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::manifest.json version '$GEMINI_VER' is not MAJOR.MINOR.PATCH"
             exit 1
           fi
-          VERSION=$(jq -r .version manifest.json)
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::manifest version '$VERSION' is not MAJOR.MINOR.PATCH"
+          if ! [[ "$GROK_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::platforms/grok/manifest.json version '$GROK_VER' is not MAJOR.MINOR.PATCH"
             exit 1
-          fi
-          TAG="v$VERSION"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] &&
-             git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$TAG already exists, nothing to release"
-          else
-            echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
+          GEMINI_TAG="v${GEMINI_VER}"
+          GROK_TAG="grok-v${GROK_VER}"
+          RUN_GEMINI="false"
+          RUN_GROK="false"
+
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            MODE="${INPUT_MODE:-build-only}"
+            BROWSER="${INPUT_BROWSER:-all}"
+            PLATFORM="${INPUT_PLATFORM:-gemini}"
+            if [ "$MODE" = "release" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Releases are cut from main, not $GITHUB_REF"
+              exit 1
+            fi
+            if [ "$PLATFORM" = "gemini" ] || [ "$PLATFORM" = "all" ]; then
+              RUN_GEMINI="true"
+            fi
+            if [ "$PLATFORM" = "grok" ] || [ "$PLATFORM" = "all" ]; then
+              RUN_GROK="true"
+            fi
+          else
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Releases are cut from main, not $GITHUB_REF"
+              exit 1
+            fi
+            MODE="release"
+            BROWSER="all"
+            MODIFIED=""
+            if [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              MODIFIED=$(git diff --diff-filter=M --name-only "$BEFORE" "$GITHUB_SHA")
+            fi
+
+            if printf '%s\n' "$MODIFIED" | grep -Fxq "manifest.json"; then
+              if git ls-remote --exit-code --tags origin "refs/tags/$GEMINI_TAG" > /dev/null; then
+                echo "::notice::$GEMINI_TAG already exists, skipping Gemini release"
+              else
+                RUN_GEMINI="true"
+              fi
+            fi
+
+            if printf '%s\n' "$MODIFIED" | grep -Fxq "platforms/grok/manifest.json"; then
+              if git ls-remote --exit-code --tags origin "refs/tags/$GROK_TAG" > /dev/null; then
+                echo "::notice::$GROK_TAG already exists, skipping Grok release"
+              else
+                RUN_GROK="true"
+              fi
+            fi
+          fi
+
+          echo "run_gemini=$RUN_GEMINI" >> "$GITHUB_OUTPUT"
+          echo "run_grok=$RUN_GROK" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "browser=$BROWSER" >> "$GITHUB_OUTPUT"
+          echo "gemini_tag=$GEMINI_TAG" >> "$GITHUB_OUTPUT"
+          echo "grok_tag=$GROK_TAG" >> "$GITHUB_OUTPUT"
+
   verify:
-    name: Verify before publishing
+    name: Verify before packaging
     needs: check
-    if: needs.check.outputs.release == 'true'
+    if: needs.check.outputs.run_gemini == 'true' || needs.check.outputs.run_grok == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,88 +157,109 @@ jobs:
 
       # The tag is public the moment the release is created, so everything that
       # can fail should fail here rather than after artifacts are attached.
-      # (npm test also checks manifest.json and package.json agree.)
       - run: npm test
       - run: npx eslint .
 
-  build-and-release:
-    name: Build and publish
+  build-gemini:
+    name: Build Gemini package (${{ needs.check.outputs.gemini_tag }})
     needs: [check, verify]
+    if: needs.check.outputs.run_gemini == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # only this job writes: it creates the tag and the release
+      contents: write
     env:
-      TAG: ${{ needs.check.outputs.tag }}
-      # Exposed at job level so the upload step's `if` can test for it.
+      TAG: ${{ needs.check.outputs.gemini_tag }}
+      MODE: ${{ needs.check.outputs.mode }}
+      BROWSER: ${{ needs.check.outputs.browser }}
       CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Build both Chromium (Chrome, Edge, Brave, Opera, Vivaldi, Arc) and Firefox (128+)
-      # packages from the same source tree; the Firefox manifest is derived from manifest.json.
-      - name: Build Artifacts
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+
+      - name: Build Gemini artifacts
         run: |
           set -euo pipefail
-          mkdir -p dist/chrome dist/firefox
-          cp -r _locales src icons manifest.json LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/chrome/
-          (cd dist/chrome && zip -r "../../exslr-orbit-chrome-${TAG}.zip" *)
+          node scripts/build.js gemini "$BROWSER"
 
-          cp -r _locales src icons LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/firefox/
-          node scripts/firefox-manifest.js dist/firefox/manifest.json
-          (cd dist/firefox && zip -r "../../exslr-orbit-firefox-${TAG}.zip" *)
+          if [ -d dist/gemini-chrome ]; then
+            (cd dist/gemini-chrome && zip -r "../../exslr-orbit-chrome-${TAG}.zip" .)
+          fi
+          if [ -d dist/gemini-firefox ]; then
+            (cd dist/gemini-firefox && zip -r "../../exslr-orbit-firefox-${TAG}.zip" .)
+          fi
 
-      - name: Check the artifacts are sane
+      - name: Check Gemini artifacts are sane
         run: |
           set -euo pipefail
-          CHROME_ZIP="exslr-orbit-chrome-${TAG}.zip"
-          FIREFOX_ZIP="exslr-orbit-firefox-${TAG}.zip"
-          for ZIP in "$CHROME_ZIP" "$FIREFOX_ZIP"; do
+          shopt -s nullglob
+          ZIPS=(exslr-orbit-*-"${TAG}".zip)
+          if [ "${#ZIPS[@]}" -eq 0 ]; then
+            echo "::error::No Gemini zip artifacts produced"
+            exit 1
+          fi
+
+          for ZIP in "${ZIPS[@]}"; do
             test -s "$ZIP" || { echo "::error::$ZIP is missing or empty"; exit 1; }
-            # Tests, build scripts, node_modules, screenshots and design sources must never reach a published zip.
             if unzip -l "$ZIP" | grep -qE "node_modules|/test/|scripts/|img/|design/"; then
               echo "::error::a non-extension directory leaked into $ZIP"
               exit 1
             fi
-            # Publishing a zip whose manifest disagrees with the tag would be worse than failing the release.
+            if unzip -l "$ZIP" | grep -q "src/platforms/grok/"; then
+              echo "::error::Grok scripts leaked into $ZIP"
+              exit 1
+            fi
             unzip -p "$ZIP" manifest.json |
               jq -e --arg v "${TAG#v}" '.version == $v' > /dev/null
           done
-          unzip -p "$FIREFOX_ZIP" manifest.json |
-            jq -e '.browser_specific_settings.gecko.id == "orbit@exslr.com" and .browser_specific_settings.gecko.strict_min_version == "128.0" and (.minimum_chrome_version == null)' > /dev/null
+
+          FIREFOX_ZIP="exslr-orbit-firefox-${TAG}.zip"
+          if [ -f "$FIREFOX_ZIP" ]; then
+            unzip -p "$FIREFOX_ZIP" manifest.json | jq -e '
+              .browser_specific_settings.gecko.id == "orbit@exslr.com" and
+              .browser_specific_settings.gecko.strict_min_version == "128.0" and
+              (.minimum_chrome_version == null) and
+              ((.browser_specific_settings.gecko.data_collection_permissions.required // []) == ["none"])
+            ' > /dev/null
+          fi
 
       - name: Record checksums
         run: |
           set -euo pipefail
-          sha256sum exslr-orbit-chrome-*.zip exslr-orbit-firefox-*.zip | tee SHA256SUMS.txt
+          sha256sum exslr-orbit-*-"${TAG}".zip | tee SHA256SUMS.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exslr-orbit-gemini-${{ needs.check.outputs.gemini_tag }}
+          path: |
+            exslr-orbit-*-${{ needs.check.outputs.gemini_tag }}.zip
+            SHA256SUMS.txt
+          retention-days: 14
 
       - name: Create GitHub Release
+        if: env.MODE == 'release'
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          tag_name: ${{ needs.check.outputs.tag }}
+          tag_name: ${{ needs.check.outputs.gemini_tag }}
           target_commitish: ${{ github.sha }}
           files: |
-            exslr-orbit-chrome-*.zip
-            exslr-orbit-firefox-*.zip
+            exslr-orbit-*-${{ needs.check.outputs.gemini_tag }}.zip
             SHA256SUMS.txt
           generate_release_notes: true
 
-      # Uploads the package as a draft in the Web Store dashboard. It deliberately
-      # does NOT call :publish, so nothing is submitted for review until you press
-      # the button yourself.
-      #
-      # Written with curl rather than a marketplace action on purpose: these
-      # credentials can publish to every user of the extension, and no third-party
-      # action needs that level of access.
-      #
-      # Skipped automatically when the secrets are absent, so forks still build.
-      # The item id is a secret too (CWS_ITEM_ID): the extension has no store
-      # listing yet, so there is no id to write here.
       - name: Upload package to the Chrome Web Store
-        if: env.CWS_CLIENT_ID != ''
+        if: env.MODE == 'release' && env.CWS_CLIENT_ID != ''
         run: |
           set -euo pipefail
           ZIP="exslr-orbit-chrome-${TAG}.zip"
+          if [ ! -f "$ZIP" ]; then
+            echo "::notice::$ZIP was not built (browser=$BROWSER); skipping Chrome Web Store upload"
+            exit 0
+          fi
           if [ -z "${CWS_ITEM_ID:-}" ]; then
             echo "::error::CWS_ITEM_ID is not set: add the store listing's item id as a repository secret"
             exit 1
@@ -193,3 +299,140 @@ jobs:
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
           CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+
+  build-grok:
+    name: Build Grok package (${{ needs.check.outputs.grok_tag }})
+    needs: [check, verify]
+    if: needs.check.outputs.run_grok == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check.outputs.grok_tag }}
+      MODE: ${{ needs.check.outputs.mode }}
+      BROWSER: ${{ needs.check.outputs.browser }}
+      CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CWS_GROK_ITEM_ID: ${{ secrets.CWS_GROK_ITEM_ID }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+
+      - name: Build Grok artifacts
+        run: |
+          set -euo pipefail
+          node scripts/build.js grok "$BROWSER"
+
+          if [ -d dist/grok-chrome ]; then
+            (cd dist/grok-chrome && zip -r "../../exslr-orbit-grok-chrome-${TAG}.zip" .)
+          fi
+          if [ -d dist/grok-firefox ]; then
+            (cd dist/grok-firefox && zip -r "../../exslr-orbit-grok-firefox-${TAG}.zip" .)
+          fi
+
+      - name: Check Grok artifacts are sane
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ZIPS=(exslr-orbit-grok-*-"${TAG}".zip)
+          if [ "${#ZIPS[@]}" -eq 0 ]; then
+            echo "::error::No Grok zip artifacts produced"
+            exit 1
+          fi
+
+          for ZIP in "${ZIPS[@]}"; do
+            test -s "$ZIP" || { echo "::error::$ZIP is missing or empty"; exit 1; }
+            if unzip -l "$ZIP" | grep -qE "node_modules|/test/|scripts/|img/|design/"; then
+              echo "::error::a non-extension directory leaked into $ZIP"
+              exit 1
+            fi
+            if unzip -l "$ZIP" | grep -qE "src/injected/bridge\.js|src/content/main\.js"; then
+              echo "::error::Gemini-only scripts leaked into $ZIP"
+              exit 1
+            fi
+            unzip -p "$ZIP" manifest.json |
+              jq -e --arg v "${TAG#grok-v}" '.version == $v' > /dev/null
+          done
+
+          FIREFOX_ZIP="exslr-orbit-grok-firefox-${TAG}.zip"
+          if [ -f "$FIREFOX_ZIP" ]; then
+            unzip -p "$FIREFOX_ZIP" manifest.json | jq -e '
+              .browser_specific_settings.gecko.id == "orbit-grok@exslr.com" and
+              .browser_specific_settings.gecko.strict_min_version == "128.0" and
+              (.minimum_chrome_version == null) and
+              ((.browser_specific_settings.gecko.data_collection_permissions.required // []) == ["none"])
+            ' > /dev/null
+          fi
+
+      - name: Record checksums
+        run: |
+          set -euo pipefail
+          sha256sum exslr-orbit-grok-*-"${TAG}".zip | tee SHA256SUMS.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exslr-orbit-grok-${{ needs.check.outputs.grok_tag }}
+          path: |
+            exslr-orbit-grok-*-${{ needs.check.outputs.grok_tag }}.zip
+            SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Create GitHub Release
+        if: env.MODE == 'release'
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: ${{ needs.check.outputs.grok_tag }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            exslr-orbit-grok-*-${{ needs.check.outputs.grok_tag }}.zip
+            SHA256SUMS.txt
+          generate_release_notes: true
+
+      - name: Upload package to the Chrome Web Store
+        if: env.MODE == 'release' && env.CWS_CLIENT_ID != '' && env.CWS_GROK_ITEM_ID != ''
+        run: |
+          set -euo pipefail
+          ZIP="exslr-orbit-grok-chrome-${TAG}.zip"
+          if [ ! -f "$ZIP" ]; then
+            echo "::notice::$ZIP was not built (browser=$BROWSER); skipping Chrome Web Store upload"
+            exit 0
+          fi
+
+          ACCESS_TOKEN=$(curl -sS --fail-with-body -X POST \
+            https://oauth2.googleapis.com/token \
+            -d client_id="$CWS_CLIENT_ID" \
+            -d client_secret="$CWS_CLIENT_SECRET" \
+            -d refresh_token="$CWS_REFRESH_TOKEN" \
+            -d grant_type=refresh_token | jq -r '.access_token // empty')
+
+          if [ -z "$ACCESS_TOKEN" ]; then
+            echo "::error::Could not exchange the refresh token. Has it been revoked?"
+            exit 1
+          fi
+
+          RESPONSE=$(curl -sS -X POST \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @"$ZIP" \
+            "https://chromewebstore.googleapis.com/upload/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_GROK_ITEM_ID}:upload")
+
+          echo "$RESPONSE" | jq .
+          STATE=$(echo "$RESPONSE" | jq -r '.uploadState // empty')
+
+          if [ "$STATE" != "SUCCESS" ]; then
+            echo "::error::Upload failed ($STATE). Most common cause: the version in platforms/grok/manifest.json is not higher than the one already in the store."
+            echo "$RESPONSE" | jq -r '.itemError[]?.error_detail // empty'
+            exit 1
+          fi
+
+          echo "::notice::Uploaded $(echo "$RESPONSE" | jq -r .crxVersion) as a draft. Press Submit for review in the dashboard when ready."
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_GROK_ITEM_ID: ${{ secrets.CWS_GROK_ITEM_ID }}

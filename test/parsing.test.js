@@ -265,13 +265,27 @@ section('weighted context estimation, 60% attention redline & dock thresholds');
 		GC.IMAGE_TOKEN_ESTIMATE === 1000 &&
 		GC.RICH_DOC_TOKEN_ESTIMATE === 12000 &&
 		GC.TEXT_FILE_TOKEN_ESTIMATE === 4000);
-	t('contextLevel applies 60% optimal attention redline (<45 cyan, 45-59.9 caution, >=60 warn)',
+	t('hasAttentionRedline enables 60% redline strictly for >= 512K windows',
+		GC.hasAttentionRedline(32000) === false &&
+		GC.hasAttentionRedline(128000) === false &&
+		GC.hasAttentionRedline(256000) === false &&
+		GC.hasAttentionRedline(512000) === true &&
+		GC.hasAttentionRedline(1000000) === true &&
+		GC.hasAttentionRedline(2000000) === true);
+	t('contextLevel applies 60% redline for >= 512K windows (<45 cyan, 45-59.9 caution, >=60 warn)',
 		GC.contextLevel(0) === '' &&
 		GC.contextLevel(44.9) === '' &&
 		GC.contextLevel(45) === 'caution' &&
 		GC.contextLevel(59.9) === 'caution' &&
 		GC.contextLevel(60) === 'warn' &&
-		GC.contextLevel(95) === 'warn');
+		GC.contextLevel(95) === 'warn' &&
+		GC.contextLevel(60, { windowLimit: 1000000 }) === 'warn');
+	t('contextLevel applies 75%/90% capacity thresholds for < 512K windows (32K/128K/256K)',
+		GC.contextLevel(63, { windowLimit: 32000 }) === '' &&
+		GC.contextLevel(74.9, { windowLimit: 128000 }) === '' &&
+		GC.contextLevel(75, { windowLimit: 128000 }) === 'caution' &&
+		GC.contextLevel(89.9, { windowLimit: 256000 }) === 'caution' &&
+		GC.contextLevel(90, { windowLimit: 32000 }) === 'warn');
 	t('dockUsageLevel applies anti-anxiety thresholds (<70 calm, 70-84 caution, >=85 warn)',
 		GC.dockUsageLevel(0) === '' &&
 		GC.dockUsageLevel(69.9) === '' &&

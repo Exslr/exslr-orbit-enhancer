@@ -21,7 +21,10 @@
 	const LOAD_POLL_INTERVAL_MS = 850;
 	const LOAD_BATCH_SETTLE_MS = 180;
 	const SVG_NS = 'http://www.w3.org/2000/svg';
-	const CHAT_SCROLLER_SELECTOR = 'infinite-scroller.chat-history, infinite-scroller[data-test-id="chat-history-container"], [data-test-id="chat-history-container"], .chat-history';
+	const CHAT_SCROLLER_SELECTOR = [
+		GC.DOM?.CHAT_SCROLLER,
+		'infinite-scroller.chat-history, infinite-scroller[data-test-id="chat-history-container"], [data-test-id="chat-history-container"], .chat-history'
+	].filter(Boolean).join(', ');
 	const NATIVE_SKIP_SELECTOR = 'button[data-test-id*="answer-now" i], button[data-test-id*="skip-thinking" i], button[data-test-id*="skip_thinking" i], [data-test-id="answer-now-button"], button.answer-now-button';
 	const NATIVE_SKIP_TEXT_RE = /^(?:answer\s+now|skip\s+thinking|立即回答|直接回答|跳过思考)$/i;
 
@@ -31,15 +34,15 @@
 	}
 
 	function stripResponsePrefix(id) {
-		return typeof id === 'string' ? id.replace(/^r_/i, '') : '';
+		return typeof id === 'string' ? id.replace(/^(?:r_|response-|gateway:)/i, '') : '';
 	}
 
 	function readDomTurnId(el) {
 		if (!el) return '';
-		const direct = el.id || el.getAttribute?.('id') || el.getAttribute?.('data-turn-id') || el.dataset?.turnId || '';
+		const direct = el.id || el.getAttribute?.('id') || el.getAttribute?.('data-turn-id') || el.getAttribute?.('data-plane-row') || el.dataset?.turnId || '';
 		if (direct) return String(direct).trim();
 		if (typeof el.querySelector === 'function') {
-			const tagged = el.querySelector('[data-turn-id], [id^="r_"]');
+			const tagged = el.querySelector('[data-turn-id], [id^="r_"], [id^="response-"]');
 			if (tagged) {
 				const found = tagged.getAttribute?.('data-turn-id') || tagged.id || tagged.getAttribute?.('id') || '';
 				if (found) return String(found).trim();

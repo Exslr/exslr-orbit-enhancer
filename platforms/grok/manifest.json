@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "version": "1.0.0",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "optional_permissions": ["identity"],
+  "optional_host_permissions": [
+    "https://grok.com/*",
+    "https://www.googleapis.com/*"
+  ],
+  "oauth2": {
+    "client_id": "822673589159-loa48nk7li2ifbbhtlb58or27c124ucj.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.appdata",
+      "https://www.googleapis.com/auth/drive.file"
+    ]
+  },
+  "description": "__MSG_extDescription__",
+  "homepage_url": "https://orbit.exslr.com/grok",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "96": "icons/icon96.png",
+    "128": "icons/icon128.png",
+    "256": "icons/icon256.png"
+  },
+  "action": {
+    "default_title": "__MSG_extName__",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "96": "icons/icon96.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://grok.com/*"],
+      "css": ["src/styles.css", "src/platforms/grok/theme.css"],
+      "js": [
+        "src/platforms/grok/platform.js",
+        "src/content/constants.js",
+        "src/content/i18n.js",
+        "src/platforms/grok/bridge-client.js",
+        "src/vendor/o200k_base.js",
+        "src/platforms/grok/conversation.js",
+        "src/content/export.js",
+        "src/content/ui.js",
+        "src/content/outline.js",
+        "src/content/enhancements.js",
+        "src/platforms/grok/folders.js",
+        "src/content/snippets.js",
+        "src/platforms/grok/main.js"
+      ]
+    },
+    {
+      "matches": ["https://grok.com/*"],
+      "js": ["src/platforms/grok/bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

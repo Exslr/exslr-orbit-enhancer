@@ -807,7 +807,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			t('unknown plan keeps classic tokens format', /^Token Counter: ~?[\d,.\s]+ tokens$/.test(chip.textContent), chip.textContent);
 			t('unknown plan sets neither caution nor warn class', !chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn'));
 		}
-		// FREE (32K): 60% attention redline -> normal (<45%), caution (45%–59.9%), warn (60%+).
+		// FREE (32K, < 512K): capacity threshold -> normal (<75%), caution (75%–89.9%), warn (90%+), no 60% redline.
 		{
 			const { ctx, dom, GC } = await page({
 				store: { 'gc:settings': { contextEstimateMode: 'exact' } },
@@ -818,7 +818,7 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			t('FREE plan formats chip against 32K window', /\/ 32K \(/.test(chip.textContent), chip.textContent);
 			t('low usage on FREE has no caution/warn class', !chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn'));
 
-			// Simulate 50% of 32K (16,000 tokens -> 8,000 prompt + 8,000 reply): inside 45%–59.9% caution zone.
+			// Simulate 63% of 32K (20,000 tokens -> 10,000 prompt + 10,000 reply): still calm on 32K (< 512K).
 			const origCount = ctx.GPTTokenizer_o200k_base.countTokens;
 			const base = fixture('hello-conversation.json')[0];
 			const makeSizedTurn = (id) => {
@@ -827,23 +827,38 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 				return copy;
 			};
 			try {
-				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 8000 : 0);
+				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 10000 : 0);
+				ctx.GeminiCounter.bridge.requestConversation = async () => ({ turns: [makeSizedTurn('r_calm')] });
+				await GC.main.handleReplyEnd();
+				for (let i = 0; i < 5; i++) await flush();
+				t('63% usage on 32K (< 512K) stays calm without attention redline',
+					!chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn') &&
+					chip.textContent.includes('20K / 32K (63%)'),
+					chip.textContent);
+				chip.click();
+				const freePop = ctx.document.body.children.find((c) => c.classList.contains('gc-popover'));
+				t('32K popover omits 60% redline tick and note card',
+					!freePop.querySelector('.gc-arcMeter__redline') && !freePop.querySelector('.gc-popover__redlineNote'),
+					freePop.textContent);
+
+				// Simulate 75% of 32K (24,000 tokens -> 12,000 prompt + 12,000 reply): caution zone.
+				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 12000 : 0);
 				ctx.GeminiCounter.bridge.requestConversation = async () => ({ turns: [makeSizedTurn('r_caution')] });
 				await GC.main.handleReplyEnd();
 				for (let i = 0; i < 5; i++) await flush();
-				t('45%–59.9% usage applies gc-chip--caution and shows compact K notation >= 10K',
+				t('75%–89.9% usage on 32K applies gc-chip--caution',
 					chip.classList.contains('gc-chip--caution') && !chip.classList.contains('gc-chip--warn') &&
-					chip.textContent.includes('16K / 32K (50%)'),
+					chip.textContent.includes('24K / 32K (75%)'),
 					chip.textContent);
 
-				// Simulate ~63% of 32K (20,000 tokens -> 10,000 prompt + 10,000 reply): crosses 60% attention redline.
-				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 10000 : 0);
+				// Simulate ~94% of 32K (30,000 tokens -> 15,000 prompt + 15,000 reply): warn zone.
+				ctx.GPTTokenizer_o200k_base.countTokens = (text) => (text ? 15000 : 0);
 				ctx.GeminiCounter.bridge.requestConversation = async () => ({ turns: [makeSizedTurn('r_warn')] });
 				await GC.main.handleReplyEnd();
 				for (let i = 0; i < 5; i++) await flush();
-				t('60%+ usage crosses attention redline and applies gc-chip--warn',
+				t('90%+ usage on 32K applies gc-chip--warn',
 					chip.classList.contains('gc-chip--warn') && !chip.classList.contains('gc-chip--caution') &&
-					chip.textContent.includes('20K / 32K (63%)'),
+					chip.textContent.includes('30K / 32K (94%)'),
 					chip.textContent);
 			} finally {
 				ctx.GPTTokenizer_o200k_base.countTokens = origCount;

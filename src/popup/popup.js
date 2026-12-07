@@ -3,10 +3,11 @@
 
 	// Shared with the content script: constants.js is loaded first by popup.html.
 	const GC = globalThis.GeminiCounter;
-	const ISSUES_URL = 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues/new';
-	const REPO_URL = 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini';
+	const PLATFORM = GC.PLATFORM || {};
+	const REPO_URL = PLATFORM.repoUrl || 'https://github.com/Exslr/exslr-orbit-enhancer';
+	const ISSUES_URL = PLATFORM.issuesUrl || `${REPO_URL}/issues/new`;
 	const SPONSOR_URL = 'https://github.com/sponsors/Exslr';
-	const STORE_REVIEW_URLS = Object.freeze({
+	const STORE_REVIEW_URLS = Object.freeze(PLATFORM.storeReviewUrls || {
 		chrome: 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
 		edge: 'https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh',
 		firefox: 'https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/'
@@ -16,6 +17,7 @@
 	const LANG_CACHE_KEY = 'exslr_orbit_popup_lang';
 	const MAX_ISSUE_URL = 7000;
 	const GEMINI_ORIGIN = 'https://gemini.google.com';
+	const TARGET_ORIGIN = PLATFORM.origin || GEMINI_ORIGIN;
 	const FORGET_ACCOUNT_MS = 30 * 24 * 60 * 60 * 1000;
 	const SUPPORT_NUDGE_MS = (GC.SUPPORT_NUDGE_DAYS || 7) * 24 * 60 * 60 * 1000;
 
@@ -184,7 +186,7 @@
 		const reduced = typeof window.matchMedia === 'function'
 			&& window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-		const palettes = {
+		const palettes = PLATFORM.backdropPalettes || {
 			light: { p1: [0, 184, 212], p2: [56, 232, 255], p3: [96, 100, 112], core: [72, 74, 82] },
 			dark: { p1: [0, 232, 226], p2: [120, 252, 248], p3: [215, 242, 248], core: [242, 254, 255] }
 		};
@@ -653,7 +655,7 @@
 
 	async function requestHostAccess() {
 		try {
-			return !!(await GC.extApi()?.permissions?.request?.({ origins: [`${GEMINI_ORIGIN}/*`] }));
+			return !!(await GC.extApi()?.permissions?.request?.({ origins: [`${TARGET_ORIGIN}/*`] }));
 		} catch {
 			return false;
 		}
@@ -694,14 +696,23 @@
 				say(tr('errNeedAccess', 'Refreshing needs access to Gemini'));
 				return;
 			}
-			const { signedOut, data, email } = await fetchUsage(account);
-			if (signedOut) {
+			const customFetch = typeof PLATFORM.fetchUsage === 'function';
+			const res = customFetch ? await PLATFORM.fetchUsage(account) : await fetchUsage(account);
+			if (res?.signedOut) {
 				say(tr('errSignIn', 'Sign in to Gemini to refresh'));
 				return;
 			}
-			const parsed = GC.parseUsage(data);
+			const parsed = res?.parsed || GC.parseUsage(res?.data);
 			if (!parsed) throw new Error('no usage');
-			const fresh = { ...accounts[account], account, email, session: parsed.session, weekly: parsed.weekly, updatedAt: Date.now() };
+			const fresh = {
+				...accounts[account],
+				account,
+				email: res.email || '',
+				plan: res?.plan || accounts[account]?.plan || '',
+				session: parsed.session,
+				weekly: parsed.weekly,
+				updatedAt: Date.now()
+			};
 			await storage.set({ [GC.snapshotKey(account)]: fresh });
 			accounts[account] = fresh;
 			if (!current || current.account === account) current = fresh;
@@ -808,8 +819,9 @@
 
 	function diagLines(d) {
 		if (!d || typeof d !== 'object') return [];
+		const buildHost = PLATFORM.brandLabel || 'Gemini';
 		const lines = [
-			`Gemini build: ${d.build || 'unknown'}, theme ${d.theme || 'unknown'}`,
+			`${buildHost} build: ${d.build || 'unknown'}, theme ${d.theme || 'unknown'}`,
 			`Layout: chip=${d.chip || 'none'}, export=${d.export || d.header || 'none'}, composer=${d.composer || 'none'}`,
 			`Shown: tokens=${yn(d.tokens)} usageRow=${yn(d.usageRow)} export=${yn(d.exportBtn)}`,
 			`Usage from: ${d.usageFrom || 'unknown'}`
@@ -824,11 +836,13 @@
 		const description = document.getElementById('feedbackText').value.trim();
 		if (!description) return;
 		const diag = (await GC.storageGet(GC.DIAG_KEY))?.[GC.DIAG_KEY];
+		const hostLabel = PLATFORM.hostLabel || 'gemini.google.com';
+		const brandLabel = PLATFORM.brandLabel || 'Gemini';
 		const facts = [
 			`Extension: ${runtimeVersion()}`,
 			`Browser: ${await describeBrowser()}`,
 			`Plan: ${current?.plan || diag?.plan || 'unknown'}`,
-			...(diag || current ? [] : ['Seen on gemini.google.com: no (no Gemini tab has reported since install or reload)']),
+			...(diag || current ? [] : [`Seen on ${hostLabel}: no (no ${brandLabel} tab has reported since install or reload)`]),
 			...diagLines(diag)
 		];
 		const cut = (text, n) => Array.from(text).slice(0, n).join('');
@@ -1269,6 +1283,13 @@
 			});
 		}
 
+		if (thinkingGroupEl && PLATFORM.supportsThinkingLevel === false) {
+			thinkingGroupEl.hidden = true;
+			const headEl = thinkingGroupEl.previousElementSibling;
+			if (headEl) headEl.hidden = true;
+			const divEl = headEl?.previousElementSibling;
+			if (divEl?.classList?.contains('card-divider')) divEl.hidden = true;
+		}
 		if (thinkingGroupEl) {
 			thinkingGroupEl.addEventListener('click', (e) => {
 				const btn = e.target?.closest ? e.target.closest('.seg-btn') : e.target;
@@ -1757,9 +1778,9 @@
 
 	function storeReviewUrl() {
 		const ua = String(navigator?.userAgent || '');
-		if (/\bFirefox\//.test(ua)) return STORE_REVIEW_URLS.firefox;
-		if (/\bEdg(?:A|iOS)?\//.test(ua)) return STORE_REVIEW_URLS.edge;
-		return STORE_REVIEW_URLS.chrome;
+		if (/\bFirefox\//.test(ua)) return STORE_REVIEW_URLS.firefox || '';
+		if (/\bEdg(?:A|iOS)?\//.test(ua)) return STORE_REVIEW_URLS.edge || '';
+		return STORE_REVIEW_URLS.chrome || '';
 	}
 
 	function syncSupportNudge() {
@@ -1773,6 +1794,8 @@
 			typeof nudgeState.firstSeenAt === 'number' &&
 			(Date.now() - nudgeState.firstSeenAt) >= SUPPORT_NUDGE_MS;
 		el.hidden = !eligible;
+		const nudgeRateBtn = document.getElementById('nudgeRateBtn');
+		if (nudgeRateBtn) nudgeRateBtn.hidden = !storeReviewUrl();
 	}
 
 	function dismissSupportNudge() {
@@ -1788,9 +1811,13 @@
 	}
 
 	function wireSupport() {
+		const reviewHref = storeReviewUrl();
+		const rateBtn = document.getElementById('rateStoreBtn');
+		if (rateBtn && !reviewHref) rateBtn.hidden = true;
 		const openReview = () => {
+			if (!reviewHref) return;
 			dismissSupportNudge();
-			window.open(storeReviewUrl(), '_blank', 'noopener,noreferrer');
+			window.open(reviewHref, '_blank', 'noopener,noreferrer');
 		};
 		const openSponsor = () => {
 			dismissSupportNudge();

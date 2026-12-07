@@ -11,7 +11,7 @@ const FIREFOX_GECKO_SETTINGS = Object.freeze({
 	}
 });
 
-function buildFirefoxManifest(chromeManifest) {
+function buildFirefoxManifest(chromeManifest, opts = {}) {
 	const out = JSON.parse(JSON.stringify(chromeManifest));
 	delete out.minimum_chrome_version;
 	delete out.oauth2;
@@ -22,9 +22,11 @@ function buildFirefoxManifest(chromeManifest) {
 		out.optional_permissions = out.optional_permissions.filter((p) => p !== 'identity');
 		if (out.optional_permissions.length === 0) delete out.optional_permissions;
 	}
-	out.browser_specific_settings = {
-		gecko: JSON.parse(JSON.stringify(FIREFOX_GECKO_SETTINGS))
-	};
+	const gecko = JSON.parse(JSON.stringify(FIREFOX_GECKO_SETTINGS));
+	if (opts && typeof opts.geckoId === 'string' && opts.geckoId) {
+		gecko.id = opts.geckoId;
+	}
+	out.browser_specific_settings = { gecko };
 	return out;
 }
 

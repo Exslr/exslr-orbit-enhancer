@@ -33,9 +33,10 @@
 		return tr('agoHours', '{n} hour{plural} ago', { n: hours, plural: hours === 1 ? '' : 's' });
 	}
 
-	const CONTEXT_PLANS = ['FREE', 'PLUS', 'PRO', 'ULTRA'];
-	const PLAN_LABELS = { FREE: 'Free', PLUS: 'Plus', PRO: 'Pro', ULTRA: 'Ultra' };
-	const FALLBACK_PLAN_WINDOWS = { FREE: 32000, PLUS: 128000, PRO: 1000000, ULTRA: 1000000 };
+	const CONTEXT_PLANS = Array.isArray(GC.PLATFORM?.planOrder) ? GC.PLATFORM.planOrder : ['FREE', 'PLUS', 'PRO', 'ULTRA'];
+	const PLAN_LABELS = GC.PLATFORM?.planLabels || { FREE: 'Free', PLUS: 'Plus', PRO: 'Pro', ULTRA: 'Ultra' };
+	const FALLBACK_PLAN_WINDOWS = GC.PLATFORM?.planWindows || { FREE: 32000, PLUS: 128000, PRO: 1000000, ULTRA: 1000000 };
+	const USAGE_LABELS = GC.PLATFORM?.usageLabels || {};
 
 	function getPlanWindow(plan) {
 		if (typeof GC.planWindow === 'function') return GC.planWindow(plan);
@@ -242,10 +243,20 @@
 
 	const CONTEXT_REDLINE_PCT = () => (typeof GC.CONTEXT_REDLINE_PCT === 'number' && GC.CONTEXT_REDLINE_PCT > 0 ? GC.CONTEXT_REDLINE_PCT : 60);
 
-	function contextUrgency(pct) {
+	function hasAttentionRedline(windowLimit) {
+		if (typeof GC.hasAttentionRedline === 'function') return GC.hasAttentionRedline(windowLimit);
+		return typeof windowLimit === 'number' && Number.isFinite(windowLimit) && windowLimit >= 512000;
+	}
+
+	function contextUrgency(pct, windowLimit = null) {
 		const redline = CONTEXT_REDLINE_PCT();
-		if (typeof GC.contextLevel === 'function') return GC.contextLevel(pct, redline);
+		if (typeof GC.contextLevel === 'function') return GC.contextLevel(pct, { windowLimit, redlinePct: redline });
 		if (!Number.isFinite(pct) || pct <= 0) return '';
+		if (typeof windowLimit === 'number' && windowLimit > 0 && !hasAttentionRedline(windowLimit)) {
+			if (pct >= 90) return 'warn';
+			if (pct >= 75) return 'caution';
+			return '';
+		}
 		if (pct >= redline) return 'warn';
 		if (pct >= redline * 0.75) return 'caution';
 		return '';
@@ -274,9 +285,9 @@
 			y2: '0%'
 		});
 		grad.append(
-			svgEl('stop', { offset: '0%', 'stop-color': '#00849A' }),
-			svgEl('stop', { offset: '58%', 'stop-color': '#00C8DC' }),
-			svgEl('stop', { offset: '100%', 'stop-color': '#2CF5FF' })
+			svgEl('stop', { offset: '0%', 'stop-color': 'var(--gc-arc-stop-0, #00849A)' }),
+			svgEl('stop', { offset: '58%', 'stop-color': 'var(--gc-arc-stop-1, #00C8DC)' }),
+			svgEl('stop', { offset: '100%', 'stop-color': 'var(--gc-arc-stop-2, #2CF5FF)' })
 		);
 		defs.appendChild(grad);
 		svg.appendChild(defs);
@@ -845,10 +856,11 @@
 			);
 			nodes.push(head);
 
-			// Signature 240-deg orbital arc context window meter with 60% attention redline tick.
+			// Signature 240-deg orbital arc context window meter; 60% attention redline applies to >= 512K windows.
 			if (windowLimit) {
 				const pct = (effectiveTotal / windowLimit) * 100;
-				const level = contextUrgency(pct);
+				const level = contextUrgency(pct, windowLimit);
+				const showRedline = hasAttentionRedline(windowLimit);
 				const unit = tr('tokensUnit', 'tokens');
 				const prefix = `${this.truncated ? '\u2265 ' : ''}${hasEstPrefix ? '~' : ''}`;
 
@@ -863,42 +875,44 @@
 					countText = `0 / ${windowLimit.toLocaleString()} ${unit}`;
 				}
 
-				nodes.push(makeContextArcMeter(pct, level, countText, redlinePct));
+				nodes.push(makeContextArcMeter(pct, level, countText, showRedline ? redlinePct : null));
 
-				// Concise 60% optimal attention redline explanation card.
-				const redlineTokens = Math.round(windowLimit * (redlinePct / 100));
-				const redlineBox = document.createElement('div');
-				redlineBox.className = `gc-popover__redlineNote${level ? ` gc-popover__redlineNote--${level}` : ''}`;
-				const rlHead = document.createElement('div');
-				rlHead.className = 'gc-popover__redlineHead';
-				const rlTitleWrap = document.createElement('span');
-				rlTitleWrap.className = 'gc-popover__redlineTitle';
-				const rlDot = document.createElement('span');
-				rlDot.className = 'gc-popover__redlineDot';
-				rlDot.setAttribute('aria-hidden', 'true');
-				rlTitleWrap.append(
-					rlDot,
-					document.createTextNode(tr('redlineTitle', 'Optimal attention redline \u00b7 {pct}% ({tokens})', {
-						pct: redlinePct,
-						tokens: compactTokens(redlineTokens)
-					}))
-				);
-				rlHead.appendChild(rlTitleWrap);
-				if (level === 'warn' || level === 'caution') {
-					const badge = document.createElement('span');
-					badge.className = `gc-popover__redlineBadge gc-popover__redlineBadge--${level}`;
-					badge.textContent = level === 'warn'
-						? tr('redlineOverBadge', 'Over redline')
-						: tr('redlineNearBadge', 'Near redline');
-					rlHead.appendChild(badge);
+				if (showRedline) {
+					// Concise 60% optimal attention redline explanation card for ultra-long windows.
+					const redlineTokens = Math.round(windowLimit * (redlinePct / 100));
+					const redlineBox = document.createElement('div');
+					redlineBox.className = `gc-popover__redlineNote${level ? ` gc-popover__redlineNote--${level}` : ''}`;
+					const rlHead = document.createElement('div');
+					rlHead.className = 'gc-popover__redlineHead';
+					const rlTitleWrap = document.createElement('span');
+					rlTitleWrap.className = 'gc-popover__redlineTitle';
+					const rlDot = document.createElement('span');
+					rlDot.className = 'gc-popover__redlineDot';
+					rlDot.setAttribute('aria-hidden', 'true');
+					rlTitleWrap.append(
+						rlDot,
+						document.createTextNode(tr('redlineTitle', 'Optimal attention redline \u00b7 {pct}% ({tokens})', {
+							pct: redlinePct,
+							tokens: compactTokens(redlineTokens)
+						}))
+					);
+					rlHead.appendChild(rlTitleWrap);
+					if (level === 'warn' || level === 'caution') {
+						const badge = document.createElement('span');
+						badge.className = `gc-popover__redlineBadge gc-popover__redlineBadge--${level}`;
+						badge.textContent = level === 'warn'
+							? tr('redlineOverBadge', 'Over redline')
+							: tr('redlineNearBadge', 'Near redline');
+						rlHead.appendChild(badge);
+					}
+					const rlDesc = document.createElement('div');
+					rlDesc.className = 'gc-popover__redlineDesc';
+					rlDesc.textContent = tr('redlineDesc', 'Web-app recall often fades past {pct}% context, so the arc turns red early while % stays true to your full window.', {
+						pct: redlinePct
+					});
+					redlineBox.append(rlHead, rlDesc);
+					nodes.push(redlineBox);
 				}
-				const rlDesc = document.createElement('div');
-				rlDesc.className = 'gc-popover__redlineDesc';
-				rlDesc.textContent = tr('redlineDesc', 'Web-app recall often fades past {pct}% context, so the arc turns red early while % stays true to your full window.', {
-					pct: redlinePct
-				});
-				redlineBox.append(rlHead, rlDesc);
-				nodes.push(redlineBox);
 			}
 
 			const makeKvAdder = (sec) => (label, value, mod = '') => {
@@ -1132,7 +1146,7 @@
 				? tr('chipTipWeighted', 'Weighted estimate: exact visible text plus estimated attachments, framing, and hidden reasoning.')
 				: tr('chipTipExact', 'Exact mode: local o200k_base count of visible prompts, replies, and documents only.'));
 			const windowLimit = getPlanWindow(this.plan);
-			if (windowLimit) {
+			if (windowLimit && hasAttentionRedline(windowLimit)) {
 				const pct = ((this._activeChatTokens() + this.draftTokens) / windowLimit) * 100;
 				const redlinePct = CONTEXT_REDLINE_PCT();
 				if (pct >= redlinePct) {
@@ -1153,12 +1167,12 @@
 			const stale = () => (this.usageStaleSince ? tr('staleUsageSuffix', ' Could not refresh: these figures are from {ago}.', { ago: formatAgo(this.usageStaleSince) }) : '');
 			setupTooltip(this.sessionGroup, () => formatUsageTooltip(
 				this.lastUsage?.session,
-				tr('sessionWindowTip', '5-hour session window. The pace line shows how far through it you are.'),
+				tr(USAGE_LABELS.sessionTipKey || 'sessionWindowTip', USAGE_LABELS.sessionTipFallback || '5-hour session window. The pace line shows how far through it you are.'),
 				stale()
 			));
 			setupTooltip(this.weeklyGroup, () => formatUsageTooltip(
 				this.lastUsage?.weekly,
-				tr('weeklyWindowTip', '7-day usage window. The pace line shows how far through it you are.'),
+				tr(USAGE_LABELS.weeklyTipKey || 'weeklyWindowTip', USAGE_LABELS.weeklyTipFallback || '7-day usage window. The pace line shows how far through it you are.'),
 				stale()
 			));
 		}
@@ -1381,7 +1395,7 @@
 					const pct = (effectiveTotal / windowLimit) * 100;
 					pctForArc = Math.max(0, Math.min(100, pct));
 					text = `${base} / ${compactWindow} (${formatPct(pct)})`;
-					level = contextUrgency(pct);
+					level = contextUrgency(pct, windowLimit);
 				} else {
 					text = `${base} ${unit}`;
 				}
@@ -1390,7 +1404,7 @@
 					const pct = (effectiveTotal / windowLimit) * 100;
 					pctForArc = Math.max(0, Math.min(100, pct));
 					text = `${draftWord} ${chipTokens(this.draftTokens)} / ${compactWindow}`;
-					level = contextUrgency(pct);
+					level = contextUrgency(pct, windowLimit);
 				} else {
 					text = `${draftWord} ${chipTokens(this.draftTokens)} ${unit}`;
 				}
@@ -1437,16 +1451,24 @@
 		}
 
 		setUsage(usage) {
+			const sKey = USAGE_LABELS.sessionKey || 'hourlyLabel';
+			const sFallback = USAGE_LABELS.sessionFallback || 'Hourly';
+			const wKey = USAGE_LABELS.weeklyKey || 'weeklyLabel';
+			const wFallback = USAGE_LABELS.weeklyFallback || 'Weekly';
 			this.lastUsage = usage || null;
 			this.hasSessionData = typeof usage?.session?.utilization === 'number';
 			this.hasWeeklyData = typeof usage?.weekly?.utilization === 'number';
-			this.sessionResetMs = paintWindow(usage?.session, tr('hourlyLabel', 'Hourly'), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
-			this.weeklyResetMs = paintWindow(usage?.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
+			this.sessionResetMs = paintWindow(usage?.session, tr(sKey, sFallback), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
+			this.weeklyResetMs = paintWindow(usage?.weekly, tr(wKey, wFallback), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
 			this._syncUsageVisibility();
 			this._updateMarkers();
 		}
 
 		refreshLocale() {
+			const sKey = USAGE_LABELS.sessionKey || 'hourlyLabel';
+			const sFallback = USAGE_LABELS.sessionFallback || 'Hourly';
+			const wKey = USAGE_LABELS.weeklyKey || 'weeklyLabel';
+			const wFallback = USAGE_LABELS.weeklyFallback || 'Weekly';
 			if (this.chipSr) this.chipSr.textContent = tr('tokenCounterSr', 'Token Counter: ');
 			this.refreshBtn?.setAttribute?.('aria-label', tr('refreshUsageLabel', 'Refresh usage'));
 			this.exportBtn?.setAttribute?.('aria-label', tr('exportConversationLabel', 'Export conversation'));
@@ -1455,8 +1477,8 @@
 			if (this.exportMenuLabels?.txt) this.exportMenuLabels.txt.textContent = tr('exportPlainText', 'Plain text (.txt)');
 			this._renderChip();
 			if (this.lastUsage) {
-				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
-				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
+				this.sessionResetMs = paintWindow(this.lastUsage.session, tr(sKey, sFallback), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
+				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr(wKey, wFallback), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
 			}
 			this._refreshOpenPopover();
 		}
@@ -1561,8 +1583,12 @@
 			this._ensureShown();
 			if (document.contains(this.usageLine)) this._alignToCard();
 			if (this.lastUsage) {
-				this.sessionResetMs = paintWindow(this.lastUsage.session, tr('hourlyLabel', 'Hourly'), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
-				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr('weeklyLabel', 'Weekly'), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
+				const sKey = USAGE_LABELS.sessionKey || 'hourlyLabel';
+				const sFallback = USAGE_LABELS.sessionFallback || 'Hourly';
+				const wKey = USAGE_LABELS.weeklyKey || 'weeklyLabel';
+				const wFallback = USAGE_LABELS.weeklyFallback || 'Weekly';
+				this.sessionResetMs = paintWindow(this.lastUsage.session, tr(sKey, sFallback), this.sessionGroup, this.sessionLabelSpan, this.sessionUsageSpan, this.sessionPctSpan, this.sessionResetSpan, this.sessionBarFill);
+				this.weeklyResetMs = paintWindow(this.lastUsage.weekly, tr(wKey, wFallback), this.weeklyGroup, this.weeklyLabelSpan, this.weeklyUsageSpan, this.weeklyPctSpan, this.weeklyResetSpan, this.weeklyBarFill);
 			}
 			this._alignChip();
 			// The markers move with the clock, not with usage.

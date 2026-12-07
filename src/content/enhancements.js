@@ -21,7 +21,7 @@
 	const ATTACHMENT_CHIP_SELECTOR = 'uploader-file-preview, file-preview, [data-test-id*="file-preview"], [data-test-id*="attachment"], .file-preview-container, .attachment-preview, .xap-file-preview';
 	// Never fall back to a bare `button` selector — attachment chips often place a preview button before remove.
 	const REMOVE_ATTACHMENT_SELECTOR = 'button[aria-label*="Remove" i], button[aria-label*="Delete" i], button[aria-label*="Close" i], button[aria-label*="Cancel" i], button[data-test-id*="remove" i], button[data-test-id*="delete" i], button[aria-label*="\u79fb\u9664"], button[aria-label*="\u5220\u9664"], button[aria-label*="\u5173\u95ed"], button[aria-label*="\u53d6\u6d88"]';
-	const OVERLAY_MENU_SELECTOR = 'gem-menu[data-visible="true"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"], [role="listbox"]:not([hidden]), .gc-snippets__panel:not(.gc-hidden)';
+	const OVERLAY_MENU_SELECTOR = 'gem-menu[data-visible="true"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"], [role="menu"][data-open], [role="listbox"]:not([hidden]), .gc-snippets__panel:not(.gc-hidden)';
 
 	const formatCompactChars = (n) => {
 		const num = Number(n) || 0;

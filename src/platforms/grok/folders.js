@@ -1,0 +1,859 @@
+(() => {
+	'use strict';
+
+	const GC = (globalThis.GeminiCounter = globalThis.GeminiCounter || {});
+
+	const SVG_NS = 'http://www.w3.org/2000/svg';
+	const CHAT_PATH_RE = /\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
+	const COLLAPSED_VISIBLE_LIMIT = 5;
+	const TOAST_TTL_MS = 2600;
+	const MOUNT_FAILSAFE_MS = 3500;
+
+	const tr = (key, fallback, vars) => {
+		if (typeof GC.t === 'function') return GC.t(key, vars);
+		let out = fallback;
+		if (vars && typeof vars === 'object') {
+			for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v ?? ''));
+		}
+		return out;
+	};
+
+	function svgIcon(className, size, shapes, strokeWidth = 1.65) {
+		const svg = document.createElementNS(SVG_NS, 'svg');
+		svg.setAttribute('class', className);
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('width', String(size));
+		svg.setAttribute('height', String(size));
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', String(strokeWidth));
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.setAttribute('aria-hidden', 'true');
+		for (const [tag, attrs] of shapes) {
+			const node = document.createElementNS(SVG_NS, tag);
+			for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+			svg.appendChild(node);
+		}
+		return svg;
+	}
+
+	const makePlusIcon = () => svgIcon('gc-folders__ico', 18, [
+		['path', { d: 'M12 5v14' }],
+		['path', { d: 'M5 12h14' }]
+	], 1.6);
+
+	const makeFolderIcon = () => svgIcon('gc-folders__ico', 18, [
+		['path', { d: 'M3.5 6.5A2 2 0 0 1 5.5 4.5h4.1l2 2.2h6.9a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z' }]
+	], 1.6);
+
+	const makeDotsHIcon = () => svgIcon('gc-folders__ico', 18, [
+		['circle', { cx: '6', cy: '12', r: '1.2', fill: 'currentColor', stroke: 'none' }],
+		['circle', { cx: '12', cy: '12', r: '1.2', fill: 'currentColor', stroke: 'none' }],
+		['circle', { cx: '18', cy: '12', r: '1.2', fill: 'currentColor', stroke: 'none' }]
+	]);
+
+	const makeDotsVIcon = () => svgIcon('gc-folders__moreIco', 18, [
+		['circle', { cx: '12', cy: '6.5', r: '1.5', fill: 'currentColor', stroke: 'none' }],
+		['circle', { cx: '12', cy: '12', r: '1.5', fill: 'currentColor', stroke: 'none' }],
+		['circle', { cx: '12', cy: '17.5', r: '1.5', fill: 'currentColor', stroke: 'none' }]
+	]);
+
+	const makePinIcon = () => svgIcon('gc-folders__pinIco', 17, [
+		['path', { d: 'M8 4h8' }],
+		['path', { d: 'M9.5 4v5.2L7.5 12v1.2h9V12l-2-2.8V4' }],
+		['path', { d: 'M12 13.2V20' }]
+	], 1.55);
+
+	const makeChatIcon = () => svgIcon('gc-folders__chatIco', 14, [
+		['path', { d: 'M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4 3.5V15a2.5 2.5 0 0 1-1-2z' }]
+	], 1.55);
+
+	const makeCloseIcon = () => svgIcon('gc-folders__removeIco', 13, [
+		['path', { d: 'M6 6l12 12' }],
+		['path', { d: 'M18 6l-12 12' }]
+	], 1.8);
+
+	function generateFolderId() {
+		return `fld_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+	}
+
+	function extractChatFromHref(rawHref) {
+		if (typeof rawHref !== 'string' || !rawHref) return null;
+		let pathname = rawHref;
+		try {
+			pathname = new URL(rawHref, 'https://grok.com').pathname;
+		} catch {
+			// Keep relative fallback.
+		}
+		const m = pathname.match(CHAT_PATH_RE);
+		if (!m) return null;
+		return { id: m[1].toLowerCase(), href: `/c/${m[1].toLowerCase()}` };
+	}
+
+	function cleanTitle(raw) {
+		return String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 140) || 'Untitled chat';
+	}
+
+	function placePopupNear(box, anchor) {
+		if (!box || !anchor || typeof anchor.getBoundingClientRect !== 'function') return;
+		box.style.left = '0px';
+		box.style.top = '0px';
+		const a = anchor.getBoundingClientRect();
+		const b = typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : { width: 200, height: 180 };
+		const vw = window.innerWidth || 1280;
+		const vh = window.innerHeight || 800;
+		const w = b.width > 0 ? b.width : 200;
+		const h = b.height > 0 ? b.height : 180;
+		const left = Math.max(8, Math.min(a.right + 6, vw - w - 8));
+		const top = Math.max(8, Math.min(a.top - 4, vh - h - 8));
+		box.style.left = `${Math.round(left)}px`;
+		box.style.top = `${Math.round(top)}px`;
+	}
+
+	/** Locate the collapsible `Chats` header button inside Grok's `aside#app-sidebar`. */
+	function findChatsSectionButton(sidebar) {
+		if (!sidebar || typeof sidebar.querySelectorAll !== 'function') return null;
+		for (const btn of sidebar.querySelectorAll('button[data-panel-open]')) {
+			const txt = String(btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+			if (/^(?:chats|聊天|对话)$/.test(txt)) return btn;
+		}
+		return null;
+	}
+
+	/**
+	 * Read native chat rows from Grok's `aside#app-sidebar`.
+	 * Each chat item renders a primary `<button>` paired with an adjacent `button[aria-label^="Actions for "]`.
+	 */
+	function readSidebarChatButtons(sidebar) {
+		if (!sidebar || typeof sidebar.querySelectorAll !== 'function') return [];
+		const out = [];
+		const seen = new Set();
+		for (const actionBtn of sidebar.querySelectorAll('button[aria-label^="Actions for "]')) {
+			const label = String(actionBtn.getAttribute('aria-label') || '');
+			const titleFromAria = cleanTitle(label.replace(/^Actions for\s+/i, ''));
+			const row = actionBtn.parentElement;
+			const chatBtn = row?.querySelector?.('button:not([aria-label^="Actions for "])')
+				|| actionBtn.previousElementSibling;
+			const title = cleanTitle(chatBtn?.textContent || titleFromAria);
+			if (!chatBtn || seen.has(title)) continue;
+			seen.add(title);
+			out.push({ title, btn: chatBtn });
+		}
+		return out;
+	}
+
+	class OrbitFolders {
+		constructor({
+			getCurrentChat,
+			getAccountBucket,
+			getKnownChats,
+			onChange,
+			mountFailsafeMs = MOUNT_FAILSAFE_MS
+		} = {}) {
+			this._getCurrentChat = typeof getCurrentChat === 'function' ? getCurrentChat : () => null;
+			this._getAccountBucket = typeof getAccountBucket === 'function' ? getAccountBucket : () => 'default';
+			this._getKnownChats = typeof getKnownChats === 'function' ? getKnownChats : () => [];
+			this._onChange = typeof onChange === 'function' ? onChange : null;
+			this._mountFailsafeMs = mountFailsafeMs;
+
+			this.enabled = true;
+			this._rawStore = { collapsedSection: false, showAll: false, folders: [] };
+			this._activeBucket = 'default';
+			this.state = { collapsedSection: false, showAll: false, folders: [] };
+			this.creatingNew = false;
+			this.renamingId = '';
+			this.openMenuFolderId = '';
+			this.batchFolderId = '';
+			this.batchSelected = new Set();
+			this.batchQuery = '';
+			this._mountFirstSeenAt = 0;
+
+			this.sectionEl = null;
+			this.headerBtn = null;
+			this.headerTitle = null;
+			this.bodyEl = null;
+			this.menuEl = null;
+			this.batchBackdrop = null;
+			this.batchModal = null;
+			this._toastEl = null;
+			this._toastTimer = null;
+			this._initialized = false;
+		}
+
+		initialize() {
+			if (this._initialized) return;
+			this._initialized = true;
+
+			this.sectionEl = document.createElement('section');
+			this.sectionEl.className = 'gc-folders gc-hidden';
+			this.sectionEl.setAttribute('aria-label', tr('foldersSectionTitle', 'Folders'));
+
+			const headerRow = document.createElement('div');
+			headerRow.className = 'gc-folders__headerRow';
+			this.headerBtn = document.createElement('button');
+			this.headerBtn.type = 'button';
+			this.headerBtn.className = 'gc-folders__header';
+			this.headerBtn.setAttribute('aria-expanded', 'true');
+			this.headerTitle = document.createElement('span');
+			this.headerTitle.className = 'gc-folders__title';
+			this.headerTitle.textContent = tr('foldersSectionTitle', 'Folders');
+			this.headerBtn.appendChild(this.headerTitle);
+			this.headerBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				this.state.collapsedSection = !this.state.collapsedSection;
+				this._persist();
+				this._render();
+			});
+			headerRow.appendChild(this.headerBtn);
+
+			this.bodyEl = document.createElement('div');
+			this.bodyEl.className = 'gc-folders__body';
+
+			this.sectionEl.append(headerRow, this.bodyEl);
+
+			this.menuEl = document.createElement('div');
+			this.menuEl.className = 'gc-folders__menu gc-hidden';
+			this.menuEl.setAttribute('role', 'menu');
+			this.menuEl.addEventListener('click', (e) => e.stopPropagation());
+			document.body?.appendChild(this.menuEl);
+
+			this.batchBackdrop = document.createElement('div');
+			this.batchBackdrop.className = 'gc-folders__backdrop gc-hidden';
+			this.batchBackdrop.addEventListener('click', (e) => {
+				if (e.target === this.batchBackdrop) this._closeBatchModal();
+			});
+			this.batchModal = document.createElement('div');
+			this.batchModal.className = 'gc-folders__modal';
+			this.batchModal.setAttribute('role', 'dialog');
+			this.batchModal.setAttribute('aria-modal', 'true');
+			this.batchModal.addEventListener('click', (e) => e.stopPropagation());
+			this.batchBackdrop.appendChild(this.batchModal);
+			document.body?.appendChild(this.batchBackdrop);
+
+			document.addEventListener('click', () => this._closeMenu());
+			document.addEventListener('keydown', (e) => {
+				if (e.key === 'Escape') {
+					if (this.openMenuFolderId) this._closeMenu();
+					else if (this.batchFolderId) this._closeBatchModal();
+					else if (this.creatingNew || this.renamingId) {
+						this.creatingNew = false;
+						this.renamingId = '';
+						this._render();
+					}
+				}
+			});
+
+			this.reloadFromStorage();
+		}
+
+		_bucketKey() {
+			const k = this._getAccountBucket?.();
+			return typeof k === 'string' && k ? k : 'default';
+		}
+
+		syncAccountBucket() {
+			const next = this._bucketKey();
+			if (next === this._activeBucket) return;
+			this._activeBucket = next;
+			this.state = typeof GC.getFoldersForBucket === 'function'
+				? GC.getFoldersForBucket(this._rawStore, next)
+				: this.state;
+			this._render();
+			this._onChange?.();
+		}
+
+		async reloadFromStorage() {
+			const key = GC.FOLDERS_KEY;
+			if (!key || typeof GC.storageGet !== 'function') return;
+			const stored = (await GC.storageGet(key))?.[key];
+			this._rawStore = typeof GC.sanitizeFoldersStore === 'function'
+				? GC.sanitizeFoldersStore(stored)
+				: { collapsedSection: false, showAll: false, folders: [] };
+			this._activeBucket = this._bucketKey();
+			this.state = typeof GC.getFoldersForBucket === 'function'
+				? GC.getFoldersForBucket(this._rawStore, this._activeBucket)
+				: this._rawStore;
+			this._render();
+			this._onChange?.();
+		}
+
+		applySettings(settings) {
+			this.enabled = settings?.localFolders !== false;
+			if (!this.enabled) {
+				this._closeMenu();
+				this._closeBatchModal();
+				this.sectionEl?.classList.add('gc-hidden');
+				return;
+			}
+			this.attach();
+			this._render();
+		}
+
+		refreshLocale() {
+			if (this.sectionEl) this.sectionEl.setAttribute('aria-label', tr('foldersSectionTitle', 'Folders'));
+			if (this.headerTitle) this.headerTitle.textContent = tr('foldersSectionTitle', 'Folders');
+			this._render();
+			if (this.openMenuFolderId) {
+				const folder = this.state.folders.find((f) => f.id === this.openMenuFolderId);
+				if (folder) this._renderMenu(folder);
+			}
+			if (this.batchFolderId) {
+				const folder = this.state.folders.find((f) => f.id === this.batchFolderId);
+				if (folder) this._renderBatchModal(folder);
+			}
+		}
+
+		getFolders() {
+			return Array.isArray(this.state.folders) ? this.state.folders : [];
+		}
+
+		getActiveFolderIds(chatId) {
+			const ids = new Set();
+			if (!chatId) return ids;
+			for (const f of this.getFolders()) {
+				if (f.chats.some((c) => c.id === chatId)) ids.add(f.id);
+			}
+			return ids;
+		}
+
+		attach() {
+			if (!this.enabled || !this.sectionEl) return false;
+			const sidebar = document.querySelector?.(GC.DOM?.SIDE_NAV || 'aside#app-sidebar');
+			if (!sidebar) return false;
+			if (!this._mountFirstSeenAt) this._mountFirstSeenAt = Date.now();
+
+			const chatsBtn = findChatsSectionButton(sidebar);
+			const anchor = chatsBtn?.parentElement || chatsBtn;
+			if (anchor?.parentElement) {
+				if (this.sectionEl.parentElement !== anchor.parentElement || this.sectionEl.nextElementSibling !== anchor) {
+					anchor.parentElement.insertBefore(this.sectionEl, anchor);
+				}
+				this.sectionEl.classList.remove('gc-hidden');
+				return true;
+			}
+
+			if (Date.now() - this._mountFirstSeenAt < this._mountFailsafeMs) return false;
+			const footer = sidebar.querySelector?.('footer');
+			const host = footer?.parentElement || sidebar;
+			if (footer && footer.parentElement === host) {
+				if (this.sectionEl.parentElement !== host || this.sectionEl.nextElementSibling !== footer) {
+					host.insertBefore(this.sectionEl, footer);
+				}
+			} else if (this.sectionEl.parentElement !== host) {
+				host.appendChild(this.sectionEl);
+			}
+			this.sectionEl.classList.remove('gc-hidden');
+			return true;
+		}
+
+		tick() {
+			if (!this.enabled) return;
+			this.syncAccountBucket();
+			this.attach();
+			const active = this._getCurrentChat();
+			if (active?.id && active?.title) {
+				this._syncCurrentChatTitle(active.id, active.title);
+			}
+		}
+
+		_persist() {
+			const storage = GC.getStorage?.();
+			const key = GC.FOLDERS_KEY;
+			if (!storage || !key) return;
+			this._rawStore = typeof GC.setFoldersForBucket === 'function'
+				? GC.setFoldersForBucket(this._rawStore, this._activeBucket, this.state)
+				: (typeof GC.sanitizeFoldersStore === 'function' ? GC.sanitizeFoldersStore(this.state) : this.state);
+			this.state = typeof GC.getFoldersForBucket === 'function'
+				? GC.getFoldersForBucket(this._rawStore, this._activeBucket)
+				: this.state;
+			try {
+				Promise.resolve(storage.set({ [key]: this._rawStore })).catch(() => {});
+			} catch {
+				// Ignore storage write errors.
+			}
+			this._onChange?.();
+		}
+
+		_syncCurrentChatTitle(chatId, title) {
+			const cleaned = cleanTitle(title);
+			let changed = false;
+			for (const f of this.state.folders) {
+				for (const c of f.chats) {
+					if (c.id === chatId && cleaned !== 'Untitled chat' && c.title !== cleaned) {
+						c.title = cleaned;
+						changed = true;
+					}
+				}
+			}
+			if (changed) {
+				this._persist();
+				this._render();
+			}
+		}
+
+		_showToast(msg) {
+			if (!document.body) return;
+			if (!this._toastEl) {
+				this._toastEl = document.createElement('div');
+				this._toastEl.className = 'gc-folders__toast gc-hidden';
+				this._toastEl.setAttribute('role', 'status');
+				document.body.appendChild(this._toastEl);
+			}
+			clearTimeout(this._toastTimer);
+			this._toastEl.textContent = msg;
+			this._toastEl.classList.remove('gc-hidden');
+			this._toastTimer = setTimeout(() => this._toastEl?.classList.add('gc-hidden'), TOAST_TTL_MS);
+		}
+
+		_sortedFolders() {
+			return [...this.state.folders].sort((a, b) => {
+				if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+				return (a.createdAt || 0) - (b.createdAt || 0);
+			});
+		}
+
+		_render() {
+			if (!this.sectionEl || !this.bodyEl || !this.headerBtn) return;
+			this.headerBtn.setAttribute('aria-expanded', String(!this.state.collapsedSection));
+			this.bodyEl.classList.toggle('gc-hidden', this.state.collapsedSection);
+			if (this.state.collapsedSection) return;
+
+			const nodes = [];
+			if (this.creatingNew) {
+				nodes.push(this._makeInlineInputRow('', (name) => {
+					this.creatingNew = false;
+					if (name) {
+						this.state.folders.push({
+							id: generateFolderId(),
+							name,
+							pinned: false,
+							expanded: true,
+							createdAt: Date.now(),
+							chats: []
+						});
+						this._persist();
+					}
+					this._render();
+				}));
+			} else {
+				const newBtn = document.createElement('button');
+				newBtn.type = 'button';
+				newBtn.className = 'gc-folders__newBtn';
+				const newLabel = document.createElement('span');
+				newLabel.textContent = tr('foldersNewBtn', 'New folder');
+				newBtn.append(makePlusIcon(), newLabel);
+				newBtn.addEventListener('click', (e) => {
+					e.stopPropagation();
+					this.creatingNew = true;
+					this._render();
+				});
+				nodes.push(newBtn);
+			}
+
+			const sorted = this._sortedFolders();
+			const visible = this.state.showAll ? sorted : sorted.slice(0, COLLAPSED_VISIBLE_LIMIT);
+			for (const folder of visible) nodes.push(this._makeFolderNode(folder));
+
+			if (sorted.length > COLLAPSED_VISIBLE_LIMIT) {
+				const moreBtn = document.createElement('button');
+				moreBtn.type = 'button';
+				moreBtn.className = 'gc-folders__moreBtn';
+				const moreText = document.createElement('span');
+				moreText.textContent = this.state.showAll
+					? tr('foldersCollapseBtn', 'Show less')
+					: tr('foldersAllBtn', 'All folders');
+				moreBtn.append(makeDotsHIcon(), moreText);
+				moreBtn.addEventListener('click', (e) => {
+					e.stopPropagation();
+					this.state.showAll = !this.state.showAll;
+					this._persist();
+					this._render();
+				});
+				nodes.push(moreBtn);
+			}
+
+			this.bodyEl.replaceChildren(...nodes);
+		}
+
+		_makeInlineInputRow(initial, onDone) {
+			const wrap = document.createElement('div');
+			wrap.className = 'gc-folders__inline';
+			const input = document.createElement('input');
+			input.type = 'text';
+			input.className = 'gc-folders__input';
+			input.maxLength = 60;
+			input.value = initial;
+			input.placeholder = tr('foldersNamePlaceholder', 'Folder name');
+			const save = document.createElement('button');
+			save.type = 'button';
+			save.className = 'gc-folders__saveBtn';
+			save.textContent = tr('foldersSaveBtn', 'Save');
+
+			let finished = false;
+			const commit = (ok) => {
+				if (finished) return;
+				finished = true;
+				const val = ok ? input.value.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+				onDone(val);
+			};
+
+			save.addEventListener('click', (e) => {
+				e.stopPropagation();
+				commit(true);
+			});
+			input.addEventListener('keydown', (e) => {
+				e.stopPropagation();
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					commit(true);
+				} else if (e.key === 'Escape') {
+					e.preventDefault();
+					commit(false);
+				}
+			});
+			wrap.append(input, save);
+			setTimeout(() => input.focus?.(), 0);
+			return wrap;
+		}
+
+		_makeFolderNode(folder) {
+			const wrap = document.createElement('div');
+			wrap.className = 'gc-folders__item';
+			wrap.dataset.folderId = folder.id;
+
+			if (this.renamingId === folder.id) {
+				wrap.appendChild(this._makeInlineInputRow(folder.name, (nextName) => {
+					this.renamingId = '';
+					if (nextName) {
+						folder.name = nextName;
+						this._persist();
+					}
+					this._render();
+				}));
+				return wrap;
+			}
+
+			const row = document.createElement('div');
+			row.className = 'gc-folders__row';
+			if (folder.pinned) row.classList.add('gc-folders__row--pinned');
+			if (folder.expanded) row.classList.add('gc-folders__row--open');
+
+			const mainBtn = document.createElement('button');
+			mainBtn.type = 'button';
+			mainBtn.className = 'gc-folders__rowBtn';
+			mainBtn.setAttribute('aria-expanded', String(Boolean(folder.expanded)));
+
+			const nameEl = document.createElement('span');
+			nameEl.className = 'gc-folders__rowName';
+			nameEl.textContent = folder.name;
+			nameEl.title = folder.name;
+
+			mainBtn.append(makeFolderIcon(), nameEl);
+			mainBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				folder.expanded = !folder.expanded;
+				this._persist();
+				this._render();
+			});
+
+			const trailing = document.createElement('div');
+			trailing.className = 'gc-folders__rowTrailing';
+			if (folder.chats.length > 0) {
+				const countEl = document.createElement('span');
+				countEl.className = 'gc-folders__count';
+				countEl.textContent = String(folder.chats.length);
+				trailing.appendChild(countEl);
+			}
+			if (folder.pinned) {
+				const pinWrap = document.createElement('span');
+				pinWrap.className = 'gc-folders__pin';
+				pinWrap.setAttribute('aria-hidden', 'true');
+				pinWrap.appendChild(makePinIcon());
+				trailing.appendChild(pinWrap);
+			}
+
+			const moreBtn = document.createElement('button');
+			moreBtn.type = 'button';
+			moreBtn.className = 'gc-folders__more';
+			moreBtn.setAttribute('aria-label', tr('foldersMoreActionsAria', 'Folder actions'));
+			moreBtn.setAttribute('aria-haspopup', 'menu');
+			moreBtn.setAttribute('aria-expanded', String(this.openMenuFolderId === folder.id));
+			moreBtn.appendChild(makeDotsVIcon());
+			moreBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				if (this.openMenuFolderId === folder.id) this._closeMenu();
+				else this._openMenu(folder, moreBtn);
+			});
+
+			trailing.appendChild(moreBtn);
+			row.append(mainBtn, trailing);
+			wrap.appendChild(row);
+
+			if (folder.expanded) {
+				const chatList = document.createElement('div');
+				chatList.className = 'gc-folders__chats';
+				if (folder.chats.length === 0) {
+					const empty = document.createElement('div');
+					empty.className = 'gc-folders__empty';
+					empty.textContent = tr('foldersEmptyChats', 'Use ⋮ to add or batch archive chats');
+					chatList.appendChild(empty);
+				} else {
+					const currentId = this._getCurrentChat()?.id || '';
+					for (const chat of folder.chats) {
+						const item = document.createElement('div');
+						item.className = 'gc-folders__chatRow';
+						if (chat.id === currentId) item.classList.add('gc-folders__chatRow--active');
+
+						const link = document.createElement('a');
+						link.className = 'gc-folders__chatLink';
+						link.href = `/c/${chat.id}`;
+						const label = document.createElement('span');
+						label.className = 'gc-folders__chatTitle';
+						label.textContent = chat.title;
+						label.title = chat.title;
+						link.append(makeChatIcon(), label);
+						link.addEventListener('click', (e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							this._navigateToChat(chat);
+						});
+
+						const rm = document.createElement('button');
+						rm.type = 'button';
+						rm.className = 'gc-folders__removeBtn';
+						rm.setAttribute('aria-label', tr('foldersRemoveChatAria', 'Remove from folder'));
+						rm.appendChild(makeCloseIcon());
+						rm.addEventListener('click', (e) => {
+							e.stopPropagation();
+							folder.chats = folder.chats.filter((c) => c.id !== chat.id);
+							this._persist();
+							this._render();
+						});
+
+						item.append(link, rm);
+						chatList.appendChild(item);
+					}
+				}
+				wrap.appendChild(chatList);
+			}
+
+			return wrap;
+		}
+
+		_navigateToChat(chat) {
+			const sidebar = document.querySelector?.(GC.DOM?.SIDE_NAV || 'aside#app-sidebar');
+			const btns = readSidebarChatButtons(sidebar);
+			const hit = btns.find((b) => b.title === chat.title);
+			if (hit?.btn && typeof hit.btn.click === 'function') {
+				hit.btn.click();
+				return;
+			}
+			const href = chat.href || `/c/${chat.id}`;
+			try {
+				if (window.location?.pathname !== href) window.location.assign(href);
+			} catch {
+				// Ignore in headless test harnesses.
+			}
+		}
+
+		_addChatToFolder(folderId, chat) {
+			const folder = this.state.folders.find((f) => f.id === folderId);
+			if (!folder || !chat?.id) return false;
+			if (folder.chats.some((c) => c.id === chat.id)) {
+				const existing = folder.chats.find((c) => c.id === chat.id);
+				if (existing && chat.title && existing.title !== cleanTitle(chat.title)) {
+					existing.title = cleanTitle(chat.title);
+					this._persist();
+					this._render();
+				}
+				return false;
+			}
+			folder.chats.push({
+				id: chat.id,
+				title: cleanTitle(chat.title),
+				href: `/c/${chat.id}`,
+				addedAt: Date.now()
+			});
+			folder.expanded = true;
+			this._persist();
+			this._render();
+			this._showToast(tr('foldersAddedToast', 'Archived to "{name}"', { name: folder.name }));
+			return true;
+		}
+
+		_openMenu(folder, anchor) {
+			if (!this.menuEl) return;
+			this.openMenuFolderId = folder.id;
+			this._renderMenu(folder);
+			this.menuEl.classList.remove('gc-hidden');
+			placePopupNear(this.menuEl, anchor);
+			this._render();
+		}
+
+		_closeMenu() {
+			if (!this.openMenuFolderId) return;
+			this.openMenuFolderId = '';
+			this.menuEl?.classList.add('gc-hidden');
+			this._render();
+		}
+
+		_renderMenu(folder) {
+			if (!this.menuEl) return;
+			const curChat = this._getCurrentChat();
+			const entries = [
+				{ label: tr('foldersMenuBatch', 'Batch archive chats'), act: () => { this._closeMenu(); this._openBatchModal(folder); } },
+				...(curChat?.id ? [{ label: tr('foldersMenuAddCurrent', 'Add current chat'), act: () => { this._closeMenu(); this._addChatToFolder(folder.id, curChat); } }] : []),
+				{ label: folder.pinned ? tr('foldersMenuUnpin', 'Unpin folder') : tr('foldersMenuPin', 'Pin folder'), act: () => { folder.pinned = !folder.pinned; this._closeMenu(); this._persist(); this._render(); } },
+				{ label: tr('foldersMenuRename', 'Rename'), act: () => { this.renamingId = folder.id; this._closeMenu(); this._render(); } },
+				{ label: tr('foldersMenuDelete', 'Delete folder'), danger: true, act: () => { this.state.folders = this.state.folders.filter((f) => f.id !== folder.id); this._closeMenu(); this._persist(); this._render(); } }
+			];
+			this.menuEl.replaceChildren(...entries.map((item) => {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `gc-folders__menuItem${item.danger ? ' gc-folders__menuItem--danger' : ''}`;
+				btn.setAttribute('role', 'menuitem');
+				btn.textContent = item.label;
+				btn.addEventListener('click', (e) => {
+					e.stopPropagation();
+					item.act();
+				});
+				return btn;
+			}));
+		}
+
+		_openBatchModal(folder) {
+			if (!this.batchBackdrop || !this.batchModal) return;
+			this.batchFolderId = folder.id;
+			this.batchSelected = new Set(folder.chats.map((c) => c.id));
+			this.batchQuery = '';
+			this._renderBatchModal(folder);
+			this.batchBackdrop.classList.remove('gc-hidden');
+		}
+
+		_closeBatchModal() {
+			this.batchFolderId = '';
+			this.batchBackdrop?.classList.add('gc-hidden');
+		}
+
+		_renderBatchModal(folder) {
+			if (!this.batchModal) return;
+			const sidebar = document.querySelector?.(GC.DOM?.SIDE_NAV || 'aside#app-sidebar');
+			const knownList = Array.isArray(this._getKnownChats()) ? this._getKnownChats() : [];
+			const byId = new Map();
+			for (const c of knownList) {
+				if (c?.id) byId.set(c.id, { id: c.id, title: cleanTitle(c.title), href: `/c/${c.id}` });
+			}
+			const cur = this._getCurrentChat();
+			if (cur?.id) byId.set(cur.id, { id: cur.id, title: cleanTitle(cur.title), href: `/c/${cur.id}` });
+			for (const c of folder.chats) {
+				if (!byId.has(c.id)) byId.set(c.id, c);
+			}
+
+			// Pair sidebar buttons with API conversation IDs when titles match.
+			const sidebarTitles = new Set(readSidebarChatButtons(sidebar).map((b) => b.title));
+			const candidates = [...byId.values()].sort((a, b) => {
+				const aInSide = sidebarTitles.has(a.title) ? 1 : 0;
+				const bInSide = sidebarTitles.has(b.title) ? 1 : 0;
+				return bInSide - aInSide;
+			});
+
+			const head = document.createElement('div');
+			head.className = 'gc-folders__modalHead';
+			const title = document.createElement('h2');
+			title.className = 'gc-folders__modalTitle';
+			title.textContent = tr('foldersBatchTitle', 'Archive chats to "{name}"', { name: folder.name });
+			const xBtn = document.createElement('button');
+			xBtn.type = 'button';
+			xBtn.className = 'gc-folders__modalClose';
+			xBtn.textContent = '\u00d7';
+			xBtn.addEventListener('click', () => this._closeBatchModal());
+			head.append(title, xBtn);
+
+			const search = document.createElement('input');
+			search.type = 'search';
+			search.className = 'gc-folders__modalSearch';
+			search.placeholder = tr('foldersBatchSearch', 'Search sidebar chats\u2026');
+			search.value = this.batchQuery;
+
+			const listEl = document.createElement('div');
+			listEl.className = 'gc-folders__modalList';
+
+			const applyBtn = document.createElement('button');
+			applyBtn.type = 'button';
+			applyBtn.className = 'gc-folders__modalBtn gc-folders__modalBtn--primary';
+			const syncApply = () => {
+				applyBtn.textContent = tr('foldersBatchApply', 'Save ({count})', { count: this.batchSelected.size });
+			};
+
+			const paintList = () => {
+				const q = this.batchQuery.trim().toLowerCase();
+				const filtered = q ? candidates.filter((c) => c.title.toLowerCase().includes(q)) : candidates;
+				if (filtered.length === 0) {
+					const empty = document.createElement('div');
+					empty.className = 'gc-folders__modalEmpty';
+					empty.textContent = tr('foldersBatchEmpty', 'No sidebar chats found yet. Expand "Chats" in the left sidebar first.');
+					listEl.replaceChildren(empty);
+					return;
+				}
+				listEl.replaceChildren(...filtered.map((c) => {
+					const row = document.createElement('label');
+					row.className = 'gc-folders__checkRow';
+					const cb = document.createElement('input');
+					cb.type = 'checkbox';
+					cb.checked = this.batchSelected.has(c.id);
+					cb.addEventListener('change', () => {
+						if (cb.checked) this.batchSelected.add(c.id);
+						else this.batchSelected.delete(c.id);
+						syncApply();
+					});
+					const txt = document.createElement('span');
+					txt.className = 'gc-folders__checkTitle';
+					txt.textContent = c.title;
+					row.append(cb, txt);
+					return row;
+				}));
+			};
+
+			search.addEventListener('input', () => {
+				this.batchQuery = search.value;
+				paintList();
+			});
+
+			const footer = document.createElement('div');
+			footer.className = 'gc-folders__modalFoot';
+			const cancelBtn = document.createElement('button');
+			cancelBtn.type = 'button';
+			cancelBtn.className = 'gc-folders__modalBtn';
+			cancelBtn.textContent = tr('btnCancel', 'Cancel');
+			cancelBtn.addEventListener('click', () => this._closeBatchModal());
+
+			applyBtn.addEventListener('click', () => {
+				const nextChats = [];
+				const existingMap = new Map(folder.chats.map((c) => [c.id, c]));
+				for (const id of this.batchSelected) {
+					const meta = byId.get(id) || existingMap.get(id);
+					if (!meta) continue;
+					nextChats.push({
+						id: meta.id,
+						title: cleanTitle(meta.title),
+						href: `/c/${meta.id}`,
+						addedAt: existingMap.get(id)?.addedAt || Date.now()
+					});
+				}
+				folder.chats = nextChats;
+				folder.expanded = true;
+				this._persist();
+				this._closeBatchModal();
+				this._render();
+			});
+
+			syncApply();
+			paintList();
+			footer.append(cancelBtn, applyBtn);
+			this.batchModal.replaceChildren(head, search, listEl, footer);
+		}
+	}
+
+	GC.folders = { OrbitFolders, extractChatFromHref, findChatsSectionButton, readSidebarChatButtons };
+})();

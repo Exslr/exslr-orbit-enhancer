@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Exslr Orbit - Enhancer for Grok",
+    "description": "Extension display name"
+  },
+  "extDescription": {
+    "message": "Enhancer for Grok: sidebar folders, / prompt library, chat timeline, weekly pool & context tracker, default model, and Google Drive backup.",
+    "description": "Extension short description shown in browser extension managers and stores"
+  }
+}

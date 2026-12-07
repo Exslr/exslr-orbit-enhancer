@@ -321,7 +321,7 @@ async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 		byId.feedbackSend.click();
 		await settle();
 		const sent = decodeURIComponent(opened[0] || '');
-		t('the report opens as a GitHub issue', sent.startsWith('https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues/new') && sent.includes('The weekly bar went missing'));
+		t('the report opens as a GitHub issue', sent.startsWith('https://github.com/Exslr/exslr-orbit-enhancer/issues/new') && sent.includes('The weekly bar went missing'));
 		t('it carries the page details', sent.includes('boq_test'));
 		t('never the account’s email', !sent.includes('pro@example.com') && !sent.includes('free@example.com') && !sent.includes('@'));
 		t('nor the account number', !sent.includes('/u/1') && !/account\W+1\b/i.test(sent));
@@ -561,7 +561,7 @@ async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 			opened[1]);
 		byId.starGithubBtn.click();
 		t('Star on GitHub button on Cockpit opens official GitHub repo',
-			opened[2] === 'https://github.com/Exslr/exslr-orbit-enhancer-for-gemini',
+			opened[2] === 'https://github.com/Exslr/exslr-orbit-enhancer',
 			opened[2]);
 	}
 

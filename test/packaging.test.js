@@ -60,4 +60,53 @@ t('firefox manifest preserves least-privilege permissions and content scripts',
 	JSON.stringify(fx.optional_host_permissions) === '["https://gemini.google.com/*","https://www.googleapis.com/*"]' &&
 	JSON.stringify(fx.content_scripts) === JSON.stringify(manifest.content_scripts));
 
+section('grok platform packaging & dual-package builder');
+const grokManifest = json('platforms/grok/manifest.json');
+t('grok manifest targets grok.com only with minimal permissions',
+	grokManifest.manifest_version === 3 &&
+	JSON.stringify(grokManifest.permissions) === '["storage"]' &&
+	JSON.stringify(grokManifest.optional_host_permissions) === '["https://grok.com/*","https://www.googleapis.com/*"]' &&
+	grokManifest.content_scripts.every((c) => JSON.stringify(c.matches) === '["https://grok.com/*"]'));
+for (const loc of ['en', 'zh_CN']) {
+	const msgs = json(`platforms/grok/_locales/${loc}/messages.json`);
+	t(`platforms/grok/_locales/${loc}/messages.json defines extName and extDescription`,
+		Boolean(msgs?.extName?.message && msgs?.extDescription?.message));
+}
+for (const f of [
+	...grokManifest.content_scripts.flatMap((c) => [...(c.js || []), ...(c.css || [])]),
+	grokManifest.action.default_popup
+]) {
+	t(`grok declared asset exists: ${f}`, fs.existsSync(path.join(ROOT, f)));
+}
+for (const f of [...new Set([...Object.values(grokManifest.icons), ...Object.values(grokManifest.action.default_icon)])]) {
+	t(`grok icon exists: ${f}`, fs.existsSync(path.join(ROOT, 'platforms/grok', f)));
+}
+const grokFx = buildFirefoxManifest(grokManifest, { geckoId: 'orbit-grok@exslr.com' });
+t('grok firefox manifest sets distinct gecko id and zero data collection',
+	grokFx.browser_specific_settings?.gecko?.id === 'orbit-grok@exslr.com' &&
+	JSON.stringify(grokFx.browser_specific_settings?.gecko?.data_collection_permissions) === '{"required":["none"]}');
+
+const { buildAll } = require('../scripts/build');
+const grokFxOnly = buildAll('grok', 'firefox');
+t('dual-package builder supports single platform+browser filter (grok + firefox)',
+	grokFxOnly.length === 1 && grokFxOnly[0].endsWith('grok-firefox'));
+const geminiCrOnly = buildAll('gemini', 'chrome');
+t('dual-package builder supports single platform+browser filter (gemini + chrome)',
+	geminiCrOnly.length === 1 && geminiCrOnly[0].endsWith('gemini-chrome'));
+const builtDirs = buildAll('all', 'all');
+t('dual-package builder outputs 4 isolated packages', builtDirs.length === 4);
+t('grok build excludes Gemini bridge and injects Grok platform/theme into popup',
+	!fs.existsSync(path.join(ROOT, 'dist/grok-chrome/src/injected/bridge.js')) &&
+	fs.existsSync(path.join(ROOT, 'dist/grok-chrome/src/platforms/grok/bridge.js')) &&
+	fs.readFileSync(path.join(ROOT, 'dist/grok-chrome/src/popup/popup.html'), 'utf8').includes('../platforms/grok/platform.js') &&
+	!fs.existsSync(path.join(ROOT, 'dist/gemini-chrome/src/platforms/grok/bridge.js')));
+
+for (const wfName of ['ci.yml', 'release.yml']) {
+	const wf = fs.readFileSync(path.join(ROOT, '.github/workflows', wfName), 'utf8');
+	t(`${wfName} uses scripts/build.js and exposes workflow_dispatch dropdown choices`,
+		wf.includes('scripts/build.js') &&
+		wf.includes('workflow_dispatch:') &&
+		wf.includes('type: choice'));
+}
+
 process.exit(report('packaging'));

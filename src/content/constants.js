@@ -60,8 +60,20 @@
 	GC.TURN_OVERHEAD_TOKEN_ESTIMATE = 120;
 	GC.THINKING_OVERHEAD_MULTIPLIER = 2.5;
 	GC.THINKING_OVERHEAD_TURN_CAP = 16000;
-	// Optimal attention redline (60% of the plan window) for web-app context quality.
+	// Optimal attention redline (60% of the plan window) for ultra-long web-app contexts (>= 512K).
 	GC.CONTEXT_REDLINE_PCT = 60;
+	GC.CONTEXT_REDLINE_MIN_WINDOW = 512000;
+
+	GC.hasAttentionRedline = (windowLimit) => (
+		typeof windowLimit === 'number' && Number.isFinite(windowLimit) && windowLimit >= GC.CONTEXT_REDLINE_MIN_WINDOW
+	);
+
+	if (GC.PLATFORM?.dom && typeof GC.PLATFORM.dom === 'object') {
+		GC.DOM = Object.freeze({ ...GC.DOM, ...GC.PLATFORM.dom });
+	}
+	if (GC.PLATFORM?.planWindows && typeof GC.PLATFORM.planWindows === 'object') {
+		GC.PLAN_WINDOWS = Object.freeze({ ...GC.PLATFORM.planWindows });
+	}
 
 	GC.planWindow = (plan) => {
 		const key = String(plan || '').toUpperCase();
@@ -235,8 +247,12 @@
 	 */
 	GC.windowEnded = (w) => !!w?.resets_at && Date.parse(w.resets_at) <= Date.now();
 
-	/** A window's nominal length: 5 hours, or 7 days for the weekly one. */
-	GC.windowLength = (key) => (key === 'weekly' ? GC.CONST.WEEKLY_WINDOW_MS : GC.CONST.SESSION_WINDOW_MS);
+	/** A window's nominal length: platform override, or 5 hours / 7 days default. */
+	GC.windowLength = (key) => {
+		const custom = GC.PLATFORM?.windowLengths?.[key];
+		if (typeof custom === 'number' && Number.isFinite(custom) && custom > 0) return custom;
+		return key === 'weekly' ? GC.CONST.WEEKLY_WINDOW_MS : GC.CONST.SESSION_WINDOW_MS;
+	};
 
 	/**
 	 * Where the elapsed-time marker goes: how far through its window the clock is,
@@ -263,12 +279,29 @@
 	GC.dockUsageLevel = (pct) => (pct >= 85 ? 'warn' : pct >= 70 ? 'caution' : '');
 
 	/**
-	 * Urgency level for the context window meter driven by the 60% optimal attention redline:
-	 * < 75% of redline (45%) cyan, 75%–99% (45%–59.9%) amber, >= 100% (60%+) red.
+	 * Urgency level for the context window meter:
+	 * - Ultra-long windows (>= 512K, or unspecified): 60% optimal attention redline (<45% normal, 45%–59.9% caution, 60%+ warn).
+	 * - Small/medium windows (< 512K, e.g. 32K/128K/256K): capacity threshold (<75% normal, 75%–89.9% caution, 90%+ warn).
 	 */
-	GC.contextLevel = (pct, redlinePct = GC.CONTEXT_REDLINE_PCT || 60) => {
+	GC.contextLevel = (pct, redlineOrOpts = GC.CONTEXT_REDLINE_PCT || 60) => {
 		if (typeof pct !== 'number' || !Number.isFinite(pct) || pct <= 0) return '';
-		const red = typeof redlinePct === 'number' && Number.isFinite(redlinePct) && redlinePct > 0 ? redlinePct : 60;
+		let windowLimit = null;
+		let rawRedline = GC.CONTEXT_REDLINE_PCT || 60;
+		if (redlineOrOpts && typeof redlineOrOpts === 'object') {
+			windowLimit = typeof redlineOrOpts.windowLimit === 'number' && Number.isFinite(redlineOrOpts.windowLimit)
+				? redlineOrOpts.windowLimit
+				: null;
+			if (typeof redlineOrOpts.redlinePct === 'number') rawRedline = redlineOrOpts.redlinePct;
+		} else if (typeof redlineOrOpts === 'number' && Number.isFinite(redlineOrOpts)) {
+			if (redlineOrOpts > 100) windowLimit = redlineOrOpts;
+			else rawRedline = redlineOrOpts;
+		}
+		if (typeof windowLimit === 'number' && windowLimit > 0 && !GC.hasAttentionRedline(windowLimit)) {
+			if (pct >= 90) return 'warn';
+			if (pct >= 75) return 'caution';
+			return '';
+		}
+		const red = typeof rawRedline === 'number' && Number.isFinite(rawRedline) && rawRedline > 0 ? rawRedline : 60;
 		if (pct >= red) return 'warn';
 		if (pct >= red * 0.75) return 'caution';
 		return '';
@@ -451,9 +484,9 @@
 	/** Normalize context counting mode to 'weighted' (default) or 'exact'. */
 	GC.normalizeContextEstimateMode = (raw) => (raw === 'exact' ? 'exact' : 'weighted');
 
-	const CHAT_ID_RE = /^[0-9a-f]{8,64}$/;
+	const CHAT_ID_RE = /^[0-9a-f-]{8,64}$/i;
 	const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
-	const RELATIVE_CHAT_PATH_RE = /^\/(?:u\/\d{1,2}\/)?(?:app|gem\/[a-zA-Z0-9_-]{1,64})\/[0-9a-f]{8,64}$/;
+	const RELATIVE_CHAT_PATH_RE = /^\/(?:(?:u\/\d{1,2}\/)?(?:app|gem\/[a-zA-Z0-9_-]{1,64})|c)\/[0-9a-f-]{8,64}$/i;
 
 	const BUCKET_KEY_RE = /^(?:default|a_[a-f0-9]{12})$/;
 
@@ -494,7 +527,8 @@
 				seenChats.add(cid);
 				const title = typeof entry.title === 'string' ? entry.title.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
 				const rawHref = typeof entry.href === 'string' ? entry.href.trim() : '';
-				const href = RELATIVE_CHAT_PATH_RE.test(rawHref) ? rawHref : `/app/${cid}`;
+				const fallbackPrefix = GC.PLATFORM?.id === 'grok' ? '/c' : '/app';
+				const href = RELATIVE_CHAT_PATH_RE.test(rawHref) ? rawHref : `${fallbackPrefix}/${cid}`;
 				const addedAt = typeof entry.addedAt === 'number' && Number.isFinite(entry.addedAt) ? entry.addedAt : 0;
 				chats.push({ id: cid, title: title || 'Untitled chat', href, addedAt });
 				if (chats.length >= 200) break;

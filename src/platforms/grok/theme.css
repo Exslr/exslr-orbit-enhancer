@@ -1,0 +1,102 @@
+/* Metallic slate palette & Grok layout overrides for Exslr Orbit */
+:root {
+	--gc-accent: #475569;
+	--gc-accent-glow: rgba(71, 85, 105, 0.16);
+	--gc-accent-glow-strong: rgba(71, 85, 105, 0.28);
+	--gc-arc-stop-0: #334155;
+	--gc-arc-stop-1: #64748b;
+	--gc-arc-stop-2: #94a3b8;
+
+	/* Popup variables */
+	--accent: #334155;
+	--accent-bright: #64748b;
+	--accent-deep: #1e293b;
+	--accent-soft: rgba(71, 85, 105, 0.14);
+	--accent-chip-text: #334155;
+	--btn-bg: #1e293b;
+	--on-accent: #f8fafc;
+	--sw-on: #334155;
+	--hover: rgba(71, 85, 105, 0.08);
+	--shadow-card: 0 12px 32px -14px rgba(15, 23, 42, 0.14), 0 2px 10px -2px rgba(20, 18, 16, 0.05);
+	--shadow-glow: 0 8px 20px -6px rgba(51, 65, 85, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']):not([data-gc-theme='light']) {
+		--gc-accent: #cbd5e1;
+		--gc-accent-glow: rgba(203, 213, 225, 0.16);
+		--gc-accent-glow-strong: rgba(203, 213, 225, 0.28);
+		--gc-arc-stop-0: #64748b;
+		--gc-arc-stop-1: #94a3b8;
+		--gc-arc-stop-2: #e2e8f0;
+
+		--accent: #e2e8f0;
+		--accent-bright: #f8fafc;
+		--accent-deep: #94a3b8;
+		--accent-soft: rgba(203, 213, 225, 0.14);
+		--accent-chip-text: #e2e8f0;
+		--btn-bg: #e2e8f0;
+		--on-accent: #0f172a;
+		--sw-on: #cbd5e1;
+		--hover: rgba(203, 213, 225, 0.12);
+		--seg-active: rgba(203, 213, 225, 0.18);
+		--shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.65), 0 0 24px -10px rgba(203, 213, 225, 0.12);
+		--shadow-glow: 0 8px 22px -6px rgba(203, 213, 225, 0.30);
+	}
+}
+
+:root[data-theme='dark'],
+:root[data-gc-theme='dark'] {
+	--gc-accent: #cbd5e1;
+	--gc-accent-glow: rgba(203, 213, 225, 0.16);
+	--gc-accent-glow-strong: rgba(203, 213, 225, 0.28);
+	--gc-arc-stop-0: #64748b;
+	--gc-arc-stop-1: #94a3b8;
+	--gc-arc-stop-2: #e2e8f0;
+
+	--accent: #e2e8f0;
+	--accent-bright: #f8fafc;
+	--accent-deep: #94a3b8;
+	--accent-soft: rgba(203, 213, 225, 0.14);
+	--accent-chip-text: #e2e8f0;
+	--btn-bg: #e2e8f0;
+	--on-accent: #0f172a;
+	--sw-on: #cbd5e1;
+	--hover: rgba(203, 213, 225, 0.12);
+	--seg-active: rgba(203, 213, 225, 0.18);
+	--shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.65), 0 0 24px -10px rgba(203, 213, 225, 0.12);
+	--shadow-glow: 0 8px 22px -6px rgba(203, 213, 225, 0.30);
+}
+
+#orbitArcGradA stop:nth-child(1),
+#orbitArcGradB stop:nth-child(1) {
+	stop-color: var(--gc-arc-stop-0, #334155);
+}
+
+#orbitArcGradA stop:nth-child(2),
+#orbitArcGradB stop:nth-child(2) {
+	stop-color: var(--gc-arc-stop-1, #64748b);
+}
+
+#orbitArcGradA stop:nth-child(3),
+#orbitArcGradB stop:nth-child(3) {
+	stop-color: var(--gc-arc-stop-2, #94a3b8);
+}
+
+/* Grok sidebar folder container spacing inside aside#app-sidebar */
+aside#app-sidebar .gc-folders {
+	margin: 4px 8px 10px;
+}
+
+/* Grok Widescreen Reading Mode (Wide & Max) — widens plane rows & composer cleanly */
+html[data-gc-wide="wide"] [data-testid="chat-transcript-scroller"] [data-plane-row],
+html[data-gc-wide="wide"] form[data-composer] {
+	max-width: min(1040px, calc(100vw - 320px)) !important;
+	width: 100% !important;
+}
+
+html[data-gc-wide="full"] [data-testid="chat-transcript-scroller"] [data-plane-row],
+html[data-gc-wide="full"] form[data-composer] {
+	max-width: calc(100% - 76px) !important;
+	width: 100% !important;
+}

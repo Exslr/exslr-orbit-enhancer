@@ -1,18 +1,22 @@
 <div align="center">
 
-<img src="./icons/icon128.png" alt="Exslr Orbit Logo" width="88" height="88" />
+<p>
+  <img src="./icons/icon128.png" alt="Exslr Orbit for Gemini" width="76" height="76" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="./platforms/grok/icons/icon128.png" alt="Exslr Orbit for Grok" width="76" height="76" />
+</p>
 
-# Exslr Orbit - Enhancer for Gemini
+# Exslr Orbit
 
-**Precision cockpit, sidebar folders, `/` prompt library, live token & context meter, Chat Timeline, Google Drive cloud backup, and composer enhancements for Google Gemini — local-first, MIT open-source.**
+**Local-first browser enhancer suite for Google Gemini and Grok — shared `o200k_base` context meter, sidebar local folders, `/` prompt library, Chat Timeline, usage pool cockpit, and optional Google Drive backup. MIT open-source, zero telemetry.**
 
 <p>
-  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues">Issues</a>
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues">Issues</a>
 </p>
 
 <p>
-  <a href="https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Exslr/exslr-orbit-enhancer-for-gemini?style=flat-square&color=0ea5e9&label=Release" alt="Latest Release" />
+  <a href="https://github.com/Exslr/exslr-orbit-enhancer/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Exslr/exslr-orbit-enhancer?style=flat-square&color=0ea5e9&label=Release" alt="Latest Release" />
   </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License" />
@@ -47,22 +51,17 @@
 
 ---
 
-## ✨ Why Exslr Orbit?
-
-Google Gemini handles massive context windows and multi-turn research sessions, yet the web interface hides your remaining quota, forces repetitive model switching, and lacks long-thread navigation or composer ergonomics.
-
-**Exslr Orbit** adds a native-feeling, glass-morphic cockpit directly to `gemini.google.com` with **zero developer backend**, **zero telemetry**, **optional personal Google Drive backup**, and **least-privilege permissions** (`storage` only at install).
+## ✨ Shared & Platform Features
 
 | Module | What It Gives You |
 | :--- | :--- |
-| **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with 5-hour & weekly usage rings, reset countdowns, multi-account switching (`/u/0`, `/u/1`, …), and quick Reading Width control. |
-| **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, exact smart-pasted `.txt` tracking, live draft count, and model-aware window ceiling (`Free 32K`, `Plus 128K`, `Pro 1M`, `Ultra 1M`). |
-| **Sidebar Local Folders** | Native-aligned local folders mounted between Gemini's `Notebooks` and `All` — separate spaces per Google account, drag-and-drop & `⋮` Batch Archive, zero-refresh SPA chat opening, deleted-chat toast, and auto-sync removal when you delete a chat natively. |
-| **Prompt Library (`/`)** | Quick-insert reusable prompt templates via the left dock pill or typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
-| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with jump-to-first-turn (`↑`), centered frosted scroll-to-bottom (`↓`), and one-click local Markdown / Plain Text export. |
-| **On-Page Usage Dock** | Compact horizontal 5-hour & weekly progress bars with reset countdowns right below the composer. |
-| **Zero-Flash Model & Thinking Switcher** | Automatically selects your preferred default model and thinking level (`Off`, `Low`, `Medium`, `High`) on new chats, with one-click `Scan` model detection. |
-| **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (keeps latest 3 versions to restore anytime), and single-file local JSON backup & restore. |
+| **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with real-time quota gauges, reset countdowns, multi-account switcher, default model picker, and Reading Width selector. |
+| **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, smart-pasted `.txt` tracking, and live unsent draft count. **60% optimal attention redline** triggers selectively on ultra-long windows (`>= 512K`, i.e. Gemini `1M` and Grok `2M`), while `32K–256K` tiers show clean `75% / 90%` capacity alerts. |
+| **Sidebar Local Folders** | Native-aligned local folders inside the left sidebar (`Notebooks ↔ All` on Gemini, above `Chats` on Grok), isolated per account via irreversible local hash buckets, with drag/drop, `⋮` Batch Archive, pinning, and zero-refresh navigation. |
+| **Prompt Library (`/`)** | Open via the bottom dock pill or by typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
+| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with hover previews, smooth jump-to-turn, `↑` jump-to-first, centered `↓` scroll-to-bottom, and one-click local Markdown / Plain Text export. Includes virtual-scroller row caching on Grok (`plane` renderer). |
+| **Zero-Flash Default Model Switcher** | Automatically selects your preferred default model (plus Thinking Level `Off / Low / Medium / High` on Gemini; unlocks/locks aware for `Fast / Build / Auto / Expert / Heavy` on Grok) on new chats with one-click `Scan`. |
+| **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (keeps latest 3 versions per product folder), and offline single-file JSON backup (`<= 2 MiB`). |
 
 ---
 
@@ -70,48 +69,11 @@ Google Gemini handles massive context windows and multi-turn research sessions, 
 
 ### 1. Quick Start
 
-1. Install **Exslr Orbit** from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) (also works on Brave, Arc, Opera, and Vivaldi).
-2. Pin the **Exslr Orbit** icon to your browser toolbar for one-click access.
-3. Open [`https://gemini.google.com`](https://gemini.google.com). Orbit activates automatically:
-   - The **Token & Context Meter**, **Sidebar Local Folders**, **Prompt Library**, and **Usage Dock** appear cleanly inside Gemini.
-   - The **Chat Timeline** appears along the right edge as your conversation grows.
-   - Click the toolbar icon to open the **3-tab Cockpit** (`Cockpit` · `Enhance` · `Settings`).
+- **Gemini Users**: Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/), or load `dist/gemini-chrome` / `dist/gemini-firefox` locally.
+- **Grok Users (Preview Build)**: Run `npm run build` (see [Build & Develop Locally](#-build--develop-locally)) and load `dist/grok-chrome` in Chrome/Edge or `dist/grok-firefox/manifest.json` in Firefox `about:debugging`.
+- Pin **Exslr Orbit** to your toolbar, open [`https://gemini.google.com`](https://gemini.google.com) or [`https://grok.com`](https://grok.com), and the cockpit widgets activate automatically.
 
-### 2. Cockpit: Usage Tracking & Multi-Account Sync
-
-- **5-Hour & Weekly Rings**: Orbit reads the same usage endpoint Gemini itself uses while you browse, showing exact percentage used and local reset times.
-- **Manual Refresh**: Press the refresh button in the popup header to fetch fresh readings on demand (your browser may ask for optional one-time permission to access `gemini.google.com` from the popup).
-- **Multiple Google Accounts**: If you switch between `/u/0`, `/u/1`, etc., Orbit remembers each account's snapshot separately so you can compare remaining quotas in the account switcher pill. Accounts inactive for 30 days are automatically pruned.
-
-### 3. Default Model & Thinking Level
-
-1. Open any Gemini tab, click the **Exslr Orbit** toolbar icon, and look at the **Default Model** card in `Cockpit`.
-2. Click **`Scan`** — Orbit inspects Gemini's live model picker on your active tab and populates the exact model names available to your account.
-3. Pick your preferred model (or select **`Custom`** to match a specific model label) and choose a **Thinking Level** (`Off`, `Low`, `Medium`, `High`).
-4. Every new chat will quietly apply your chosen model and thinking level without visual flicker.
-
-### 4. Composer & Reading Enhancements (`Enhance` Tab)
-
-All enhancements can be toggled live—changes apply immediately to open Gemini tabs with no page reload required.
-
-- **Smart Paste to `.txt` (`Off` / `3k` / `5k` / `10k`)**:
-  - **Off by default** so your existing workflow is never disrupted.
-  - The very first time you paste a large block (over 5,000 characters), Orbit shows a one-time non-intrusive toast asking if you want to enable automatic `.txt` attachment conversion.
-  - Once enabled, pasting long logs, code dumps, or articles above your threshold converts them into a clean `.txt` file attachment instead of lagging the editor.
-  - Need to paste inline just once? Use the bypass shortcut below.
-- **Swap `Enter` to Send**:
-  - Makes `Enter` insert a newline and `Ctrl+Enter` (`⌘+Enter` on macOS) send your message—ideal for structured multi-paragraph prompts and code snippets.
-  - Safely respects CJK / IME composition sessions and open autocomplete popups so pressing `Enter` to confirm characters never accidentally sends or breaks composition.
-- **Widescreen Reading Mode (`Standard` / `Wide` / `Max`, in `Cockpit`)**:
-  - Widens the Gemini conversation column for wide tables, diffs, and long code blocks while preserving clean clearance for the right-edge Chat Timeline.
-- **Sidebar Local Folders**:
-  - Sits natively between `Notebooks` and `All`, mounting in sync with Gemini's sidebar.
-  - Drag and drop native sidebar chats onto any folder, use `⋮` → **Batch archive chats** (auto-loads older sidebar history as you scroll), pin/rename/delete folders, jump straight into chats via zero-refresh SPA navigation, and keep folders clean with automatic removal when you delete a chat natively.
-- **Prompt Library (`Prompts` pill or `/`)**:
-  - Click the `Prompts` pill next to the usage dock or type `/` in an empty composer to open the frosted palette.
-  - Supports `#tags`, live search, `{{}}` / `{{hint}}` cursor placement, pinning, and optional folder links (pinned prompts always stay on top, followed immediately by prompts linked to the current chat's folder).
-
-### 5. Keyboard Shortcuts
+### 2. Keyboard Shortcuts
 
 | Action | Windows / Linux | macOS |
 | :--- | :--- | :--- |
@@ -120,29 +82,24 @@ All enhancements can be toggled live—changes apply immediately to open Gemini 
 | Open Prompt Library palette (when composer is empty) | `/` | `/` |
 | Insert newline when **Swap Enter** is enabled | `Enter` | `Enter` |
 
-### 6. Chat Timeline, Local Export & Backup (`Settings` Tab)
+### 3. Cloud & Local Data Backup
 
-- **Chat Timeline**: Hover over the right-edge dots to preview any turn (`1..N`), click to smooth-scroll directly to that turn (including cancellable upward lazy-loading for earlier turns and a `↑` jump-to-first-turn shortcut), or click the centered frosted `↓` pill to return to the bottom.
-- **Local Export**: Export the active conversation directly to **Markdown (`.md`)** or **Plain Text (`.txt`)**—written straight to your browser's Downloads folder, never uploaded anywhere.
-- **Google Drive Cloud Backup & Local JSON**: Inside `Settings → Data backup`, connect your personal **Google Drive** anytime to manually upload backups of your settings, folders, and prompt library—keeping the **latest 3 versions** so you can pick which snapshot to restore—or use one-click **Local JSON** export/import (`<= 2 MiB`) completely offline.
-- **Appearance & Counting Mode**: Switch UI language (**Auto** / **English** / **中文**), theme (**Device** / **Light** / **Dark**), context counting mode (**Weighted** / **Exact**), and toggle individual widgets live.
+Open `Settings → Data backup` in the popup to either connect your personal **Google Drive** (stores 3 rolling snapshots in hidden `appDataFolder` plus a readable latest copy in `Exslr Orbit/Gemini` or `Exslr Orbit/Grok`) or export/import a local JSON snapshot offline.
 
 ---
 
 ## 🔒 Privacy & Security by Design
 
-Exslr Orbit is architected so that **your conversations never leave your browser**:
-
 | Check | Guarantee |
 | :--- | :--- |
-| **Declared Permissions** | Only `storage` at install (on Chrome/Edge). Optional `identity` and host access are requested only if you click Refresh without a Gemini tab open or opt into Google Drive backup. No `tabs`, no `cookies`, no `history`, no `<all_urls>`. |
-| **Site Access** | Content scripts run strictly on `https://gemini.google.com/*`. Optional Google Drive backup talks directly to your own Google Drive only when you click upload or restore. |
+| **Declared Permissions** | Only `storage` at install (on Chrome/Edge). Optional `identity` and host access are requested only on manual Refresh or opt-in Google Drive backup. No `tabs`, no `cookies`, no `history`, no `<all_urls>`. |
+| **Strict Site Isolation** | Gemini packages run solely on `https://gemini.google.com/*`; Grok packages run solely on `https://grok.com/*`. |
 | **Telemetry & Backend** | **Zero (0 KB).** No developer servers, no analytics, no crash reporters, no remote CDN fonts. |
 | **Bundled Assets** | `o200k_base` tokenizer and popup Latin font are vendored locally and verified by SHA-256 checksums in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). |
-| **Firefox Data Declaration** | Declares `browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`. |
-| **No Dynamic Code** | Zero `eval`, zero `new Function`, zero `innerHTML` in shipped code. Verified automatically by the security test suite on every commit. |
+| **Firefox Data Declaration** | Both Firefox manifests declare `browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`. |
+| **No Dynamic Code** | Zero `eval`, zero `new Function`, zero `innerHTML` in shipped code — enforced automatically by both `security.test.js` and `grok-security.test.js`. |
 
-Read the full [`PRIVACY.md`](./PRIVACY.md) and [`SECURITY.md`](./SECURITY.md) for a complete key-by-key storage breakdown and threat model.
+Read [`PRIVACY.md`](./PRIVACY.md) and [`SECURITY.md`](./SECURITY.md) for the complete storage breakdown and threat model.
 
 ---
 
@@ -152,10 +109,14 @@ Exslr Orbit ships **zero runtime dependencies**. Dev dependencies (`eslint`) are
 
 ```bash
 # Clone the repository
-git clone https://github.com/Exslr/exslr-orbit-enhancer-for-gemini.git
-cd exslr-orbit-enhancer-for-gemini
+git clone https://github.com/Exslr/exslr-orbit-enhancer.git
+cd exslr-orbit-enhancer
 
-# Run all 10 automated test suites (bridge, drive, enhancements, packaging, page, parsing, popup, security, sponsors, workflow)
+# Build all 4 isolated extension packages into dist/
+# (dist/gemini-chrome, dist/gemini-firefox, dist/grok-chrome, dist/grok-firefox)
+npm run build
+
+# Run all automated test suites (Gemini + Grok + Security + Packaging)
 npm test
 
 # Lint the codebase
@@ -163,22 +124,18 @@ npm ci --ignore-scripts
 npx eslint .
 ```
 
-### Load Unpacked in Chrome / Edge / Brave
-1. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
-2. Click **Load unpacked** and select the repository root folder.
+### Load Locally in Chrome / Edge / Brave
+1. Run `npm run build` (or `npm run build:gemini` / `npm run build:grok`).
+2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
+3. Click **Load unpacked** and select `dist/gemini-chrome` or `dist/grok-chrome`.
 
-### Build & Load in Firefox (128+)
-1. Generate the Firefox Manifest V3 file:
-   ```bash
-   mkdir -p dist/firefox
-   cp -r _locales src icons LICENSE README.md THIRD_PARTY_NOTICES.md PRIVACY.md dist/firefox/
-   node scripts/firefox-manifest.js dist/firefox/manifest.json
-   ```
-2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and pick `dist/firefox/manifest.json`.
+### Load Locally in Firefox (128+)
+1. Run `npm run build`.
+2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and pick `dist/gemini-firefox/manifest.json` or `dist/grok-firefox/manifest.json`.
 
 ---
 
-## 📸 Screenshots
+## 📸 Screenshots (Gemini Cockpit Showcase)
 
 <details>
 <summary><strong>Click to expand full-resolution screenshots (5 views)</strong></summary>
@@ -204,11 +161,11 @@ npx eslint .
 
 ## 💖 Support & Sponsors
 
-Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time on Gemini every day:
+Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time every day:
 
-- ⭐ **Star this repository** so more Gemini users can discover it.
+- ⭐ **Star this repository** so more users can discover Exslr Orbit.
 - 💬 **Leave a short review** on [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/).
-- ☕ **Sponsor the developer** on [**GitHub Sponsors**](https://github.com/sponsors/Exslr) — public **$10+/month** sponsors and **$25+ one-time** backers (permanent) are automatically featured below with their avatar or custom logo.
+- ☕ **Sponsor the developer** on [**GitHub Sponsors**](https://github.com/sponsors/Exslr) — public **$10+/month** sponsors and **$25+ one-time** backers (permanent) are automatically featured below.
 
 <div align="center">
   <br />
@@ -219,8 +176,25 @@ Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time on Gemin
 
 ---
 
+## 📦 Packages & Status
+
+Exslr Orbit uses a **Single-Repo, Dual-Package** architecture. Both extensions share one audited core (`o200k_base` tokenizer, Chat Timeline, `/` Prompt Library, Composer Enhancements, Google Drive sync, and Popup UI) while building into **strictly isolated browser packages** with zero cross-site permissions.
+
+| Extension | Target Site | Context Windows & Redline | Usage Tracking | Drive Folder | Status & Install |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Exslr Orbit - Enhancer for Gemini** (`v1.3.1`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *(75%/90% capacity alert)*<br>`Pro 1M` · `Ultra 1M` *(60% attention redline)* | 5-hour & 7-day rolling windows + multi-account (`/u/0`, `/u/1`, …) | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [Web Page](https://orbit.exslr.com/gemini) |
+| **Exslr Orbit - Enhancer for Grok** (`v1.0.0`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *(75%/90% capacity alert)*<br>`Heavy 2M` *(60% attention redline)* | 7-day **Weekly Pool** & **Auto Pool** (`grok.com/dashboard` cycle) | `Exslr Orbit / Grok` | Ready to build locally (`dist/grok-chrome`, `dist/grok-firefox`) · [Preview](https://orbit.exslr.com/grok) |
+
+### Why Single-Repo Dual-Package?
+
+1. **Zero Cross-Site Permission Creep**: Each store package only requests its own target site (`gemini.google.com` or `grok.com`). Adding Grok never triggers permission-upgrade warnings or auto-disables existing Gemini installs.
+2. **Independent Release Velocity**: Frontend changes on `grok.com` ship without blocking or risking stable Gemini store reviews, while bug fixes to shared UI, security guards, and the tokenizer benefit both packages automatically.
+3. **One Issue Tracker & Documentation Hub**: Feature requests, bug reports (`gemini` / `grok` labels), bilingual guides, and automated security checks live cleanly in one place.
+
+---
+
 ## 📄 License & Disclaimer
 
 Licensed under the [MIT License](./LICENSE).
 
-*Exslr Orbit is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by Google LLC. Gemini is a trademark of Google LLC.*
+*Exslr Orbit is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by Google LLC or xAI Corp. Gemini is a trademark of Google LLC; Grok is a trademark of xAI Corp.*

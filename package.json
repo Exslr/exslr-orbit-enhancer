@@ -5,15 +5,18 @@
   "homepage": "https://orbit.exslr.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Exslr/exslr-orbit-enhancer-for-gemini.git"
+    "url": "git+https://github.com/Exslr/exslr-orbit-enhancer.git"
   },
   "bugs": {
-    "url": "https://github.com/Exslr/exslr-orbit-enhancer-for-gemini/issues"
+    "url": "https://github.com/Exslr/exslr-orbit-enhancer/issues"
   },
-  "description": "Tests for the Exslr Orbit browser extension for Gemini. The extension itself has no build step and no runtime dependencies.",
+  "description": "Exslr Orbit monorepo: tests and dual-package builder for Gemini & Grok browser extensions. Extensions ship with zero runtime dependencies.",
   "scripts": {
     "test": "node test/run.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "build": "node scripts/build.js all",
+    "build:gemini": "node scripts/build.js gemini",
+    "build:grok": "node scripts/build.js grok"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

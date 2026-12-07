@@ -638,9 +638,16 @@
 
 	GC.getLocale = () => activeLocale;
 
+	const OVERRIDES = GC.PLATFORM?.i18nOverrides || null;
+
 	GC.t = (key, vars) => {
-		const table = DICT[activeLocale] || DICT.en;
-		let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : (DICT.en[key] ?? key);
+		const lang = activeLocale === 'zh' ? 'zh' : 'en';
+		const table = DICT[lang] || DICT.en;
+		let text = (OVERRIDES?.[lang] && Object.prototype.hasOwnProperty.call(OVERRIDES[lang], key))
+			? OVERRIDES[lang][key]
+			: Object.prototype.hasOwnProperty.call(table, key)
+				? table[key]
+				: ((OVERRIDES?.en && Object.prototype.hasOwnProperty.call(OVERRIDES.en, key)) ? OVERRIDES.en[key] : (DICT.en[key] ?? key));
 		if (vars && typeof vars === 'object') {
 			for (const [k, v] of Object.entries(vars)) {
 				text = text.replaceAll(`{${k}}`, String(v ?? ''));

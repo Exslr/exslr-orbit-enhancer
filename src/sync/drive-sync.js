@@ -17,7 +17,7 @@
 	const KEEP_VERSIONS = GC.DRIVE_BACKUP_KEEP || 3;
 	const HIDDEN_PREFIX = 'exslr-orbit-backup-';
 	const VISIBLE_ROOT_FOLDER_NAME = 'Exslr Orbit';
-	const VISIBLE_PRODUCT_FOLDER_NAME = 'Gemini';
+	const VISIBLE_PRODUCT_FOLDER_NAME = GC.PLATFORM?.driveFolderName || 'Gemini';
 	const VISIBLE_FILE_NAME = 'exslr-orbit-latest.json';
 	const SAFE_FILE_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
