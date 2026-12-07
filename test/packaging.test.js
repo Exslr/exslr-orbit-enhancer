@@ -134,4 +134,11 @@ for (const wfName of ['ci.yml', 'release.yml']) {
 		wf.includes('type: choice'));
 }
 
+const releaseWf = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
+t('release.yml uses gemini-v<ver> and grok-v<ver> tag naming and strips prefixes cleanly',
+	releaseWf.includes('GEMINI_TAG="gemini-v${GEMINI_VER}"') &&
+	releaseWf.includes('GROK_TAG="grok-v${GROK_VER}"') &&
+	releaseWf.includes('TAG#gemini-v') &&
+	releaseWf.includes('TAG#grok-v'));
+
 process.exit(report('packaging'));
