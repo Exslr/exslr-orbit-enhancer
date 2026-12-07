@@ -8,10 +8,10 @@
 
 # Exslr Orbit
 
-**Local-first browser enhancer suite for Google Gemini and Grok — shared `o200k_base` context meter, sidebar local folders, `/` prompt library, Chat Timeline, usage pool cockpit, and optional Google Drive backup. MIT open-source, zero telemetry.**
+**Two independent, single-site browser extensions built from one open-source local-first core —<br />[Orbit for Gemini](https://orbit.exslr.com/gemini) (`gemini.google.com`) &amp; [Orbit for Grok](https://orbit.exslr.com/grok) (`grok.com`). Zero cross-site permissions, zero telemetry.**
 
 <p>
-  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues">Issues</a>
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues/new?template=gemini-bug.md">Gemini Issues</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues/new?template=grok-bug.md">Grok Issues</a>
 </p>
 
 <p>
@@ -29,49 +29,71 @@
 </p>
 
 <p>
+  <a href="https://orbit.exslr.com/gemini">
+    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.3.1-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
+  </a>
+  &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
-    <img src="https://img.shields.io/badge/Chrome_Web_Store-Install-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Install on Chrome Web Store" />
+    <img src="https://img.shields.io/badge/Chrome_Web_Store-Install-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Install Orbit for Gemini on Chrome Web Store" />
   </a>
   <a href="https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh">
-    <img src="https://img.shields.io/badge/Microsoft_Edge-Install-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Install on Microsoft Edge Add-ons" />
+    <img src="https://img.shields.io/badge/Microsoft_Edge-Install-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Install Orbit for Gemini on Microsoft Edge Add-ons" />
   </a>
   <a href="https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/">
-    <img src="https://img.shields.io/badge/Firefox_Add--ons-Install-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Install on Firefox Add-ons" />
-  </a>
-  <a href="https://orbit.exslr.com">
-    <img src="https://img.shields.io/badge/Orbit_Website-Explore-0f172a?style=for-the-badge&logo=safari&logoColor=38bdf8" alt="Visit orbit.exslr.com" />
+    <img src="https://img.shields.io/badge/Firefox_Add--ons-Install-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Install Orbit for Gemini on Firefox Add-ons" />
   </a>
 </p>
 
-<br />
+<p>
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Orbit_for_Grok-v1.0.0-334155?style=for-the-badge" alt="Exslr Orbit for Grok" />
+  </a>
+  &nbsp;
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Chrome_Web_Store-Coming_Soon-64748b?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Orbit for Grok for Chrome coming soon" />
+  </a>
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Microsoft_Edge-Coming_Soon-64748b?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Orbit for Grok for Edge coming soon" />
+  </a>
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Firefox_Add--ons-Coming_Soon-64748b?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Orbit for Grok for Firefox coming soon" />
+  </a>
+</p>
+
+<sub>Install only what you use — each extension ships in its own isolated store package and never requests permissions for the other site.</sub>
+
+<br /><br />
 
 <img src="./docs/assets/orbit-demo.gif" alt="Exslr Orbit live walkthrough: Cockpit, Context Meter, Sidebar Folders & Prompt Library, Chat Timeline, and Enhancements" width="880" />
+
+<br />
+<sub><em>Walkthrough recorded on Google Gemini. Exslr Orbit for Grok shares the same local-first cockpit, Chat Timeline, sidebar folders, and <code>/</code> prompt library inside its own standalone <code>grok.com</code> package.</em></sub>
 
 </div>
 
 ---
 
-## ✨ Shared & Platform Features
+## ✨ Shared Capabilities Across Both Extensions
 
-| Module | What It Gives You |
+| Module | What Both Extensions Provide |
 | :--- | :--- |
-| **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with real-time quota gauges, reset countdowns, multi-account switcher, default model picker, and Reading Width selector. |
+| **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with real-time quota gauges, reset countdowns, account switcher, default model picker, and Reading Width selector. |
 | **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, smart-pasted `.txt` tracking, and live unsent draft count. **60% optimal attention redline** triggers selectively on ultra-long windows (`>= 512K`, i.e. Gemini `1M` and Grok `2M`), while `32K–256K` tiers show clean `75% / 90%` capacity alerts. |
 | **Sidebar Local Folders** | Native-aligned local folders inside the left sidebar (`Notebooks ↔ All` on Gemini, above `Chats` on Grok), isolated per account via irreversible local hash buckets, with drag/drop, `⋮` Batch Archive, pinning, and zero-refresh navigation. |
 | **Prompt Library (`/`)** | Open via the bottom dock pill or by typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
-| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with hover previews, smooth jump-to-turn, `↑` jump-to-first, centered `↓` scroll-to-bottom, and one-click local Markdown / Plain Text export. Includes virtual-scroller row caching on Grok (`plane` renderer). |
-| **Zero-Flash Default Model Switcher** | Automatically selects your preferred default model (plus Thinking Level `Off / Low / Medium / High` on Gemini; unlocks/locks aware for `Fast / Build / Auto / Expert / Heavy` on Grok) on new chats with one-click `Scan`. |
-| **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (keeps latest 3 versions per product folder), and offline single-file JSON backup (`<= 2 MiB`). |
+| **Chat Timeline Navigator** | Full `1..N` right-edge timeline with hover previews, smooth jump-to-turn, `↑` jump-to-first, centered `↓` scroll-to-bottom, and one-click local Markdown / Plain Text export. Includes virtual-scroller turn caching on Grok (`plane` renderer). |
+| **Zero-Flash Default Model Switcher** | Automatically selects your preferred default model on new chats with one-click `Scan` (plus Thinking Level `Off / Low / Medium / High` on Gemini; auto-filters locked paid models across `Fast / Build / Auto / Expert / Heavy` on Grok). |
+| **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (`Exslr Orbit/Gemini` or `Exslr Orbit/Grok`, 3 rolling snapshots), and offline JSON backup (`<= 2 MiB`). |
 
 ---
 
 ## 📖 User Guide
 
-### 1. Quick Start
+### 1. Choose & Install Your Extension
 
-- **Gemini Users**: Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/), or load `dist/gemini-chrome` / `dist/gemini-firefox` locally.
-- **Grok Users (Preview Build)**: Run `npm run build` (see [Build & Develop Locally](#-build--develop-locally)) and load `dist/grok-chrome` in Chrome/Edge or `dist/grok-firefox/manifest.json` in Firefox `about:debugging`.
-- Pin **Exslr Orbit** to your toolbar, open [`https://gemini.google.com`](https://gemini.google.com) or [`https://grok.com`](https://grok.com), and the cockpit widgets activate automatically.
+- **Exslr Orbit - Enhancer for Gemini** (`gemini.google.com`): Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/), or load `dist/gemini-chrome` / `dist/gemini-firefox` locally.
+- **Exslr Orbit - Enhancer for Grok** (`grok.com` · Preview): While browser store listings are being prepared, run `npm run build:grok` (see [Build & Develop Locally](#-build--develop-locally)) and load `dist/grok-chrome` in Chrome/Edge or `dist/grok-firefox/manifest.json` in Firefox `about:debugging`.
+- Pin your installed Orbit icon to the toolbar, open [`https://gemini.google.com`](https://gemini.google.com) or [`https://grok.com`](https://grok.com), and the cockpit widgets activate automatically.
 
 ### 2. Keyboard Shortcuts
 
@@ -84,7 +106,7 @@
 
 ### 3. Cloud & Local Data Backup
 
-Open `Settings → Data backup` in the popup to either connect your personal **Google Drive** (stores 3 rolling snapshots in hidden `appDataFolder` plus a readable latest copy in `Exslr Orbit/Gemini` or `Exslr Orbit/Grok`) or export/import a local JSON snapshot offline.
+Open `Settings → Data backup` in the popup to either connect your personal **Google Drive** (stores 3 rolling snapshots in hidden `appDataFolder` plus a readable latest copy inside `Exslr Orbit/Gemini` or `Exslr Orbit/Grok`) or export/import a local JSON snapshot offline.
 
 ---
 
@@ -93,7 +115,7 @@ Open `Settings → Data backup` in the popup to either connect your personal **G
 | Check | Guarantee |
 | :--- | :--- |
 | **Declared Permissions** | Only `storage` at install (on Chrome/Edge). Optional `identity` and host access are requested only on manual Refresh or opt-in Google Drive backup. No `tabs`, no `cookies`, no `history`, no `<all_urls>`. |
-| **Strict Site Isolation** | Gemini packages run solely on `https://gemini.google.com/*`; Grok packages run solely on `https://grok.com/*`. |
+| **Strict Site Isolation** | **Orbit for Gemini** runs solely on `https://gemini.google.com/*`; **Orbit for Grok** runs solely on `https://grok.com/*`. Installing one grants zero access to the other site. |
 | **Telemetry & Backend** | **Zero (0 KB).** No developer servers, no analytics, no crash reporters, no remote CDN fonts. |
 | **Bundled Assets** | `o200k_base` tokenizer and popup Latin font are vendored locally and verified by SHA-256 checksums in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md). |
 | **Firefox Data Declaration** | Both Firefox manifests declare `browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`. |
@@ -116,6 +138,11 @@ cd exslr-orbit-enhancer
 # (dist/gemini-chrome, dist/gemini-firefox, dist/grok-chrome, dist/grok-firefox)
 npm run build
 
+# Or build a single extension / single browser target
+npm run build:gemini
+npm run build:grok
+node scripts/build.js grok firefox
+
 # Run all automated test suites (Gemini + Grok + Security + Packaging)
 npm test
 
@@ -130,7 +157,7 @@ npx eslint .
 3. Click **Load unpacked** and select `dist/gemini-chrome` or `dist/grok-chrome`.
 
 ### Load Locally in Firefox (128+)
-1. Run `npm run build`.
+1. Run `npm run build` (or `node scripts/build.js grok firefox`).
 2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and pick `dist/gemini-firefox/manifest.json` or `dist/grok-firefox/manifest.json`.
 
 ---
@@ -163,8 +190,8 @@ npx eslint .
 
 Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time every day:
 
-- ⭐ **Star this repository** so more users can discover Exslr Orbit.
-- 💬 **Leave a short review** on [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/).
+- ⭐ **Star this repository** so more users can discover both Exslr Orbit extensions.
+- 💬 **Leave a short review** for Orbit for Gemini on [Chrome Web Store](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/).
 - ☕ **Sponsor the developer** on [**GitHub Sponsors**](https://github.com/sponsors/Exslr) — public **$10+/month** sponsors and **$25+ one-time** backers (permanent) are automatically featured below.
 
 <div align="center">
@@ -176,20 +203,20 @@ Exslr Orbit is free, ad-free, and MIT open-source. If it saves you time every da
 
 ---
 
-## 📦 Packages & Status
+## 📦 Packages & Why Two Separate Extensions
 
-Exslr Orbit uses a **Single-Repo, Dual-Package** architecture. Both extensions share one audited core (`o200k_base` tokenizer, Chat Timeline, `/` Prompt Library, Composer Enhancements, Google Drive sync, and Popup UI) while building into **strictly isolated browser packages** with zero cross-site permissions.
+This repository produces **two completely separate browser extensions** from one shared engine (`o200k_base` tokenizer, Chat Timeline, `/` Prompt Library, Composer Enhancements, Google Drive sync, and Popup UI).
 
-| Extension | Target Site | Context Windows & Redline | Usage Tracking | Drive Folder | Status & Install |
+| Extension Package | Target Site | Context Windows & Redline | Usage Tracking | Drive Folder | Distribution |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Exslr Orbit - Enhancer for Gemini** (`v1.3.1`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *(75%/90% capacity alert)*<br>`Pro 1M` · `Ultra 1M` *(60% attention redline)* | 5-hour & 7-day rolling windows + multi-account (`/u/0`, `/u/1`, …) | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [Web Page](https://orbit.exslr.com/gemini) |
-| **Exslr Orbit - Enhancer for Grok** (`v1.0.0`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *(75%/90% capacity alert)*<br>`Heavy 2M` *(60% attention redline)* | 7-day **Weekly Pool** & **Auto Pool** (`grok.com/dashboard` cycle) | `Exslr Orbit / Grok` | Ready to build locally (`dist/grok-chrome`, `dist/grok-firefox`) · [Preview](https://orbit.exslr.com/grok) |
+| **Exslr Orbit - Enhancer for Grok** (`v1.0.0`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *(75%/90% capacity alert)*<br>`Heavy 2M` *(60% attention redline)* | 7-day **Weekly Pool** & **Auto Pool** (`grok.com/dashboard` cycle) | `Exslr Orbit / Grok` | Local build (`dist/grok-chrome`, `dist/grok-firefox`) · Store listings coming soon · [Preview](https://orbit.exslr.com/grok) |
 
-### Why Single-Repo Dual-Package?
+### Why Single-Repo, Two Separate Packages?
 
-1. **Zero Cross-Site Permission Creep**: Each store package only requests its own target site (`gemini.google.com` or `grok.com`). Adding Grok never triggers permission-upgrade warnings or auto-disables existing Gemini installs.
-2. **Independent Release Velocity**: Frontend changes on `grok.com` ship without blocking or risking stable Gemini store reviews, while bug fixes to shared UI, security guards, and the tokenizer benefit both packages automatically.
-3. **One Issue Tracker & Documentation Hub**: Feature requests, bug reports (`gemini` / `grok` labels), bilingual guides, and automated security checks live cleanly in one place.
+1. **Zero Cross-Site Permission Creep**: Each store package declares permissions only for its own website (`gemini.google.com` or `grok.com`). Shipping Grok support never triggers permission-upgrade warnings or auto-disables existing Gemini installs.
+2. **Independent Release Velocity**: Frontend changes on `grok.com` can be patched and released independently (`grok-v*` tags) without stalling or risking Gemini Web Store reviews, while improvements to shared UI, security tests, and the tokenizer benefit both packages automatically.
+3. **One Issue Tracker & Security Gate**: Bug reports (routed cleanly via `gemini` / `grok` issue templates), bilingual docs, and supply-chain checks live in one auditable place.
 
 ---
 

@@ -8,10 +8,10 @@
 
 # Exslr Orbit
 
-**面向 Google Gemini 与 Grok 的本地优先效率增强套件——统一内置 `o200k_base` 上下文监控、侧边栏本地文件夹、`/` 提示词库、右侧时间线导航栏、用量驾驶舱与可选 Google Drive 云端备份。MIT 开源，零遥测追踪。**
+**同一套开源本地引擎构建的两款独立单站浏览器扩展——<br />[Orbit for Gemini](https://orbit.exslr.com/gemini)（`gemini.google.com`）与 [Orbit for Grok](https://orbit.exslr.com/grok)（`grok.com`）。各自独立安装、零跨站权限、零遥测。**
 
 <p>
-  <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://orbit.exslr.com">官方网站</a> · <a href="#-使用指南">使用指南</a> · <a href="./PRIVACY.md">隐私声明</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues">问题反馈</a>
+  <a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="https://orbit.exslr.com">官方网站</a> · <a href="#-使用指南">使用指南</a> · <a href="./PRIVACY.md">隐私声明</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues/new?template=gemini-bug.md">反馈 Gemini 问题</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues/new?template=grok-bug.md">反馈 Grok 问题</a>
 </p>
 
 <p>
@@ -29,49 +29,71 @@
 </p>
 
 <p>
+  <a href="https://orbit.exslr.com/gemini">
+    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.3.1-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
+  </a>
+  &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
-    <img src="https://img.shields.io/badge/Chrome_应用商店-立即安装-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="前往 Chrome 应用商店安装" />
+    <img src="https://img.shields.io/badge/Chrome_应用商店-立即安装-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="前往 Chrome 应用商店安装 Gemini 增强扩展" />
   </a>
   <a href="https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh">
-    <img src="https://img.shields.io/badge/Edge_加载项商店-立即安装-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="前往 Edge 加载项商店安装" />
+    <img src="https://img.shields.io/badge/Edge_加载项商店-立即安装-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="前往 Edge 加载项商店安装 Gemini 增强扩展" />
   </a>
   <a href="https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/">
-    <img src="https://img.shields.io/badge/Firefox_附加组件-立即安装-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="前往 Firefox 附加组件商店安装" />
-  </a>
-  <a href="https://orbit.exslr.com">
-    <img src="https://img.shields.io/badge/Orbit_官网-查看介绍-0f172a?style=for-the-badge&logo=safari&logoColor=38bdf8" alt="访问 orbit.exslr.com" />
+    <img src="https://img.shields.io/badge/Firefox_附加组件-立即安装-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="前往 Firefox 附加组件商店安装 Gemini 增强扩展" />
   </a>
 </p>
 
-<br />
+<p>
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Grok_增强扩展-v1.0.0-334155?style=for-the-badge" alt="Exslr Orbit Grok 增强扩展" />
+  </a>
+  &nbsp;
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Chrome_应用商店-即将上架-64748b?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Grok 增强扩展 Chrome 版即将上架" />
+  </a>
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Edge_加载项商店-即将上架-64748b?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Grok 增强扩展 Edge 版即将上架" />
+  </a>
+  <a href="https://orbit.exslr.com/grok">
+    <img src="https://img.shields.io/badge/Firefox_附加组件-即将上架-64748b?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Grok 增强扩展 Firefox 版即将上架" />
+  </a>
+</p>
+
+<sub>按需分别安装：两款扩展在商店中各自独立上架，绝不向对方站点申请任何权限。</sub>
+
+<br /><br />
 
 <img src="./docs/assets/orbit-demo-zh.gif" alt="Exslr Orbit 功能演示：控制台、上下文计数、侧边栏文件夹与提示词库、右侧时间线导航栏与增强设置" width="880" />
+
+<br />
+<sub><em>画面为 Google Gemini 实录演示。Exslr Orbit for Grok 在 <code>grok.com</code> 的独立扩展包内复用同一套驾驶舱弹窗、右侧时间线、侧边栏文件夹与 <code>/</code> 提示词库交互。</em></sub>
 
 </div>
 
 ---
 
-## ✨ 核心功能一览
+## ✨ 双端共享核心功能
 
-| 功能模块 | 实用能力 |
+| 功能模块 | 两款扩展共同提供的能力 |
 | :--- | :--- |
-| **三标签控制台弹窗（仪表盘 · 增强 · 设置）** | 集中展示用量双圆环、重置倒计时、多账号切换、默认模型设置与阅读宽度切换。 |
+| **三标签控制台弹窗（仪表盘 · 增强 · 设置）** | 集中展示用量双圆环、重置倒计时、账号切换、默认模型设置与阅读宽度切换。 |
 | **实时上下文与 Token 计数** | 内置本地 `o200k_base` 分词器，支持**加权估算 / 仅可见文本**双模式、智能粘贴 `.txt` 精确词元记录与实时草稿计数。仅在 `>= 512K` 的超大窗口（Gemini `1M`、Grok `2M`）启用 **60% 最佳注意力红线**，小中窗口（`32K–256K`）采用 `75% / 90%` 常规容量预警，避免无效焦虑。 |
 | **侧边栏本地文件夹** | 贴合原生侧栏结构挂载（Gemini 位于 `Notebooks` 与 `全部` 之间，Grok 位于 `Chats` 上方），按账号不可逆哈希自动隔离空间，支持快速归档、`⋮` 批量归档、置顶/重命名与无刷新直达。 |
 | **提示词库（`/` 快捷唤起）** | 点击底栏左侧「提示词」或在空输入框键入 `/` 即可呼出，支持 `#标签` 过滤、`{{}}` / `{{提示}}` 光标定位，以及置顶优先 + 当前对话关联文件夹模板紧随其后。 |
 | **右侧时间线导航栏** | 完整标出 `1..N` 每一轮对话，支持悬停预览、`↑` 跳转首轮、`↓` 一键回底与本地导出 Markdown / 纯文本；Grok 版针对虚拟滚动（`plane` 渲染器）额外提供滚出视口轮次的内存缓存累加。 |
-| **默认模型自动切换** | 新开对话时自动切换常用模型（Gemini 同步支持 `关闭 / 低 / 中 / 高` 思考深度；Grok 自动过滤未解锁的付费档位），弹窗内点击「扫描」即可从已打开标签页识别最新可用模型。 |
-| **输入增强与云端/本地备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（保护中文输入法选词）、宽屏阅读（`标准 / 宽屏 / 铺满`）、可选 **Google Drive 云端备份（各产品独立目录，保留最近 3 个历史版本）**，以及离线单文件 JSON 导入导出（`<= 2 MiB`）。 |
+| **默认模型自动切换** | 新开对话时自动切换常用模型（Gemini 同步支持 `关闭 / 低 / 中 / 高` 思考深度；Grok 在 `Fast / Build / Auto / Expert / Heavy` 间自动过滤未解锁档位），弹窗内点击「扫描」即可从已打开标签页识别最新可用模型。 |
+| **输入增强与云端/本地备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（保护中文输入法选词）、宽屏阅读（`标准 / 宽屏 / 铺满`）、可选 **Google Drive 云端备份（`Exslr Orbit / Gemini` 与 `Exslr Orbit / Grok` 独立目录，各保留最近 3 个快照）**，以及离线单文件 JSON 导入导出（`<= 2 MiB`）。 |
 
 ---
 
 ## 📖 使用指南
 
-### 1. 快速上手
+### 1. 选择并安装对应扩展
 
-- **Gemini 用户**：可直接通过 [Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb)、[Microsoft Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) 或 [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) 安装，也可本地构建 `dist/gemini-chrome` / `dist/gemini-firefox` 加载。
-- **Grok 用户（本地预览构建）**：执行下方 `npm run build` 后，在 Chrome/Edge 加载 `dist/grok-chrome`，或在 Firefox `about:debugging` 加载 `dist/grok-firefox/manifest.json`。
-- 将 **Exslr Orbit** 固定到工具栏，打开 [`https://gemini.google.com`](https://gemini.google.com) 或 [`https://grok.com`](https://grok.com) 即可自动生效。
+- **Exslr Orbit - Gemini 增强助手**（`gemini.google.com`）：可直接通过 [Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb)、[Microsoft Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) 或 [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) 安装，也可本地构建 `dist/gemini-chrome` / `dist/gemini-firefox` 加载。
+- **Exslr Orbit - Grok 增强助手**（`grok.com` · 预览版）：商店列表筹备中，目前可先运行 `npm run build:grok`（见下方[本地构建与开发](#-本地构建与开发)），在 Chrome/Edge 加载 `dist/grok-chrome`，或在 Firefox `about:debugging` 加载 `dist/grok-firefox/manifest.json`。
+- 将已安装的对应扩展固定到工具栏，打开 [`https://gemini.google.com`](https://gemini.google.com) 或 [`https://grok.com`](https://grok.com) 即可自动生效。
 
 ### 2. 常用快捷键
 
@@ -93,7 +115,7 @@
 | 检查项 | 安全承诺 |
 | :--- | :--- |
 | **最小权限原则** | Chrome/Edge 安装时仅申请 `storage` 权限；`identity` 与站点可选主机权限仅在你手动点击刷新或连接 Google Drive 时按需请求。绝不申请 `tabs`、`cookies`、`history` 或 `<all_urls>`。 |
-| **严格站点隔离** | Gemini 扩展包仅注入 `https://gemini.google.com/*`；Grok 扩展包仅注入 `https://grok.com/*`。 |
+| **严格站点隔离** | **Gemini 增强扩展**仅注入 `https://gemini.google.com/*`；**Grok 增强扩展**仅注入 `https://grok.com/*`，互不越权访问对方站点。 |
 | **零遥测与无后端** | **0 KB 外部统计流量。** 无开发者服务器、无埋点分析、无远程 CDN 字体。 |
 | **本地固化依赖** | `o200k_base` 分词器与弹窗字体全部随包本地分发，SHA-256 校验值记录于 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。 |
 | **Firefox 零数据声明** | 两个平台生成的 Firefox 清单均声明 `browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`。 |
@@ -116,6 +138,11 @@ cd exslr-orbit-enhancer
 # (dist/gemini-chrome, dist/gemini-firefox, dist/grok-chrome, dist/grok-firefox)
 npm run build
 
+# 也可以按平台或单个浏览器分开构建
+npm run build:gemini
+npm run build:grok
+node scripts/build.js grok firefox
+
 # 运行全套自动化测试（Gemini + Grok + 安全审计 + 打包校验）
 npm test
 
@@ -130,7 +157,7 @@ npx eslint .
 3. 点击 **加载已解压的扩展程序**，选择 `dist/gemini-chrome` 或 `dist/grok-chrome`。
 
 ### 在 Firefox (128+) 本地加载
-1. 运行 `npm run build`。
+1. 运行 `npm run build`（或 `node scripts/build.js grok firefox`）。
 2. 打开 `about:debugging#/runtime/this-firefox`，点击 **临时载入附加组件…**，选择 `dist/gemini-firefox/manifest.json` 或 `dist/grok-firefox/manifest.json`。
 
 ---
@@ -163,8 +190,8 @@ npx eslint .
 
 Exslr Orbit 免费、无广告且遵循 MIT 开源协议。如果它每天帮你省下了不少时间：
 
-- ⭐ **给仓库点个 Star**，让更多用户发现 Exslr Orbit。
-- 💬 **去商店留条评价**：[Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews) · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/)。
+- ⭐ **给仓库点个 Star**，让更多用户发现这两款独立扩展。
+- 💬 **去商店为 Gemini 版留条评价**：[Chrome 应用商店](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews) · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/reviews/)。
 - ☕ **在 [GitHub Sponsors](https://github.com/sponsors/Exslr) 赞助开发者** —— 公开 **$10+/月** 月度赞助者及 **$25+ 单次**永久支持者会自动展示在下方赞助墙中。
 
 <div align="center">
@@ -176,20 +203,20 @@ Exslr Orbit 免费、无广告且遵循 MIT 开源协议。如果它每天帮你
 
 ---
 
-## 📦 扩展矩阵与架构说明
+## 📦 独立扩展包矩阵与架构说明
 
-Exslr Orbit 采用 **单仓库双包（Single-Repo, Dual-Package）** 架构：两款扩展在仓库内共享经过审计的核心引擎（`o200k_base` 本地分词器、右侧时间线、`/` 提示词库、输入增强、Google Drive 同步与弹窗界面），打包时则编译为**权限严格隔离的独立扩展包**，互不申请多余站点权限。
+本仓库会编译输出**两款相互完全独立的浏览器扩展**——它们在源码层共享同一套经过审计的核心引擎（`o200k_base` 本地分词器、右侧时间线、`/` 提示词库、输入增强、Google Drive 同步与弹窗界面），打包时则裁剪为**权限严格隔离的单站扩展包**。
 
-| 扩展产品 | 生效站点 | 上下文窗口与红线规则 | 额度追踪方式 | 云盘备份路径 | 状态与获取 |
+| 独立扩展包 | 生效站点 | 上下文窗口与红线规则 | 额度追踪方式 | 云盘备份路径 | 获取方式 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Exslr Orbit - Gemini 增强助手** (`v1.3.1`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *（75%/90% 容量提醒）*<br>`Pro 1M` · `Ultra 1M` *（60% 注意力红线）* | 5 小时 & 7 天滚动窗口 + 多账号切换（`/u/0`、`/u/1` 等） | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [产品页](https://orbit.exslr.com/gemini) |
-| **Exslr Orbit - Grok 增强助手** (`v1.0.0`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *（75%/90% 容量提醒）*<br>`Heavy 2M` *（60% 注意力红线）* | 7 天**共享周额度池** & **Auto 额度池**（对接 `grok.com/dashboard`） | `Exslr Orbit / Grok` | 已支持本地打包加载（`dist/grok-chrome` / `dist/grok-firefox`） · [预览页](https://orbit.exslr.com/grok) |
+| **Exslr Orbit - Grok 增强助手** (`v1.0.0`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *（75%/90% 容量提醒）*<br>`Heavy 2M` *（60% 注意力红线）* | 7 天**共享周额度池** & **Auto 额度池**（对接 `grok.com/dashboard`） | `Exslr Orbit / Grok` | 本地构建（`dist/grok-chrome` / `dist/grok-firefox`） · 商店即将上架 · [预览页](https://orbit.exslr.com/grok) |
 
-### 为什么采用单仓库双包架构？
+### 为什么采用单仓库双独立扩展包？
 
 1. **彻底规避跨站权限升级警告**：每个商店安装包只声明自己对应的站点权限，引入 Grok 适配绝不会让 Gemini 老用户在自动更新时被浏览器停用或弹出权限变更警告。
-2. **双端发版节奏互不连累**：`grok.com` 前端迭代快时可以独立快速发版修补，不会卡住稳定的 Gemini 商店审核；而共享层的安全守卫、UI 打磨和 Bug 修复一次改动两边同时受益。
-3. **单一 Issue 与文档中心**：所有反馈（通过 `gemini` / `grok` 标签区分）、双语使用指南、安全测试与打包脚本都在同一个仓库闭环维护。
+2. **双端发版节奏互不连累**：`grok.com` 前端迭代快时可以通过 `grok-v*` 独立发版修补，不会卡住稳定的 Gemini 商店审核；而共享层的安全守卫、UI 打磨和 Bug 修复一次改动两边同时受益。
+3. **单一 Issue 模板与审计中心**：所有问题反馈（通过 `gemini` / `grok` 模板自动分类打标）、双语使用指南、安全测试与打包脚本都在同一个仓库闭环维护。
 
 ---
 

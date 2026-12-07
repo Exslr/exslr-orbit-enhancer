@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation / 使用文档
+    url: https://orbit.exslr.com/docs
+    about: Browse setup guides, context window rules, shortcuts, and architecture notes.
+  - name: FAQ & Support / 常见问题与支持
+    url: https://orbit.exslr.com/support
+    about: Check browser compatibility, privacy guarantees, and common troubleshooting answers.

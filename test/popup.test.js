@@ -321,7 +321,11 @@ async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 		byId.feedbackSend.click();
 		await settle();
 		const sent = decodeURIComponent(opened[0] || '');
-		t('the report opens as a GitHub issue', sent.startsWith('https://github.com/Exslr/exslr-orbit-enhancer/issues/new') && sent.includes('The weekly bar went missing'));
+		t('the report opens as a GitHub issue with template routing',
+			sent.startsWith('https://github.com/Exslr/exslr-orbit-enhancer/issues/new') &&
+			sent.includes('template=gemini-bug.md') &&
+			sent.split('?').length === 2 &&
+			sent.includes('The weekly bar went missing'));
 		t('it carries the page details', sent.includes('boq_test'));
 		t('never the account’s email', !sent.includes('pro@example.com') && !sent.includes('free@example.com') && !sent.includes('@'));
 		t('nor the account number', !sent.includes('/u/1') && !/account\W+1\b/i.test(sent));

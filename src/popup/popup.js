@@ -5,7 +5,7 @@
 	const GC = globalThis.GeminiCounter;
 	const PLATFORM = GC.PLATFORM || {};
 	const REPO_URL = PLATFORM.repoUrl || 'https://github.com/Exslr/exslr-orbit-enhancer';
-	const ISSUES_URL = PLATFORM.issuesUrl || `${REPO_URL}/issues/new`;
+	const ISSUES_URL = PLATFORM.issuesUrl || `${REPO_URL}/issues/new?template=gemini-bug.md`;
 	const SPONSOR_URL = 'https://github.com/sponsors/Exslr';
 	const STORE_REVIEW_URLS = Object.freeze(PLATFORM.storeReviewUrls || {
 		chrome: 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
@@ -846,7 +846,8 @@
 			...diagLines(diag)
 		];
 		const cut = (text, n) => Array.from(text).slice(0, n).join('');
-		const build = (text) => `${ISSUES_URL}?title=${encodeURIComponent(cut(description.split('\n')[0], 70))}&body=${encodeURIComponent(`${text}\n\n---\n${facts.join('\n')}\n`)}`;
+		const sep = ISSUES_URL.includes('?') ? '&' : '?';
+		const build = (text) => `${ISSUES_URL}${sep}title=${encodeURIComponent(cut(description.split('\n')[0], 70))}&body=${encodeURIComponent(`${text}\n\n---\n${facts.join('\n')}\n`)}`;
 		let sent = description;
 		let url = build(sent);
 		while (url.length > MAX_ISSUE_URL && sent.length > 1) {

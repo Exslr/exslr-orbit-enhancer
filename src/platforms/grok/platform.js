@@ -82,7 +82,7 @@
 		brandLabel: 'Grok',
 		driveFolderName: 'Grok',
 		repoUrl: REPO_URL,
-		issuesUrl: `${REPO_URL}/issues/new?labels=grok`,
+		issuesUrl: `${REPO_URL}/issues/new?template=grok-bug.md`,
 		storeReviewUrls: Object.freeze({}),
 		supportsThinkingLevel: false,
 		planOrder: ['FREE', 'SUPERGROK', 'HEAVY'],
