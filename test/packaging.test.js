@@ -122,6 +122,10 @@ t('grok build excludes Gemini bridge and injects Grok platform/theme into popup'
 	fs.readFileSync(path.join(ROOT, 'dist/grok-chrome/src/popup/popup.html'), 'utf8').includes('../platforms/grok/platform.js') &&
 	!fs.existsSync(path.join(ROOT, 'dist/gemini-chrome/src/platforms/grok/bridge.js')));
 
+t('grok and gemini use distinct dedicated Google OAuth Client IDs',
+	manifest.oauth2?.client_id === '822673589159-loa48nk7li2ifbbhtlb58or27c124ucj.apps.googleusercontent.com' &&
+	grokManifest.oauth2?.client_id === '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com');
+
 for (const wfName of ['ci.yml', 'release.yml']) {
 	const wf = fs.readFileSync(path.join(ROOT, '.github/workflows', wfName), 'utf8');
 	t(`${wfName} uses scripts/build.js and exposes workflow_dispatch dropdown choices`,

@@ -298,6 +298,11 @@ async function run() {
 		const ffRes = await ff.GC.DriveSync.authorizeInteractive();
 		t('Firefox uses bundled OAuth Client ID when manifest omits oauth2',
 			ffRes.ok && ffClientId.endsWith('.apps.googleusercontent.com'));
+
+		// Firefox Grok build uses platform-specific oauthClientId when manifest omits oauth2.
+		ff.GC.PLATFORM = { oauthClientId: '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com' };
+		t('Firefox prefers GC.PLATFORM.oauthClientId when set',
+			ff.GC.DriveSync.getOAuthClientId() === '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com');
 	}
 
 	process.exit(report('drive'));

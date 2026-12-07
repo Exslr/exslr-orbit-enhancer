@@ -82,6 +82,7 @@
 		hostLabel: 'grok.com',
 		brandLabel: 'Grok',
 		driveFolderName: 'Grok',
+		oauthClientId: '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com',
 		repoUrl: REPO_URL,
 		issuesUrl: `${REPO_URL}/issues/new?template=grok-bug.md`,
 		storeReviewUrls: Object.freeze({

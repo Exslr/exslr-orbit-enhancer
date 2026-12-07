@@ -11,7 +11,7 @@
     "https://www.googleapis.com/*"
   ],
   "oauth2": {
-    "client_id": "822673589159-loa48nk7li2ifbbhtlb58or27c124ucj.apps.googleusercontent.com",
+    "client_id": "822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/drive.appdata",
       "https://www.googleapis.com/auth/drive.file"

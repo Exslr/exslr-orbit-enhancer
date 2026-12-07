@@ -47,6 +47,10 @@
 		} catch {
 			// Ignore manifest lookup failures in test harness.
 		}
+		const platformClientId = GC.PLATFORM?.oauthClientId;
+		if (typeof platformClientId === 'string' && platformClientId.trim()) {
+			return platformClientId.trim();
+		}
 		return FALLBACK_OAUTH_CLIENT_ID;
 	}
 
