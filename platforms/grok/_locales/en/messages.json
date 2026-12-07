@@ -4,7 +4,7 @@
     "description": "Extension display name"
   },
   "extDescription": {
-    "message": "Enhancer for Grok: sidebar folders, / prompt library, chat timeline, weekly pool & context tracker, default model, and Google Drive backup.",
+    "message": "Enhancer for Grok: folders, / prompts, chat timeline, weekly usage & context tracker, default model, and Google Drive backup.",
     "description": "Extension short description shown in browser extension managers and stores"
   }
 }

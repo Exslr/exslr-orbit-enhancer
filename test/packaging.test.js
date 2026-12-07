@@ -95,11 +95,22 @@ t('dual-package builder supports single platform+browser filter (gemini + chrome
 	geminiCrOnly.length === 1 && geminiCrOnly[0].endsWith('gemini-chrome'));
 const builtDirs = buildAll('all', 'all');
 t('dual-package builder outputs 4 isolated packages', builtDirs.length === 4);
+for (const locPath of [
+	'_locales/en/messages.json',
+	'_locales/zh_CN/messages.json',
+	'platforms/grok/_locales/en/messages.json',
+	'platforms/grok/_locales/zh_CN/messages.json'
+]) {
+	const msg = JSON.parse(fs.readFileSync(path.join(ROOT, locPath), 'utf8'));
+	const len = String(msg?.extDescription?.message || '').length;
+	t(`${locPath} extDescription fits Chrome Web Store 132-char limit (${len}/132)`, len > 0 && len <= 132);
+}
+
 for (const zipRel of [
-	`dist/exslr-orbit-chrome-v${manifest.version}.zip`,
-	`dist/exslr-orbit-firefox-v${manifest.version}.zip`,
-	`dist/exslr-orbit-grok-chrome-v${grokManifest.version}.zip`,
-	`dist/exslr-orbit-grok-firefox-v${grokManifest.version}.zip`
+	`dist/exslr-orbit-gemini-enhancer-chrome-v${manifest.version}.zip`,
+	`dist/exslr-orbit-gemini-enhancer-firefox-v${manifest.version}.zip`,
+	`dist/exslr-orbit-grok-enhancer-chrome-v${grokManifest.version}.zip`,
+	`dist/exslr-orbit-grok-enhancer-firefox-v${grokManifest.version}.zip`
 ]) {
 	const zp = path.join(ROOT, zipRel);
 	const ok = fs.existsSync(zp) && fs.statSync(zp).size > 100 && fs.readFileSync(zp).subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));

@@ -87,8 +87,10 @@ jobs:
               continue
             fi
             BUILT_COUNT=$((BUILT_COUNT + 1))
-            ZIP="dist/artifacts/exslr-orbit-${TARGET}.zip"
-            (cd "$DIR" && zip -qr "../artifacts/exslr-orbit-${TARGET}.zip" .)
+            PLAT="${TARGET%%-*}"
+            BR="${TARGET#*-}"
+            ZIP="dist/artifacts/exslr-orbit-${PLAT}-enhancer-${BR}.zip"
+            (cd "$DIR" && zip -qr "../artifacts/exslr-orbit-${PLAT}-enhancer-${BR}.zip" .)
             test -s "$ZIP"
 
             # Tests, build scripts, screenshots and design sources must never reach a published zip.

@@ -111,9 +111,7 @@ function writeZipFromDir(sourceDir, zipPath) {
 }
 
 function zipNameFor(platformId, browserTarget, version) {
-	return platformId === 'gemini'
-		? `exslr-orbit-${browserTarget}-v${version}.zip`
-		: `exslr-orbit-${platformId}-${browserTarget}-v${version}.zip`;
+	return `exslr-orbit-${platformId}-enhancer-${browserTarget}-v${version}.zip`;
 }
 
 const ROOT = path.join(__dirname, '..');

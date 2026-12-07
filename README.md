@@ -8,7 +8,7 @@
 
 # Exslr Orbit
 
-**Two independent, single-site browser extensions built from one open-source local-first core —<br />[Orbit for Gemini](https://orbit.exslr.com/gemini) (`gemini.google.com`) &amp; [Orbit for Grok](https://orbit.exslr.com/grok) (`grok.com`). Zero cross-site permissions, zero telemetry.**
+**Two independent, single-site browser extensions built from one open-source local-first core —<br />[Orbit for Gemini](https://orbit.exslr.com/gemini) (`gemini.google.com`) &amp; [Orbit for Grok](https://orbit.exslr.com/grok) (`grok.com`). Crafted to blend naturally into each platform's native UI, with zero cross-site permissions and zero telemetry.**
 
 <p>
   <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="https://orbit.exslr.com">Website</a> · <a href="#-user-guide">User Guide</a> · <a href="./PRIVACY.md">Privacy</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues/new?template=gemini-bug.md">Gemini Issues</a> · <a href="https://github.com/Exslr/exslr-orbit-enhancer/issues/new?template=grok-bug.md">Grok Issues</a>
@@ -30,7 +30,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/gemini">
-    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.3.1-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
+    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.3.2-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
@@ -46,17 +46,17 @@
 
 <p>
   <a href="https://orbit.exslr.com/grok">
-    <img src="https://img.shields.io/badge/Orbit_for_Grok-v1.0.0-334155?style=for-the-badge" alt="Exslr Orbit for Grok" />
+    <img src="https://img.shields.io/badge/Orbit_for_Grok-v1.0.1-141416?style=for-the-badge" alt="Exslr Orbit for Grok" />
   </a>
   &nbsp;
-  <a href="https://orbit.exslr.com/grok">
-    <img src="https://img.shields.io/badge/Chrome_Web_Store-Coming_Soon-64748b?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Orbit for Grok for Chrome coming soon" />
+  <a href="https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj">
+    <img src="https://img.shields.io/badge/Chrome_Web_Store-Install-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Install Orbit for Grok on Chrome Web Store" />
   </a>
-  <a href="https://orbit.exslr.com/grok">
-    <img src="https://img.shields.io/badge/Microsoft_Edge-Coming_Soon-64748b?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Orbit for Grok for Edge coming soon" />
+  <a href="https://microsoftedge.microsoft.com/addons/detail/ogcgokdaebokejdicpjghikffjekhgde">
+    <img src="https://img.shields.io/badge/Microsoft_Edge-Install-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Install Orbit for Grok on Microsoft Edge Add-ons" />
   </a>
-  <a href="https://orbit.exslr.com/grok">
-    <img src="https://img.shields.io/badge/Firefox_Add--ons-Coming_Soon-64748b?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Orbit for Grok for Firefox coming soon" />
+  <a href="https://addons.mozilla.org/firefox/addon/orbit-grok@exslr.com/">
+    <img src="https://img.shields.io/badge/Firefox_Add--ons-Install-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Install Orbit for Grok on Firefox Add-ons" />
   </a>
 </p>
 
@@ -79,7 +79,7 @@
 | :--- | :--- |
 | **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with real-time quota gauges, reset countdowns, account switcher, default model picker, and Reading Width selector. |
 | **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, smart-pasted `.txt` tracking, and live unsent draft count. **60% optimal attention redline** triggers selectively on ultra-long windows (`>= 512K`, i.e. Gemini `1M` and Grok `2M`), while `32K–256K` tiers show clean `75% / 90%` capacity alerts. |
-| **Sidebar Local Folders** | Native-aligned local folders inside the left sidebar (`Notebooks ↔ All` on Gemini, above `Chats` on Grok), isolated per account via irreversible local hash buckets, with drag/drop, `⋮` Batch Archive, pinning, and zero-refresh navigation. |
+| **Sidebar Local Folders** | Native-aligned local folders inside the left sidebar (`Notebooks ↔ All` on Gemini with drag/drop & `⋮` Batch Archive; below `Projects` on Grok with `⋯` menu & Batch Archive), isolated per account via irreversible local hash buckets, with pinning and smooth navigation. |
 | **Prompt Library (`/`)** | Open via the bottom dock pill or by typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
 | **Chat Timeline Navigator** | Full `1..N` right-edge timeline with hover previews, smooth jump-to-turn, `↑` jump-to-first, centered `↓` scroll-to-bottom, and one-click local Markdown / Plain Text export. Includes virtual-scroller turn caching on Grok (`plane` renderer). |
 | **Zero-Flash Default Model Switcher** | Automatically selects your preferred default model on new chats with one-click `Scan` (plus Thinking Level `Off / Low / Medium / High` on Gemini; auto-filters locked paid models across `Fast / Build / Auto / Expert / Heavy` on Grok). |

@@ -186,17 +186,17 @@ jobs:
           node scripts/build.js gemini "$BROWSER"
 
           if [ -d dist/gemini-chrome ]; then
-            (cd dist/gemini-chrome && zip -r "../../exslr-orbit-chrome-${TAG}.zip" .)
+            (cd dist/gemini-chrome && zip -r "../../exslr-orbit-gemini-enhancer-chrome-${TAG}.zip" .)
           fi
           if [ -d dist/gemini-firefox ]; then
-            (cd dist/gemini-firefox && zip -r "../../exslr-orbit-firefox-${TAG}.zip" .)
+            (cd dist/gemini-firefox && zip -r "../../exslr-orbit-gemini-enhancer-firefox-${TAG}.zip" .)
           fi
 
       - name: Check Gemini artifacts are sane
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ZIPS=(exslr-orbit-*-"${TAG}".zip)
+          ZIPS=(exslr-orbit-gemini-enhancer-*-"${TAG}".zip)
           if [ "${#ZIPS[@]}" -eq 0 ]; then
             echo "::error::No Gemini zip artifacts produced"
             exit 1
@@ -216,7 +216,7 @@ jobs:
               jq -e --arg v "${TAG#v}" '.version == $v' > /dev/null
           done
 
-          FIREFOX_ZIP="exslr-orbit-firefox-${TAG}.zip"
+          FIREFOX_ZIP="exslr-orbit-gemini-enhancer-firefox-${TAG}.zip"
           if [ -f "$FIREFOX_ZIP" ]; then
             unzip -p "$FIREFOX_ZIP" manifest.json | jq -e '
               .browser_specific_settings.gecko.id == "orbit@exslr.com" and
@@ -229,14 +229,14 @@ jobs:
       - name: Record checksums
         run: |
           set -euo pipefail
-          sha256sum exslr-orbit-*-"${TAG}".zip | tee SHA256SUMS.txt
+          sha256sum exslr-orbit-gemini-enhancer-*-"${TAG}".zip | tee SHA256SUMS.txt
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: exslr-orbit-gemini-${{ needs.check.outputs.gemini_tag }}
           path: |
-            exslr-orbit-*-${{ needs.check.outputs.gemini_tag }}.zip
+            exslr-orbit-gemini-enhancer-*-${{ needs.check.outputs.gemini_tag }}.zip
             SHA256SUMS.txt
           retention-days: 14
 
@@ -247,7 +247,7 @@ jobs:
           tag_name: ${{ needs.check.outputs.gemini_tag }}
           target_commitish: ${{ github.sha }}
           files: |
-            exslr-orbit-*-${{ needs.check.outputs.gemini_tag }}.zip
+            exslr-orbit-gemini-enhancer-*-${{ needs.check.outputs.gemini_tag }}.zip
             SHA256SUMS.txt
           generate_release_notes: true
 
@@ -255,7 +255,7 @@ jobs:
         if: env.MODE == 'release' && env.CWS_CLIENT_ID != ''
         run: |
           set -euo pipefail
-          ZIP="exslr-orbit-chrome-${TAG}.zip"
+          ZIP="exslr-orbit-gemini-enhancer-chrome-${TAG}.zip"
           if [ ! -f "$ZIP" ]; then
             echo "::notice::$ZIP was not built (browser=$BROWSER); skipping Chrome Web Store upload"
             exit 0
@@ -325,19 +325,21 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/build.js grok "$BROWSER"
+          VER="v${TAG#grok-v}"
 
           if [ -d dist/grok-chrome ]; then
-            (cd dist/grok-chrome && zip -r "../../exslr-orbit-grok-chrome-${TAG}.zip" .)
+            (cd dist/grok-chrome && zip -r "../../exslr-orbit-grok-enhancer-chrome-${VER}.zip" .)
           fi
           if [ -d dist/grok-firefox ]; then
-            (cd dist/grok-firefox && zip -r "../../exslr-orbit-grok-firefox-${TAG}.zip" .)
+            (cd dist/grok-firefox && zip -r "../../exslr-orbit-grok-enhancer-firefox-${VER}.zip" .)
           fi
 
       - name: Check Grok artifacts are sane
         run: |
           set -euo pipefail
           shopt -s nullglob
-          ZIPS=(exslr-orbit-grok-*-"${TAG}".zip)
+          VER="v${TAG#grok-v}"
+          ZIPS=(exslr-orbit-grok-enhancer-*-"${VER}".zip)
           if [ "${#ZIPS[@]}" -eq 0 ]; then
             echo "::error::No Grok zip artifacts produced"
             exit 1
@@ -357,7 +359,7 @@ jobs:
               jq -e --arg v "${TAG#grok-v}" '.version == $v' > /dev/null
           done
 
-          FIREFOX_ZIP="exslr-orbit-grok-firefox-${TAG}.zip"
+          FIREFOX_ZIP="exslr-orbit-grok-enhancer-firefox-${VER}.zip"
           if [ -f "$FIREFOX_ZIP" ]; then
             unzip -p "$FIREFOX_ZIP" manifest.json | jq -e '
               .browser_specific_settings.gecko.id == "orbit-grok@exslr.com" and
@@ -370,14 +372,15 @@ jobs:
       - name: Record checksums
         run: |
           set -euo pipefail
-          sha256sum exslr-orbit-grok-*-"${TAG}".zip | tee SHA256SUMS.txt
+          VER="v${TAG#grok-v}"
+          sha256sum exslr-orbit-grok-enhancer-*-"${VER}".zip | tee SHA256SUMS.txt
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: exslr-orbit-grok-${{ needs.check.outputs.grok_tag }}
           path: |
-            exslr-orbit-grok-*-${{ needs.check.outputs.grok_tag }}.zip
+            exslr-orbit-grok-enhancer-*.zip
             SHA256SUMS.txt
           retention-days: 14
 
@@ -388,7 +391,7 @@ jobs:
           tag_name: ${{ needs.check.outputs.grok_tag }}
           target_commitish: ${{ github.sha }}
           files: |
-            exslr-orbit-grok-*-${{ needs.check.outputs.grok_tag }}.zip
+            exslr-orbit-grok-enhancer-*.zip
             SHA256SUMS.txt
           generate_release_notes: true
 
@@ -396,7 +399,8 @@ jobs:
         if: env.MODE == 'release' && env.CWS_CLIENT_ID != '' && env.CWS_GROK_ITEM_ID != ''
         run: |
           set -euo pipefail
-          ZIP="exslr-orbit-grok-chrome-${TAG}.zip"
+          VER="v${TAG#grok-v}"
+          ZIP="exslr-orbit-grok-enhancer-chrome-${VER}.zip"
           if [ ! -f "$ZIP" ]; then
             echo "::notice::$ZIP was not built (browser=$BROWSER); skipping Chrome Web Store upload"
             exit 0

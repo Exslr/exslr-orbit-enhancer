@@ -84,7 +84,11 @@
 		driveFolderName: 'Grok',
 		repoUrl: REPO_URL,
 		issuesUrl: `${REPO_URL}/issues/new?template=grok-bug.md`,
-		storeReviewUrls: Object.freeze({}),
+		storeReviewUrls: Object.freeze({
+			chrome: 'https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj/reviews',
+			edge: 'https://microsoftedge.microsoft.com/addons/detail/ogcgokdaebokejdicpjghikffjekhgde',
+			firefox: 'https://addons.mozilla.org/firefox/addon/orbit-grok@exslr.com/reviews/'
+		}),
 		supportsThinkingLevel: false,
 		supportsSessionPool: false,
 		chipMode: 'fixed-header',

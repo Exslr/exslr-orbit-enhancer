@@ -61,8 +61,16 @@ const allowed = new Set([
 ]);
 t('only expected hosts appear: ' + [...new Set(hosts)].join(', '), hosts.every((h) => allowed.has(h)));
 const grokContentHosts = [...contentCode.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
+const grokContentAllowed = new Set([
+	'grok.com',
+	'github.com',
+	'www.w3.org',
+	'chromewebstore.google.com',
+	'microsoftedge.microsoft.com',
+	'addons.mozilla.org'
+]);
 t('grok content scripts never call Drive or Gemini endpoints',
-	grokContentHosts.every((h) => h === 'grok.com' || h === 'github.com' || h === 'www.w3.org'));
+	grokContentHosts.every((h) => grokContentAllowed.has(h)));
 t('no analytics or telemetry', !/analytics|telemetry|sentry|mixpanel|segment\.io/i.test(code));
 
 process.exit(report('grok-security'));
