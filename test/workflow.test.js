@@ -123,6 +123,16 @@ function makeSidebarDom(c) {
 			Boolean(folders.sectionEl.querySelector('.gc-folders__newRow')) &&
 			folders.sectionEl.textContent.includes('Engineering'));
 
+		const geminiHeader = folders.sectionEl.querySelector('.gc-folders__header');
+		t('Gemini Folders header includes hover-revealed chevron and toggles collapsed class',
+			Boolean(geminiHeader?.querySelector('.gc-folders__chevron')) &&
+			!geminiHeader.classList.contains('gc-folders__header--collapsed'));
+		geminiHeader.click();
+		t('clicking Gemini Folders header marks chevron collapsed and hides body',
+			geminiHeader.classList.contains('gc-folders__header--collapsed') &&
+			folders.bodyEl.classList.contains('gc-hidden'));
+		geminiHeader.click();
+
 		// Drag chatB from native All list and drop onto the folder row.
 		const folderRow = folders.sectionEl.querySelectorAll('.gc-folders__row').find((el) => Boolean(el.dataset?.folderId));
 		ctx.document.fire('dragstart', { target: dom.chatB, dataTransfer: { setData() {} } });

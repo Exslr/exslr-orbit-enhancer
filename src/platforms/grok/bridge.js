@@ -26,7 +26,11 @@
 
 	async function readUsage() {
 		const [usage, me] = await Promise.all([
-			fetchJson('/dashboard/api/dashboard/get-current-period-usage'),
+			fetchJson('/dashboard/api/dashboard/get-current-period-usage', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: '{}'
+			}),
 			fetchJson('/dashboard/api/auth/me').catch(() => null)
 		]);
 		return {

@@ -41,6 +41,9 @@
 		if (!el) return '';
 		const direct = el.id || el.getAttribute?.('id') || el.getAttribute?.('data-turn-id') || el.getAttribute?.('data-plane-row') || el.dataset?.turnId || '';
 		if (direct) return String(direct).trim();
+		const planeParent = typeof el.closest === 'function' ? el.closest('[data-plane-row]') : null;
+		const planeId = planeParent?.getAttribute?.('data-plane-row') || '';
+		if (planeId) return String(planeId).trim();
 		if (typeof el.querySelector === 'function') {
 			const tagged = el.querySelector('[data-turn-id], [id^="r_"], [id^="response-"]');
 			if (tagged) {
@@ -461,7 +464,9 @@
 			window.addEventListener('scroll', onScroll, { passive: true });
 			document.addEventListener('scroll', onScroll, { passive: true, capture: true });
 			document.addEventListener('wheel', (e) => {
-				if (this._loadState && typeof e?.deltaY === 'number' && e.deltaY > 0) {
+				if (!this._loadState || typeof e?.deltaY !== 'number') return;
+				const dir = this._loadState.direction || 'up';
+				if ((dir === 'up' && e.deltaY > 0) || (dir === 'down' && e.deltaY < 0)) {
 					this._cancelUpwardLoad();
 				}
 			}, { passive: true });
@@ -479,8 +484,13 @@
 				if (e.key === 'Escape') {
 					this._hideCard();
 					if (this._loadState) this._cancelUpwardLoad();
-				} else if (this._loadState && (e.key === 'PageDown' || e.key === 'ArrowDown' || e.key === 'End')) {
-					this._cancelUpwardLoad();
+				} else if (this._loadState) {
+					const dir = this._loadState.direction || 'up';
+					if (dir === 'up' && (e.key === 'PageDown' || e.key === 'ArrowDown' || e.key === 'End')) {
+						this._cancelUpwardLoad();
+					} else if (dir === 'down' && (e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home')) {
+						this._cancelUpwardLoad();
+					}
 				}
 			});
 
@@ -795,7 +805,22 @@
 					const list = Array.from(nodes);
 					// Filter trailing empty placeholder `.conversation-container` nodes Gemini keeps in DOM.
 					const filtered = s === 0 ? list.filter(isValidTurnContainer) : list;
-					if (filtered.length > 0) return filtered;
+					if (filtered.length > 0) {
+						// Virtualized scrollers (e.g. Grok's plane renderer) can recycle DOM nodes out of
+						// visual order; sort by vertical coordinate when opted in by the platform.
+						if (GC.PLATFORM?.sortDomTurnsByRect && filtered.length > 1) {
+							const withRects = filtered.map((el, idx) => {
+								const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+								const top = rect && Number.isFinite(rect.top) ? rect.top : 0;
+								return { el, idx, top, hasPos: Boolean(rect && (rect.top !== 0 || rect.height !== 0)) };
+							});
+							if (withRects.some((r) => r.top !== 0) && withRects.every((r) => r.hasPos)) {
+								withRects.sort((a, b) => (a.top - b.top) || (a.idx - b.idx));
+								return withRects.map((r) => r.el);
+							}
+						}
+						return filtered;
+					}
 				}
 			}
 			return [];
@@ -942,6 +967,33 @@
 			return Infinity;
 		}
 
+		_latestMountedGlobalIndex() {
+			for (let i = this.entries.length - 1; i >= 0; i--) {
+				if (this.entries[i]?.mounted && this.entries[i].el) return this.entries[i].globalIndex;
+			}
+			return -1;
+		}
+
+		_nudgeScrollerDown(scroller, state, isLastTarget = false) {
+			if (!scroller) return;
+			const maxTop = Math.max(0, (scroller.scrollHeight || 0) - (scroller.clientHeight || 0));
+			const curTop = typeof scroller.scrollTop === 'number' ? scroller.scrollTop : 0;
+			const step = Math.max(Math.round((scroller.clientHeight || 800) * 0.85), 500);
+			const nextTop = isLastTarget ? maxTop : Math.min(maxTop, curTop + step);
+			if (typeof scroller.scrollTo === 'function') {
+				scroller.scrollTo({ top: nextTop, behavior: 'auto' });
+			} else if (typeof scroller.scrollTop === 'number') {
+				scroller.scrollTop = nextTop;
+			}
+			try {
+				if (typeof globalThis.Event === 'function' && typeof scroller.dispatchEvent === 'function') {
+					scroller.dispatchEvent(new globalThis.Event('scroll'));
+				}
+			} catch {
+				// Ignore synthetic scroll errors in minimal harnesses.
+			}
+		}
+
 		_updateLoaderLabel(targetGlobalIndex) {
 			if (!this._loaderText) return;
 			const loaded = this._mountedCount();
@@ -1006,17 +1058,26 @@
 			return -1;
 		}
 
-		_startUpwardLoad(targetGlobalIndex) {
+		_startUpwardLoad(targetGlobalIndex, opts = {}) {
 			this._cancelUpwardLoad();
 			const scroller = this._findPrimaryScroller();
 			if (!scroller) return;
 
+			const direction = opts?.direction === 'down' ? 'down' : 'up';
+			const targetPlaneY = typeof opts?.targetPlaneY === 'number' && Number.isFinite(opts.targetPlaneY)
+				? opts.targetPlaneY
+				: null;
+
 			const state = {
 				targetGlobalIndex,
+				direction,
+				targetPlaneY,
 				batch: 0,
 				stallPolls: 0,
 				lastMountedCount: this._mountedCount(),
 				lastEarliestGlobal: this._earliestMountedGlobalIndex(),
+				lastLatestGlobal: this._latestMountedGlobalIndex(),
+				lastScrollTop: typeof scroller.scrollTop === 'number' ? scroller.scrollTop : 0,
 				scroller,
 				timer: null,
 				settleTimer: null,
@@ -1063,29 +1124,61 @@
 					return;
 				}
 
+				const activeScroller = this._findPrimaryScroller() || state.scroller;
+				state.scroller = activeScroller;
 				const nowMounted = this._mountedCount();
 				const nowEarliest = this._earliestMountedGlobalIndex();
-				const progressed = nowMounted > state.lastMountedCount || nowEarliest < state.lastEarliestGlobal;
+				const nowLatest = this._latestMountedGlobalIndex();
+				const curTop = typeof activeScroller?.scrollTop === 'number' ? activeScroller.scrollTop : 0;
+				const progressed = state.direction === 'down'
+					? (nowMounted > state.lastMountedCount || nowLatest > state.lastLatestGlobal || curTop > state.lastScrollTop + 2)
+					: (nowMounted > state.lastMountedCount || nowEarliest < state.lastEarliestGlobal || (GC.PLATFORM?.sortDomTurnsByRect && curTop < state.lastScrollTop - 2));
 
 				if (progressed) {
 					state.lastMountedCount = nowMounted;
 					state.lastEarliestGlobal = nowEarliest;
+					state.lastLatestGlobal = nowLatest;
+					state.lastScrollTop = curTop;
 					state.stallPolls = 0;
 				} else if (!fromMutation && state.batch > 0) {
 					state.stallPolls++;
 				}
 
 				if (state.batch >= MAX_LOAD_BATCHES || state.stallPolls >= MAX_STALL_POLLS) {
-					const topMounted = this.entries.findIndex((e) => e?.mounted && e.el);
-					finishToIndex(topMounted, false);
+					const fallbackIdx = state.direction === 'down'
+						? (() => {
+							for (let i = this.entries.length - 1; i >= 0; i--) {
+								if (this.entries[i]?.mounted && this.entries[i].el) return i;
+							}
+							return -1;
+						})()
+						: this.entries.findIndex((e) => e?.mounted && e.el);
+					finishToIndex(fallbackIdx, false);
 					return;
 				}
 
-				// Refresh scroller reference in case Angular re-created the scroll host.
-				const activeScroller = this._findPrimaryScroller() || state.scroller;
-				state.scroller = activeScroller;
+				const isFirstBatch = state.batch === 0;
 				state.batch++;
-				this._nudgeScrollerUp(activeScroller, state);
+				if (isFirstBatch && state.targetPlaneY !== null && activeScroller) {
+					const destTop = Math.max(0, state.targetPlaneY - 80);
+					if (typeof activeScroller.scrollTo === 'function') {
+						activeScroller.scrollTo({ top: destTop, behavior: 'auto' });
+					} else if (typeof activeScroller.scrollTop === 'number') {
+						activeScroller.scrollTop = destTop;
+					}
+					try {
+						if (typeof globalThis.Event === 'function' && typeof activeScroller.dispatchEvent === 'function') {
+							activeScroller.dispatchEvent(new globalThis.Event('scroll'));
+						}
+					} catch {
+						// Ignore synthetic scroll errors.
+					}
+				} else if (state.direction === 'down') {
+					const isLastTarget = state.targetGlobalIndex >= Math.max(this.totalTurns, this.entries.length) - 1;
+					this._nudgeScrollerDown(activeScroller, state, isLastTarget);
+				} else {
+					this._nudgeScrollerUp(activeScroller, state);
+				}
 				state.timer = setTimeout(() => evaluate({ fromMutation: false }), LOAD_POLL_INTERVAL_MS);
 			};
 
@@ -1134,7 +1227,12 @@
 				}
 				return;
 			}
-			this._startUpwardLoad(entry.globalIndex);
+			const lastMounted = this._latestMountedGlobalIndex();
+			const direction = lastMounted >= 0 && entry.globalIndex > lastMounted ? 'down' : 'up';
+			const targetPlaneY = typeof entry.turn?.planeY === 'number' && Number.isFinite(entry.turn.planeY)
+				? entry.turn.planeY
+				: null;
+			this._startUpwardLoad(entry.globalIndex, { direction, targetPlaneY });
 		}
 
 		scrollToBottom() {

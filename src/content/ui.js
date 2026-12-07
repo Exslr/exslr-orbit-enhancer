@@ -1209,6 +1209,15 @@
 		 * floating pill when the column is not there.
 		 */
 		_attachChip() {
+			if (GC.PLATFORM?.chipMode === 'fixed-header') {
+				if (!document.body) return;
+				this.chipTier = 'fixed-header';
+				if (this.chipBox.parentElement !== document.body) document.body.appendChild(this.chipBox);
+				this.chipBox.classList.remove('gc-floating');
+				this.chipBox.classList.add('gc-chipBox--fixed');
+				this._alignChip();
+				return;
+			}
 			const column = document.querySelector(GC.DOM.CHAT_COLUMN);
 			if (!column) {
 				if (!this.chipBox.classList.contains('gc-floating')) this.chipTier = 'none';
@@ -1216,7 +1225,7 @@
 			}
 			this.chipTier = 'column';
 			if (column.firstElementChild !== this.chipBox) column.insertBefore(this.chipBox, column.firstElementChild);
-			this.chipBox.classList.remove('gc-floating');
+			this.chipBox.classList.remove('gc-floating', 'gc-chipBox--fixed');
 			this._alignChip();
 		}
 
@@ -1225,6 +1234,23 @@
 		 * which floats over the top left of the column when the sidebar is closed.
 		 */
 		_alignChip() {
+			if (GC.PLATFORM?.chipMode === 'fixed-header' || this.chipBox.classList.contains('gc-chipBox--fixed')) {
+				this.chipBox.classList.remove('gc-floating');
+				this.chipBox.classList.add('gc-chipBox--fixed');
+				const sidebar = GC.DOM.SIDE_NAV ? document.querySelector(GC.DOM.SIDE_NAV)?.getBoundingClientRect?.() : null;
+				const nav = GC.DOM.SIDE_NAV_BUTTON ? document.querySelector(GC.DOM.SIDE_NAV_BUTTON)?.getBoundingClientRect?.() : null;
+				const box = this.chipBox.getBoundingClientRect();
+				const sidebarRight = sidebar && sidebar.width > 40 && sidebar.left < 100 ? sidebar.right : 0;
+				const navRight = nav && nav.width > 0 && nav.right < 420 && nav.top < 72 ? nav.right : 0;
+				const left = Math.max(16, sidebarRight ? sidebarRight + 16 : 0, navRight ? navRight + 12 : 0);
+				const top = nav && nav.height > 0 && nav.top < 64
+					? Math.max(8, nav.top + nav.height / 2 - (box.height || 36) / 2)
+					: 12;
+				const next = [`${Math.round(top)}px`, `${Math.round(left)}px`];
+				if (this.chipBox.style.top !== next[0]) this.chipBox.style.top = next[0];
+				if (this.chipBox.style.left !== next[1]) this.chipBox.style.left = next[1];
+				return;
+			}
 			if (this.chipBox.classList.contains('gc-floating') || !document.contains(this.chipBox)) return;
 			const column = this.chipBox.parentElement?.getBoundingClientRect?.();
 			const bar = document.querySelector(GC.DOM.TOP_BAR)?.getBoundingClientRect?.();
@@ -1253,9 +1279,9 @@
 		attachUsageLine() {
 			const input = document.querySelector(GC.DOM.CHAT_INPUT);
 			if (!input) return;
-			const area = input.closest(GC.DOM.INPUT_AREA);
-			const body = input.closest(GC.DOM.INPUT_AREA_BODY);
-			const container = area?.closest(GC.DOM.INPUT_CONTAINER);
+			const area = GC.DOM.INPUT_AREA ? input.closest(GC.DOM.INPUT_AREA) : null;
+			const body = GC.DOM.INPUT_AREA_BODY ? input.closest(GC.DOM.INPUT_AREA_BODY) : null;
+			const container = GC.DOM.INPUT_CONTAINER ? area?.closest(GC.DOM.INPUT_CONTAINER) : null;
 			const card = area || findComposerCard(input);
 			this.usageCard = card;
 			this.usageLine.classList.remove('gc-floating');
@@ -1485,13 +1511,16 @@
 
 		_syncUsageVisibility() {
 			const { sessionBar, weeklyBar, usageRefresh } = this.settings;
-			const hasData = this.hasSessionData || this.hasWeeklyData;
-			const showUsageBars = hasData && (sessionBar || weeklyBar);
+			const singlePool = GC.PLATFORM?.supportsSessionPool === false;
+			const hasData = singlePool ? this.hasWeeklyData : (this.hasSessionData || this.hasWeeklyData);
+			const showSession = !singlePool && hasData && sessionBar;
+			const showWeekly = hasData && weeklyBar;
+			const showUsageBars = showSession || showWeekly;
 			this.usageLeftSlot?.classList.toggle('gc-hidden', !this.hasLeftSlot);
-			this.sessionGroup.classList.toggle('gc-hidden', !hasData || !sessionBar);
-			this.weeklyGroup.classList.toggle('gc-hidden', !hasData || !weeklyBar);
-			this.sessionGroup.classList.toggle('gc-usageGroup--single', !weeklyBar);
-			this.weeklyGroup.classList.toggle('gc-usageGroup--single', !sessionBar);
+			this.sessionGroup.classList.toggle('gc-hidden', !showSession);
+			this.weeklyGroup.classList.toggle('gc-hidden', !showWeekly);
+			this.sessionGroup.classList.toggle('gc-usageGroup--single', !showWeekly);
+			this.weeklyGroup.classList.toggle('gc-usageGroup--single', !showSession);
 			this.sessionUsageSpan.classList.toggle('gc-usageUnknown', !this.hasSessionData);
 			this.weeklyUsageSpan.classList.toggle('gc-usageUnknown', !this.hasWeeklyData);
 			this.refreshBtn.classList.toggle('gc-hidden', !showUsageBars || !usageRefresh);
@@ -1525,7 +1554,10 @@
 		 * Only on a chat page: elsewhere there is nothing to show.
 		 */
 		_ensureShown() {
-			this._keepSeen('chip', this.chipBox, this.chipBox.children.length > 0);
+			if (GC.PLATFORM?.chipMode !== 'fixed-header') {
+				const chipWanted = Boolean(this.chipBox.contains(this.chip) || this.headerContainer.children.length > 0);
+				this._keepSeen('chip', this.chipBox, chipWanted);
+			}
 			this._keepSeen('usage', this.usageLine, !this.usageLine.classList.contains('gc-hidden'));
 		}
 

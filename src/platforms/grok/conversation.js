@@ -274,7 +274,8 @@
 					docs: [],
 					thinking: '',
 					model: '',
-					createdAt: null
+					createdAt: null,
+					planeY: typeof row.y === 'number' && Number.isFinite(row.y) ? row.y : null
 				};
 			} else if (pending) {
 				pending.reply = text;
@@ -290,7 +291,8 @@
 					docs: [],
 					thinking: '',
 					model: row.model || '',
-					createdAt: null
+					createdAt: null,
+					planeY: typeof row.y === 'number' && Number.isFinite(row.y) ? row.y : null
 				});
 			}
 		}

@@ -641,7 +641,13 @@
 		};
 		if (!current) return showEmpty();
 
-		const hasSession = renderWindow(current.session, 'session');
+		const hasSession = PLATFORM.supportsSessionPool === false
+			? false
+			: renderWindow(current.session, 'session');
+		if (PLATFORM.supportsSessionPool === false) {
+			const sRow = document.getElementById('sessionRow');
+			if (sRow) sRow.hidden = true;
+		}
 		const hasWeekly = renderWindow(current.weekly, 'weekly');
 		if (!hasSession && !hasWeekly) return showEmpty();
 
@@ -1838,6 +1844,13 @@
 	const storage = GC.getStorage();
 	let current = null;
 	const accounts = {};
+	if (PLATFORM.supportsSessionPool === false) {
+		document.body?.setAttribute?.('data-single-pool', 'true');
+		const sRow = document.getElementById('sessionRow');
+		if (sRow) sRow.hidden = true;
+		const sToggle = document.querySelector?.('input[data-key="sessionBar"]')?.closest?.('label');
+		if (sToggle) sToggle.hidden = true;
+	}
 	initOrbitBackdrop();
 	if (!storage) {
 		render();

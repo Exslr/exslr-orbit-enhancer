@@ -86,8 +86,9 @@ function recolorPngToSlate(srcBuf) {
 		}
 	}
 
-	// Map vivid cyan hues cleanly onto cool metallic slate (#CBD5E1 / #94A3B8 / #475569)
-	// while preserving dark obsidian core and subtle highlights untouched.
+	// Map vivid cyan hues onto high-contrast metallic silver-black:
+	// deep obsidian (#101318) on dark strokes, brushed gunmetal midtones,
+	// and bright specular chrome silver (#EBF0F7) on highlights.
 	for (let i = 0; i < decoded.length; i += bpp) {
 		const r = decoded[i];
 		const g = decoded[i + 1];
@@ -97,9 +98,13 @@ function recolorPngToSlate(srcBuf) {
 		const min = Math.min(r, g, b);
 		const chroma = max - min;
 		if (chroma > 18 && b >= r && g >= r) {
-			const tone = Math.min(242, Math.max(24, lum * 1.12));
-			decoded[i] = Math.round(tone * 0.94);
-			decoded[i + 1] = Math.round(tone * 0.97);
+			const norm = Math.min(1, Math.max(0, (lum - 104) / 85));
+			const shaped = norm < 0.52
+				? 0.42 * Math.pow(norm / 0.52, 1.35)
+				: 0.42 + 0.58 * Math.pow((norm - 0.52) / 0.48, 0.92);
+			const tone = 14 + shaped * 230;
+			decoded[i] = Math.round(tone * 0.955);
+			decoded[i + 1] = Math.round(tone * 0.98);
 			decoded[i + 2] = Math.min(255, Math.round(tone * 1.04));
 		}
 	}

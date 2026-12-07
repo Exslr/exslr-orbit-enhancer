@@ -25,15 +25,12 @@
 
 	/**
 	 * Parse Grok's `/dashboard/api/dashboard/get-current-period-usage` response into
-	 * Orbit's dual-pool snapshot shape:
-	 * - `weekly`: Total Weekly Pool (`planUsage.totalPercentUsed`)
-	 * - `session`: Auto Pool (`planUsage.autoPercentUsed`), sharing the 7-day cycle reset.
+	 * Orbit's single-pool 7-day shared weekly usage snapshot (`weekly` only, `session: null`).
 	 */
 	function parseUsage(raw) {
 		if (!raw || typeof raw !== 'object' || !raw.planUsage || typeof raw.planUsage !== 'object') return null;
-		const totalPct = clampPct(raw.planUsage.totalPercentUsed);
-		const autoPct = clampPct(raw.planUsage.autoPercentUsed);
-		if (totalPct === null && autoPct === null) return null;
+		const totalPct = clampPct(raw.planUsage.totalPercentUsed) ?? clampPct(raw.planUsage.autoPercentUsed);
+		if (totalPct === null) return null;
 
 		const startMs = Number(raw.billingCycleStart);
 		const endMs = Number(raw.billingCycleEnd);
@@ -42,14 +39,18 @@
 			? (endMs - startMs)
 			: WEEKLY_MS;
 
-		const weekly = totalPct !== null ? { utilization: totalPct, resets_at: resetsAt, windowMs: cycleMs } : null;
-		const session = autoPct !== null ? { utilization: autoPct, resets_at: resetsAt, windowMs: cycleMs } : null;
-		return { weekly, session, cycleMs };
+		const weekly = { utilization: totalPct, resets_at: resetsAt, windowMs: cycleMs };
+		return { weekly, session: null, cycleMs };
 	}
 
 	async function fetchUsage() {
 		const [usageResp, meResp] = await Promise.all([
-			fetch(`${GROK_ORIGIN}/dashboard/api/dashboard/get-current-period-usage`, { credentials: 'include' }),
+			fetch(`${GROK_ORIGIN}/dashboard/api/dashboard/get-current-period-usage`, {
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'Content-Type': 'application/json' },
+				body: '{}'
+			}),
 			fetch(`${GROK_ORIGIN}/dashboard/api/auth/me`, { credentials: 'include' }).catch(() => null)
 		]);
 		if (usageResp.status === 401 || usageResp.status === 403) return { signedOut: true };
@@ -85,6 +86,9 @@
 		issuesUrl: `${REPO_URL}/issues/new?template=grok-bug.md`,
 		storeReviewUrls: Object.freeze({}),
 		supportsThinkingLevel: false,
+		supportsSessionPool: false,
+		chipMode: 'fixed-header',
+		sortDomTurnsByRect: true,
 		planOrder: ['FREE', 'SUPERGROK', 'HEAVY'],
 		planLabels: { FREE: 'Free', SUPERGROK: 'SuperGrok', HEAVY: 'Heavy' },
 		planWindows: { FREE: 128000, SUPERGROK: 256000, HEAVY: 2000000 },
@@ -102,7 +106,7 @@
 		dom: {
 			CHAT_INPUT: '[data-query-bar-editor]',
 			INPUT_AREA: 'form[data-composer]',
-			INPUT_AREA_BODY: 'form[data-composer]',
+			INPUT_AREA_BODY: null,
 			INPUT_CONTAINER: 'form[data-composer]',
 			TOP_BAR: '[data-testid="chat-header"], header[data-chat-header]',
 			TOP_BAR_RIGHT: '[data-testid="chat-header-actions"]',
@@ -117,15 +121,15 @@
 			MODEL_OPTION: '[role="menu"][aria-label="Model"] [role="menuitemcheckbox"]',
 			MODEL_OPTION_TITLE: 'span:first-child',
 			OVERLAY_CONTAINER: '[role="menu"][data-open]',
-			TURN_CONTAINER: '[data-plane-row]',
+			TURN_CONTAINER: '[data-user-message-row]',
 			USER_TURN: '[data-user-message-row]',
 			MODEL_TURN: '[data-testid="assistant-message"]',
 			ACCOUNT_INFO: 'button[data-account-trigger]',
 			SIDE_NAV: 'aside#app-sidebar'
 		},
 		backdropPalettes: {
-			light: { p1: [71, 85, 105], p2: [148, 163, 184], p3: [100, 116, 139], core: [51, 65, 85] },
-			dark: { p1: [203, 213, 225], p2: [148, 163, 184], p3: [226, 232, 240], core: [248, 250, 252] }
+			light: { p1: [16, 19, 24], p2: [158, 166, 180], p3: [76, 84, 96], core: [11, 13, 17] },
+			dark: { p1: [244, 246, 250], p2: [168, 176, 190], p3: [88, 96, 110], core: [255, 255, 255] }
 		},
 		parseUsage,
 		fetchUsage,
@@ -153,6 +157,8 @@
 				optWeeklyBarDesc: '7-day shared weekly pool below composer',
 				optWideDesc: 'Widen the Grok column and keep the timeline clear',
 				optCollapseQueriesDesc: 'Keep your long messages compact with an Expand toggle',
+				optFoldersDesc: 'Local folders below Projects (add chats via \u22ef)',
+				foldersEmptyChats: 'Use \u22ef to add or batch archive chats',
 				foldersBatchEmpty: 'No sidebar chats found yet. Expand "Chats" in the left sidebar first.',
 				driveDesc: 'Back up settings, folders, and saved templates to your own Google Drive ("Exslr Orbit / Grok"). Restorable up to 3 latest snapshots.',
 				popoverFooterNote: 'Estimated locally with o200k_base. Uploaded file contents, system framing, and tool calls are not included.'
@@ -180,6 +186,8 @@
 				optWeeklyBarDesc: '在输入框下方显示 7 天共享总额度用量',
 				optWideDesc: '加宽 Grok 对话栏阅读宽度并避让右侧时间线',
 				optCollapseQueriesDesc: '长消息默认收起并附带“展开”按钮',
+				optFoldersDesc: '挂在 Projects 下方，通过右侧 \u22ef 添加对话',
+				foldersEmptyChats: '点击右侧 \u22ef 添加或批量归档对话',
 				foldersBatchEmpty: '暂未扫描到侧边栏聊天，请先展开左侧“Chats”列表。',
 				driveDesc: '将设置、文件夹与提示词库备份到个人 Google Drive（Exslr Orbit / Grok），支持回滚最近 3 个历史版本。',
 				popoverFooterNote: '使用本地 o200k_base 分词器估算；不包含系统框架、工具调用及未读取附件体积。'

@@ -1667,6 +1667,7 @@ html[data-gc-wide] input-area-v2 {
 	padding: 1px 6px 1px 16px;
 	display: flex;
 	align-items: center;
+	gap: 4px;
 	text-align: left;
 	color: var(--gc-muted);
 	font: inherit;
@@ -1679,8 +1680,26 @@ html[data-gc-wide] input-area-v2 {
 }
 
 .gc-folders__header:hover {
-	background: color-mix(in srgb, var(--gc-fg) 4%, transparent);
+	background: transparent;
 	color: var(--gc-fg);
+}
+
+.gc-folders__chevron {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	opacity: 0;
+	transition: opacity 140ms ease, transform 150ms ease;
+}
+
+.gc-folders__headerRow:hover .gc-folders__chevron,
+.gc-folders__header:hover .gc-folders__chevron,
+.gc-folders__header:focus-visible .gc-folders__chevron {
+	opacity: 0.78;
+}
+
+.gc-folders__header--collapsed .gc-folders__chevron {
+	transform: rotate(-90deg);
 }
 
 .gc-folders__body {

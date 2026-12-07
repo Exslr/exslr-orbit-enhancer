@@ -95,6 +95,16 @@ t('dual-package builder supports single platform+browser filter (gemini + chrome
 	geminiCrOnly.length === 1 && geminiCrOnly[0].endsWith('gemini-chrome'));
 const builtDirs = buildAll('all', 'all');
 t('dual-package builder outputs 4 isolated packages', builtDirs.length === 4);
+for (const zipRel of [
+	`dist/exslr-orbit-chrome-v${manifest.version}.zip`,
+	`dist/exslr-orbit-firefox-v${manifest.version}.zip`,
+	`dist/exslr-orbit-grok-chrome-v${grokManifest.version}.zip`,
+	`dist/exslr-orbit-grok-firefox-v${grokManifest.version}.zip`
+]) {
+	const zp = path.join(ROOT, zipRel);
+	const ok = fs.existsSync(zp) && fs.statSync(zp).size > 100 && fs.readFileSync(zp).subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+	t(`zip package built in dist: ${zipRel}`, ok);
+}
 t('grok build excludes Gemini bridge and injects Grok platform/theme into popup',
 	!fs.existsSync(path.join(ROOT, 'dist/grok-chrome/src/injected/bridge.js')) &&
 	fs.existsSync(path.join(ROOT, 'dist/grok-chrome/src/platforms/grok/bridge.js')) &&

@@ -32,6 +32,9 @@
 	function svgIcon(className, size, shapes, strokeWidth = 1.65) {
 		const svg = document.createElementNS(SVG_NS, 'svg');
 		svg.setAttribute('class', className);
+		for (const cls of String(className || '').split(/\s+/).filter(Boolean)) {
+			svg.classList?.add?.(cls);
+		}
 		svg.setAttribute('viewBox', '0 0 24 24');
 		svg.setAttribute('width', String(size));
 		svg.setAttribute('height', String(size));
@@ -48,6 +51,10 @@
 		}
 		return svg;
 	}
+
+	const makeChevronIcon = () => svgIcon('gc-folders__chevron', 14, [
+		['path', { d: 'M6 9l6 6 6-6' }]
+	], 1.8);
 
 	const makePlusIcon = () => svgIcon('gc-folders__ico', 18, [
 		['path', { d: 'M12 5v14' }],
@@ -296,7 +303,7 @@
 			this.headerTitle = document.createElement('span');
 			this.headerTitle.className = 'gc-folders__title';
 			this.headerTitle.textContent = tr('foldersSectionTitle', 'Folders');
-			this.headerBtn.appendChild(this.headerTitle);
+			this.headerBtn.append(this.headerTitle, makeChevronIcon());
 			this.headerBtn.addEventListener('click', (e) => {
 				e.stopPropagation();
 				this.state.collapsedSection = !this.state.collapsedSection;
@@ -1131,6 +1138,7 @@
 			if (!this.sectionEl || !this.bodyEl) return;
 			const expanded = !this.state.collapsedSection;
 			this.headerBtn?.setAttribute('aria-expanded', String(expanded));
+			this.headerBtn?.classList.toggle('gc-folders__header--collapsed', !expanded);
 			this.bodyEl.classList.toggle('gc-hidden', !expanded);
 			if (!expanded) {
 				this.bodyEl.replaceChildren();

@@ -1,91 +1,661 @@
-/* Metallic slate palette & Grok layout overrides for Exslr Orbit */
+/* Metallic Silver-Black palette & Grok layout overrides for Exslr Orbit */
 :root {
-	--gc-accent: #475569;
-	--gc-accent-glow: rgba(71, 85, 105, 0.16);
-	--gc-accent-glow-strong: rgba(71, 85, 105, 0.28);
-	--gc-arc-stop-0: #334155;
-	--gc-arc-stop-1: #64748b;
-	--gc-arc-stop-2: #94a3b8;
+	--gc-accent: #121316;
+	--gc-accent-glow: rgba(18, 19, 22, 0.14);
+	--gc-accent-glow-strong: rgba(18, 19, 22, 0.28);
+	--gc-arc-stop-0: #141416;
+	--gc-arc-stop-1: #141416;
+	--gc-arc-stop-2: #141416;
 
-	/* Popup variables */
-	--accent: #334155;
-	--accent-bright: #64748b;
-	--accent-deep: #1e293b;
-	--accent-soft: rgba(71, 85, 105, 0.14);
-	--accent-chip-text: #334155;
-	--btn-bg: #1e293b;
-	--on-accent: #f8fafc;
-	--sw-on: #334155;
-	--hover: rgba(71, 85, 105, 0.08);
-	--shadow-card: 0 12px 32px -14px rgba(15, 23, 42, 0.14), 0 2px 10px -2px rgba(20, 18, 16, 0.05);
-	--shadow-glow: 0 8px 20px -6px rgba(51, 65, 85, 0.28);
+	/* Popup variables — exact orbit.css UI 03 tokens (zero gradient) */
+	--bg: #F6F4F0;
+	--glass: rgba(255, 255, 255, 0.72);
+	--glass-strong: rgba(255, 255, 255, 0.86);
+	--glass-soft: rgba(18, 19, 22, 0.042);
+	--glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(18, 19, 22, 0.08);
+	--text: #121316;
+	--muted: #52555D;
+	--track: rgba(18, 19, 22, 0.10);
+	--seg-bg: rgba(18, 19, 22, 0.048);
+	--seg-active: #FFFFFF;
+	--accent: #121316;
+	--accent-bright: #52555D;
+	--accent-deep: #09090B;
+	--accent-soft: rgba(18, 19, 22, 0.085);
+	--accent-chip-text: #121316;
+	--btn-bg: #141416;
+	--on-accent: #FFFFFF;
+	--sw-on: #141416;
+	--hover: rgba(18, 19, 22, 0.065);
+	--shadow-card: 0 12px 32px -14px rgba(18, 19, 22, 0.14), 0 2px 10px -2px rgba(18, 19, 22, 0.05);
+	--shadow-glow: 0 8px 20px -6px rgba(18, 19, 22, 0.30);
+}
+
+/* Override per-widget variables from src/styles.css in light mode */
+.gc-chipBox,
+.gc-header,
+.gc-usageRow,
+.gc-tooltip,
+.gc-popover,
+.gc-menu,
+.gc-outline,
+.gc-outline__card,
+.gc-outline__loader,
+.gc-scrollBottom,
+.gc-folders,
+.gc-folders__menu,
+.gc-folders__backdrop,
+.gc-snippets__panel,
+.gc-toast {
+	--gc-hover: rgba(17, 19, 24, 0.08);
+	--gc-line: rgba(20, 20, 19, 0.10);
+	--gc-glass: rgba(248, 248, 246, 0.92);
+	--gc-glass-strong: rgba(248, 248, 246, 0.97);
+	--gc-glass-pill: rgba(244, 244, 241, 0.92);
+	--gc-inset: none;
+	--gc-tip-border: rgba(20, 20, 19, 0.10);
+	--gc-shadow: 0 18px 44px -16px rgba(9, 11, 14, 0.18), 0 4px 16px -4px rgba(9, 11, 14, 0.08);
+	--gc-shadow-pill: 0 8px 22px -10px rgba(9, 11, 14, 0.18), 0 2px 8px -2px rgba(9, 11, 14, 0.06);
+	--gc-accent: #111318;
+	--gc-accent-soft: rgba(17, 19, 24, 0.09);
+	--gc-accent-ring: rgba(17, 19, 24, 0.36);
+	--gc-fill: #1A1E26;
+	--gc-focus: #111318;
+	--gc-flash-accent: #1A1E26;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']):not([data-gc-theme='light']) {
-		--gc-accent: #cbd5e1;
-		--gc-accent-glow: rgba(203, 213, 225, 0.16);
-		--gc-accent-glow-strong: rgba(203, 213, 225, 0.28);
-		--gc-arc-stop-0: #64748b;
-		--gc-arc-stop-1: #94a3b8;
-		--gc-arc-stop-2: #e2e8f0;
+		--gc-accent: #F2F5FA;
+		--gc-accent-glow: rgba(242, 245, 250, 0.16);
+		--gc-accent-glow-strong: rgba(242, 245, 250, 0.28);
+		--gc-arc-stop-0: #E4E4E7;
+		--gc-arc-stop-1: #E4E4E7;
+		--gc-arc-stop-2: #E4E4E7;
 
-		--accent: #e2e8f0;
-		--accent-bright: #f8fafc;
-		--accent-deep: #94a3b8;
-		--accent-soft: rgba(203, 213, 225, 0.14);
-		--accent-chip-text: #e2e8f0;
-		--btn-bg: #e2e8f0;
-		--on-accent: #0f172a;
-		--sw-on: #cbd5e1;
-		--hover: rgba(203, 213, 225, 0.12);
-		--seg-active: rgba(203, 213, 225, 0.18);
-		--shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.65), 0 0 24px -10px rgba(203, 213, 225, 0.12);
-		--shadow-glow: 0 8px 22px -6px rgba(203, 213, 225, 0.30);
+		--bg: #0A0A0C;
+		--glass: rgba(24, 24, 30, 0.84);
+		--glass-strong: rgba(24, 24, 30, 0.94);
+		--glass-soft: rgba(255, 255, 255, 0.055);
+		--glass-inset: inset 0 0 0 1px rgba(255, 245, 235, 0.10);
+		--text: #F5F4F0;
+		--muted: #A09E99;
+		--track: rgba(255, 255, 255, 0.11);
+		--seg-bg: rgba(255, 255, 255, 0.055);
+		--seg-active: rgba(24, 24, 30, 0.88);
+		--accent: #F2F5FA;
+		--accent-bright: #FFFFFF;
+		--accent-deep: #A09E99;
+		--accent-soft: rgba(242, 245, 250, 0.12);
+		--accent-chip-text: #F2F5FA;
+		--btn-bg: #E4E4E7;
+		--on-accent: #09090B;
+		--sw-on: #E4E4E7;
+		--hover: rgba(255, 255, 255, 0.09);
+		--shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.72), 0 2px 10px -4px rgba(0, 0, 0, 0.45);
+		--shadow-glow: 0 8px 22px -6px rgba(0, 0, 0, 0.55);
+	}
+
+	body:not(.light-theme) .gc-chipBox,
+	body:not(.light-theme) .gc-header,
+	body:not(.light-theme) .gc-usageRow,
+	body:not(.light-theme) .gc-tooltip,
+	body:not(.light-theme) .gc-popover,
+	body:not(.light-theme) .gc-menu,
+	body:not(.light-theme) .gc-outline,
+	body:not(.light-theme) .gc-outline__card,
+	body:not(.light-theme) .gc-outline__loader,
+	body:not(.light-theme) .gc-scrollBottom,
+	body:not(.light-theme) .gc-folders,
+	body:not(.light-theme) .gc-folders__menu,
+	body:not(.light-theme) .gc-folders__backdrop,
+	body:not(.light-theme) .gc-snippets__panel,
+	body:not(.light-theme) .gc-toast {
+		--gc-hover: rgba(238, 242, 247, 0.11);
+		--gc-line: rgba(255, 255, 255, 0.10);
+		--gc-glass: rgba(26, 26, 26, 0.94);
+		--gc-glass-strong: rgba(28, 28, 28, 0.98);
+		--gc-glass-pill: rgba(33, 33, 33, 0.92);
+		--gc-inset: none;
+		--gc-tip-border: rgba(255, 255, 255, 0.10);
+		--gc-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.72), 0 4px 16px -6px rgba(0, 0, 0, 0.55);
+		--gc-shadow-pill: 0 10px 24px -10px rgba(0, 0, 0, 0.60), 0 2px 8px -4px rgba(0, 0, 0, 0.45);
+		--gc-accent: #EEF2F7;
+		--gc-accent-soft: rgba(238, 242, 247, 0.12);
+		--gc-accent-ring: rgba(238, 242, 247, 0.38);
+		--gc-fill: #E4E9F1;
+		--gc-focus: #FFFFFF;
+		--gc-flash-accent: #E4E9F1;
 	}
 }
 
 :root[data-theme='dark'],
 :root[data-gc-theme='dark'] {
-	--gc-accent: #cbd5e1;
-	--gc-accent-glow: rgba(203, 213, 225, 0.16);
-	--gc-accent-glow-strong: rgba(203, 213, 225, 0.28);
-	--gc-arc-stop-0: #64748b;
-	--gc-arc-stop-1: #94a3b8;
-	--gc-arc-stop-2: #e2e8f0;
+	--gc-accent: #F2F5FA;
+	--gc-accent-glow: rgba(242, 245, 250, 0.16);
+	--gc-accent-glow-strong: rgba(242, 245, 250, 0.28);
+	--gc-arc-stop-0: #E4E4E7;
+	--gc-arc-stop-1: #E4E4E7;
+	--gc-arc-stop-2: #E4E4E7;
 
-	--accent: #e2e8f0;
-	--accent-bright: #f8fafc;
-	--accent-deep: #94a3b8;
-	--accent-soft: rgba(203, 213, 225, 0.14);
-	--accent-chip-text: #e2e8f0;
-	--btn-bg: #e2e8f0;
-	--on-accent: #0f172a;
-	--sw-on: #cbd5e1;
-	--hover: rgba(203, 213, 225, 0.12);
-	--seg-active: rgba(203, 213, 225, 0.18);
-	--shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.65), 0 0 24px -10px rgba(203, 213, 225, 0.12);
-	--shadow-glow: 0 8px 22px -6px rgba(203, 213, 225, 0.30);
+	--bg: #0A0A0C;
+	--glass: rgba(24, 24, 30, 0.84);
+	--glass-strong: rgba(24, 24, 30, 0.94);
+	--glass-soft: rgba(255, 255, 255, 0.055);
+	--glass-inset: inset 0 0 0 1px rgba(255, 245, 235, 0.10);
+	--text: #F5F4F0;
+	--muted: #A09E99;
+	--track: rgba(255, 255, 255, 0.11);
+	--seg-bg: rgba(255, 255, 255, 0.055);
+	--seg-active: rgba(24, 24, 30, 0.88);
+	--accent: #F2F5FA;
+	--accent-bright: #FFFFFF;
+	--accent-deep: #A09E99;
+	--accent-soft: rgba(242, 245, 250, 0.12);
+	--accent-chip-text: #F2F5FA;
+	--btn-bg: #E4E4E7;
+	--on-accent: #09090B;
+	--sw-on: #E4E4E7;
+	--hover: rgba(255, 255, 255, 0.09);
+	--shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.72), 0 2px 10px -4px rgba(0, 0, 0, 0.45);
+	--shadow-glow: 0 8px 22px -6px rgba(0, 0, 0, 0.55);
 }
 
+body.dark-theme .gc-chipBox,
+body.dark-theme .gc-header,
+body.dark-theme .gc-usageRow,
+body.dark-theme .gc-tooltip,
+body.dark-theme .gc-popover,
+body.dark-theme .gc-menu,
+body.dark-theme .gc-outline,
+body.dark-theme .gc-outline__card,
+body.dark-theme .gc-outline__loader,
+body.dark-theme .gc-scrollBottom,
+body.dark-theme .gc-folders,
+body.dark-theme .gc-folders__menu,
+body.dark-theme .gc-folders__backdrop,
+body.dark-theme .gc-snippets__panel,
+body.dark-theme .gc-toast {
+	--gc-hover: rgba(238, 242, 247, 0.11);
+	--gc-line: rgba(255, 255, 255, 0.10);
+	--gc-glass: rgba(26, 26, 26, 0.94);
+	--gc-glass-strong: rgba(28, 28, 28, 0.98);
+	--gc-glass-pill: rgba(33, 33, 33, 0.92);
+	--gc-inset: none;
+	--gc-tip-border: rgba(255, 255, 255, 0.10);
+	--gc-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.72), 0 4px 16px -6px rgba(0, 0, 0, 0.55);
+	--gc-shadow-pill: 0 10px 24px -10px rgba(0, 0, 0, 0.60), 0 2px 8px -4px rgba(0, 0, 0, 0.45);
+	--gc-accent: #EEF2F7;
+	--gc-accent-soft: rgba(238, 242, 247, 0.12);
+	--gc-accent-ring: rgba(238, 242, 247, 0.38);
+	--gc-fill: #E4E9F1;
+	--gc-focus: #FFFFFF;
+	--gc-flash-accent: #E4E9F1;
+}
+
+/* Override hardcoded cyan drop-shadows & hover glows in src/styles.css */
+.gc-chip:hover,
+.gc-chip[aria-expanded="true"] {
+	box-shadow: var(--gc-inset), 0 10px 26px -8px rgba(17, 19, 24, 0.28);
+}
+
+.gc-chipArc__fill {
+	filter: drop-shadow(0 0 3px rgba(17, 19, 24, 0.34));
+}
+
+.gc-usageBar__fill:not(.gc-caution):not(.gc-warn) {
+	background: #18181B;
+}
+
+@media (prefers-color-scheme: dark) {
+	body:not(.light-theme) .gc-usageBar__fill:not(.gc-caution):not(.gc-warn) {
+		background: #E6E6EA;
+	}
+}
+
+body.dark-theme .gc-usageBar__fill:not(.gc-caution):not(.gc-warn) {
+	background: #E6E6EA;
+}
+
+.gc-outline__card:hover {
+	box-shadow: var(--gc-inset), 0 18px 44px -14px rgba(17, 19, 24, 0.24);
+}
+
+.gc-scrollBottom:hover,
+.gc-scrollBottom:focus-visible {
+	box-shadow: var(--gc-inset), 0 10px 24px -8px rgba(17, 19, 24, 0.28);
+}
+
+/* Popup arc gradients & metallic silver-black overrides for src/popup/popup.css */
 #orbitArcGradA stop:nth-child(1),
 #orbitArcGradB stop:nth-child(1) {
-	stop-color: var(--gc-arc-stop-0, #334155);
+	stop-color: var(--gc-arc-stop-0, #0D0F13);
 }
 
 #orbitArcGradA stop:nth-child(2),
 #orbitArcGradB stop:nth-child(2) {
-	stop-color: var(--gc-arc-stop-1, #64748b);
+	stop-color: var(--gc-arc-stop-1, #5A6270);
 }
 
 #orbitArcGradA stop:nth-child(3),
 #orbitArcGradB stop:nth-child(3) {
-	stop-color: var(--gc-arc-stop-2, #94a3b8);
+	stop-color: var(--gc-arc-stop-2, #C7CFD9);
 }
 
-/* Grok sidebar folder container spacing inside aside#app-sidebar */
+.ambient-field {
+	background:
+		radial-gradient(240px 180px at 14% 4%, rgba(17, 19, 24, 0.10), transparent 72%),
+		radial-gradient(240px 210px at 90% 88%, rgba(186, 194, 208, 0.24), transparent 74%);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .ambient-field {
+		background:
+			radial-gradient(240px 180px at 14% 4%, rgba(232, 238, 248, 0.16), transparent 72%),
+			radial-gradient(240px 210px at 90% 88%, rgba(120, 130, 146, 0.12), transparent 74%);
+	}
+}
+
+:root[data-theme='dark'] .ambient-field {
+	background:
+		radial-gradient(240px 180px at 14% 4%, rgba(232, 238, 248, 0.16), transparent 72%),
+		radial-gradient(240px 210px at 90% 88%, rgba(120, 130, 146, 0.12), transparent 74%);
+}
+
+.top__mark {
+	filter: drop-shadow(0 3px 8px rgba(17, 19, 24, 0.26));
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .top__mark {
+		filter: invert(1) brightness(1.08) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+	}
+}
+
+:root[data-theme='dark'] .top__mark {
+	filter: invert(1) brightness(1.08) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+
+.gauge-fill:not(.caution):not(.warn) {
+	filter: drop-shadow(0 0 6px rgba(17, 19, 24, 0.22));
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .gauge-fill:not(.caution):not(.warn) {
+		filter: drop-shadow(0 0 7px rgba(232, 238, 248, 0.34));
+	}
+}
+
+:root[data-theme='dark'] .gauge-fill:not(.caution):not(.warn) {
+	filter: drop-shadow(0 0 7px rgba(232, 238, 248, 0.34));
+}
+
+/* Exact orbit.css UI 03 hierarchy — strictly zero gradients */
+.model-pill[aria-checked='true'],
+.opt--pill:has(input:checked),
+.cockpit-star-btn,
+.support-btn--sponsor {
+	background: #141416;
+	color: #FFFFFF;
+	box-shadow: 0 4px 12px -5px rgba(20, 20, 22, 0.34), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.nav-tab[aria-selected='true'],
+.seg-btn[aria-checked='true'] {
+	background: #FFFFFF;
+	color: #121316;
+	box-shadow: 0 4px 12px -4px rgba(18, 19, 22, 0.14), 0 1px 2px rgba(18, 19, 22, 0.06);
+}
+
+.cockpit-star-btn:hover,
+.support-btn--sponsor:hover {
+	background: #27272A;
+	filter: none;
+}
+
+.model-pill[aria-checked='true'] .model-pill__orb {
+	background: #FFFFFF;
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
+}
+
+.model-pill[aria-checked='true'] .model-pill__orb::after {
+	background: #141416;
+}
+
+.opt--pill:has(input:checked) .opt__pill-ico {
+	color: #FFFFFF;
+}
+
+.opt--pill:has(input:checked)::after {
+	background: #FFFFFF;
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
+}
+
+.badge {
+	background: #141416;
+	color: #FFFFFF;
+}
+
+.feedback textarea:focus {
+	box-shadow: 0 0 0 2px rgba(20, 20, 22, 0.34);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .model-pill[aria-checked='true'],
+	:root:not([data-theme='light']) .cockpit-star-btn,
+	:root:not([data-theme='light']) .support-btn--sponsor {
+		background: #E4E4E7;
+		color: #09090B;
+		box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.55);
+	}
+
+	:root:not([data-theme='light']) .nav-tab[aria-selected='true'],
+	:root:not([data-theme='light']) .seg-btn[aria-checked='true'] {
+		background: rgba(24, 24, 30, 0.88);
+		color: #F5F4F0;
+		box-shadow: inset 0 0 0 1px rgba(255, 245, 235, 0.10), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+	}
+
+	:root:not([data-theme='light']) .opt--pill:has(input:checked) {
+		background: rgba(242, 245, 250, 0.14);
+		color: #F5F4F0;
+		box-shadow: inset 0 0 0 1px rgba(255, 245, 235, 0.14);
+	}
+
+	:root:not([data-theme='light']) .cockpit-star-btn:hover,
+	:root:not([data-theme='light']) .support-btn--sponsor:hover {
+		background: #F4F4F5;
+		filter: none;
+	}
+
+	:root:not([data-theme='light']) .model-pill[aria-checked='true'] .model-pill__orb {
+		background: #09090B;
+		box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.16);
+	}
+
+	:root:not([data-theme='light']) .model-pill[aria-checked='true'] .model-pill__orb::after {
+		background: #FFFFFF;
+	}
+
+	:root:not([data-theme='light']) .opt--pill:has(input:checked) .opt__pill-ico {
+		color: #F5F4F0;
+	}
+
+	:root:not([data-theme='light']) .opt--pill:has(input:checked)::after {
+		background: #E4E4E7;
+		box-shadow: 0 0 0 3px rgba(242, 245, 250, 0.16);
+	}
+
+	:root:not([data-theme='light']) .badge {
+		background: rgba(242, 245, 250, 0.12);
+		color: #F2F5FA;
+	}
+
+	:root:not([data-theme='light']) .nudge {
+		background: rgba(255, 255, 255, 0.07);
+	}
+}
+
+:root[data-theme='dark'] .model-pill[aria-checked='true'],
+:root[data-theme='dark'] .cockpit-star-btn,
+:root[data-theme='dark'] .support-btn--sponsor {
+	background: #E4E4E7;
+	color: #09090B;
+	box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='dark'] .nav-tab[aria-selected='true'],
+:root[data-theme='dark'] .seg-btn[aria-checked='true'] {
+	background: rgba(24, 24, 30, 0.88);
+	color: #F5F4F0;
+	box-shadow: inset 0 0 0 1px rgba(255, 245, 235, 0.10), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme='dark'] .opt--pill:has(input:checked) {
+	background: rgba(242, 245, 250, 0.14);
+	color: #F5F4F0;
+	box-shadow: inset 0 0 0 1px rgba(255, 245, 235, 0.14);
+}
+
+:root[data-theme='dark'] .cockpit-star-btn:hover,
+:root[data-theme='dark'] .support-btn--sponsor:hover {
+	background: #F4F4F5;
+	filter: none;
+}
+
+:root[data-theme='dark'] .model-pill[aria-checked='true'] .model-pill__orb {
+	background: #09090B;
+	box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.16);
+}
+
+:root[data-theme='dark'] .model-pill[aria-checked='true'] .model-pill__orb::after {
+	background: #FFFFFF;
+}
+
+:root[data-theme='dark'] .opt--pill:has(input:checked) .opt__pill-ico {
+	color: #F5F4F0;
+}
+
+:root[data-theme='dark'] .opt--pill:has(input:checked)::after {
+	background: #E4E4E7;
+	box-shadow: 0 0 0 3px rgba(242, 245, 250, 0.16);
+}
+
+:root[data-theme='dark'] .badge {
+	background: rgba(242, 245, 250, 0.12);
+	color: #F2F5FA;
+}
+
+:root[data-theme='dark'] .nudge {
+	background: rgba(255, 255, 255, 0.07);
+}
+
+.model-pill:focus-visible {
+	box-shadow: 0 0 0 2px rgba(20, 20, 22, 0.40);
+}
+
+.opt--row:has(input:checked) .sw {
+	box-shadow: 0 4px 12px -4px rgba(20, 20, 22, 0.34);
+}
+
+.drive-item__restore,
+.drive-mini-btn {
+	background: rgba(20, 20, 22, 0.10);
+	color: var(--accent-chip-text);
+}
+
+.nudge {
+	background: rgba(20, 20, 22, 0.06);
+}
+
+/* Full-width single 7-day Weekly Pool cockpit card in Grok popup */
+body[data-single-pool='true'] .gauge-grid {
+	grid-template-columns: 1fr;
+}
+
+body[data-single-pool='true'] #weeklyRow {
+	max-width: none;
+	width: 100%;
+	margin: 0;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	grid-template-rows: auto auto;
+	column-gap: 18px;
+	row-gap: 4px;
+	align-items: center;
+	padding: 12px 20px;
+}
+
+body[data-single-pool='true'] #weeklyRow .gauge-ring {
+	grid-column: 1;
+	grid-row: 1 / span 2;
+}
+
+body[data-single-pool='true'] #weeklyRow .gauge-card__head {
+	grid-column: 2;
+	grid-row: 1;
+	justify-content: flex-start;
+	align-self: end;
+	margin-bottom: 0;
+}
+
+body[data-single-pool='true'] #weeklyRow .gauge-reset {
+	grid-column: 2;
+	grid-row: 2;
+	text-align: left;
+	align-self: start;
+	margin-top: 0;
+}
+
+body[data-single-pool='true'] .dock-pills {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Stealth model probe mask */
+html.gc-stealth-switch [role="menu"][aria-label="Model"] {
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+
+/* Fixed top-left context chip (clear of sidebar & centered Grok header pill) */
+.gc-chipBox.gc-chipBox--fixed {
+	position: fixed !important;
+	z-index: 30;
+}
+
+/* Usage & Prompts dock cleanly outside form[data-composer] — flat style matching refresh button */
+.gc-usageRow:not(.gc-usageRow--inCard) {
+	margin: 8px auto 2px;
+	padding-inline: 10px;
+}
+
+.gc-snippetsPill,
+.gc-usageGroup {
+	box-shadow: none;
+	background: color-mix(in srgb, var(--gc-fg) 5%, transparent);
+}
+
+/* Grok sidebar folder container aligned pixel-for-pixel with native Projects / + New Project / Chats */
 aside#app-sidebar .gc-folders {
-	margin: 4px 8px 10px;
+	margin: 16px 0 4px;
+	padding: 0;
+	font-family: inherit;
+}
+
+aside#app-sidebar .gc-folders__headerRow {
+	height: 24px;
+	margin-bottom: 1px;
+}
+
+aside#app-sidebar .gc-folders__header {
+	height: 24px;
+	width: 100%;
+	padding: 0 6px 0 20px;
+	gap: 4px;
+	border-radius: 8px;
+	color: rgba(21, 20, 19, 0.48);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 20px;
+}
+
+aside#app-sidebar .gc-folders__header:hover {
+	background: transparent;
+	color: rgba(21, 20, 19, 0.74);
+}
+
+aside#app-sidebar .gc-folders__chevron {
+	width: 14px;
+	height: 14px;
+	opacity: 0;
+	flex-shrink: 0;
+	transition: opacity 140ms ease, transform 150ms ease;
+}
+
+aside#app-sidebar .gc-folders__headerRow:hover .gc-folders__chevron,
+aside#app-sidebar .gc-folders__header:hover .gc-folders__chevron,
+aside#app-sidebar .gc-folders__header:focus-visible .gc-folders__chevron {
+	opacity: 0.78;
+}
+
+aside#app-sidebar .gc-folders__header--collapsed .gc-folders__chevron {
+	transform: rotate(-90deg);
+}
+
+aside#app-sidebar .gc-folders__body {
+	gap: 1px;
+	padding: 0 8px;
+}
+
+aside#app-sidebar .gc-folders__row,
+aside#app-sidebar .gc-folders__newRow {
+	width: 100%;
+	min-height: 40px;
+	height: 40px;
+	padding: 0 10px 0 12px;
+	gap: 8px;
+	border-radius: 12px;
+	color: rgba(21, 20, 19, 0.72);
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 20px;
+	text-align: left;
+}
+
+aside#app-sidebar .gc-folders__ico {
+	color: inherit;
+	opacity: 0.85;
+}
+
+@media (prefers-color-scheme: dark) {
+	body:not(.light-theme) aside#app-sidebar .gc-folders__header {
+		color: rgba(255, 255, 255, 0.48);
+	}
+
+	body:not(.light-theme) aside#app-sidebar .gc-folders__header:hover {
+		color: rgba(255, 255, 255, 0.78);
+	}
+
+	body:not(.light-theme) aside#app-sidebar .gc-folders__row,
+	body:not(.light-theme) aside#app-sidebar .gc-folders__newRow {
+		color: rgba(255, 255, 255, 0.78);
+	}
+}
+
+body.dark-theme aside#app-sidebar .gc-folders__header {
+	color: rgba(255, 255, 255, 0.48);
+}
+
+body.dark-theme aside#app-sidebar .gc-folders__header:hover {
+	color: rgba(255, 255, 255, 0.78);
+}
+
+body.dark-theme aside#app-sidebar .gc-folders__row,
+body.dark-theme aside#app-sidebar .gc-folders__newRow {
+	color: rgba(255, 255, 255, 0.78);
+}
+
+aside#app-sidebar .gc-folders__inlineForm {
+	padding: 3px 0;
+}
+
+aside#app-sidebar .gc-folders__chatList {
+	padding: 2px 0 4px 12px;
+}
+
+aside#app-sidebar .gc-folders__chatLink {
+	min-height: 36px;
+	border-radius: 12px;
+	font-family: inherit;
+	font-size: 14px;
+}
+
+/* Timeline scroll-to-turn breathing room below Grok top bar */
+[data-user-message-row],
+[data-plane-row] {
+	scroll-margin-top: 72px;
 }
 
 /* Grok Widescreen Reading Mode (Wide & Max) — widens plane rows & composer cleanly */

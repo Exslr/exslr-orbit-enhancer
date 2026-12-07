@@ -21,6 +21,9 @@
 	function svgIcon(className, size, shapes, strokeWidth = 1.65) {
 		const svg = document.createElementNS(SVG_NS, 'svg');
 		svg.setAttribute('class', className);
+		for (const cls of String(className || '').split(/\s+/).filter(Boolean)) {
+			svg.classList?.add?.(cls);
+		}
 		svg.setAttribute('viewBox', '0 0 24 24');
 		svg.setAttribute('width', String(size));
 		svg.setAttribute('height', String(size));
@@ -38,6 +41,10 @@
 		return svg;
 	}
 
+	const makeChevronIcon = () => svgIcon('gc-folders__chevron', 14, [
+		['path', { d: 'M6 9l6 6 6-6' }]
+	], 1.8);
+
 	const makePlusIcon = () => svgIcon('gc-folders__ico', 18, [
 		['path', { d: 'M12 5v14' }],
 		['path', { d: 'M5 12h14' }]
@@ -53,10 +60,10 @@
 		['circle', { cx: '18', cy: '12', r: '1.2', fill: 'currentColor', stroke: 'none' }]
 	]);
 
-	const makeDotsVIcon = () => svgIcon('gc-folders__moreIco', 18, [
-		['circle', { cx: '12', cy: '6.5', r: '1.5', fill: 'currentColor', stroke: 'none' }],
-		['circle', { cx: '12', cy: '12', r: '1.5', fill: 'currentColor', stroke: 'none' }],
-		['circle', { cx: '12', cy: '17.5', r: '1.5', fill: 'currentColor', stroke: 'none' }]
+	const makeMoreIcon = () => svgIcon('gc-folders__moreIco', 18, [
+		['circle', { cx: '6', cy: '12', r: '1.45', fill: 'currentColor', stroke: 'none' }],
+		['circle', { cx: '12', cy: '12', r: '1.45', fill: 'currentColor', stroke: 'none' }],
+		['circle', { cx: '18', cy: '12', r: '1.45', fill: 'currentColor', stroke: 'none' }]
 	]);
 
 	const makePinIcon = () => svgIcon('gc-folders__pinIco', 17, [
@@ -111,14 +118,35 @@
 		box.style.top = `${Math.round(top)}px`;
 	}
 
+	/** Locate the collapsible `Projects` header button inside Grok's `aside#app-sidebar`. */
+	function findProjectsSectionButton(sidebar) {
+		if (!sidebar || typeof sidebar.querySelectorAll !== 'function') return null;
+		for (const btn of sidebar.querySelectorAll('button[data-panel-open]')) {
+			const txt = String(btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+			if (/^(?:projects|\u9879\u76ee)$/.test(txt)) return btn;
+		}
+		return null;
+	}
+
 	/** Locate the collapsible `Chats` header button inside Grok's `aside#app-sidebar`. */
 	function findChatsSectionButton(sidebar) {
 		if (!sidebar || typeof sidebar.querySelectorAll !== 'function') return null;
 		for (const btn of sidebar.querySelectorAll('button[data-panel-open]')) {
 			const txt = String(btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-			if (/^(?:chats|聊天|对话)$/.test(txt)) return btn;
+			if (/^(?:chats|\u804a\u5929|\u5bf9\u8bdd)$/.test(txt)) return btn;
 		}
 		return null;
+	}
+
+	/** Walk up from a section toggle button to its individual reorderable section container. */
+	function findSectionContainer(btn, sidebar) {
+		let node = btn?.parentElement || null;
+		while (node && node !== sidebar && node.parentElement && node.parentElement !== sidebar) {
+			const parentPanelBtns = node.parentElement.querySelectorAll?.('button[data-panel-open]') || [];
+			if (parentPanelBtns.length > 1) return node;
+			node = node.parentElement;
+		}
+		return node;
 	}
 
 	/**
@@ -198,7 +226,8 @@
 			this.headerTitle = document.createElement('span');
 			this.headerTitle.className = 'gc-folders__title';
 			this.headerTitle.textContent = tr('foldersSectionTitle', 'Folders');
-			this.headerBtn.appendChild(this.headerTitle);
+			const chevron = makeChevronIcon();
+			this.headerBtn.append(this.headerTitle, chevron);
 			this.headerBtn.addEventListener('click', (e) => {
 				e.stopPropagation();
 				this.state.collapsedSection = !this.state.collapsedSection;
@@ -323,11 +352,21 @@
 			if (!sidebar) return false;
 			if (!this._mountFirstSeenAt) this._mountFirstSeenAt = Date.now();
 
+			const projectsBtn = findProjectsSectionButton(sidebar);
+			const projectsBlock = projectsBtn ? findSectionContainer(projectsBtn, sidebar) : null;
+			if (projectsBlock) {
+				if (this.sectionEl.parentElement !== projectsBlock || projectsBlock.lastElementChild !== this.sectionEl) {
+					projectsBlock.appendChild(this.sectionEl);
+				}
+				this.sectionEl.classList.remove('gc-hidden');
+				return true;
+			}
+
 			const chatsBtn = findChatsSectionButton(sidebar);
-			const anchor = chatsBtn?.parentElement || chatsBtn;
-			if (anchor?.parentElement) {
-				if (this.sectionEl.parentElement !== anchor.parentElement || this.sectionEl.nextElementSibling !== anchor) {
-					anchor.parentElement.insertBefore(this.sectionEl, anchor);
+			const chatsBlock = chatsBtn ? findSectionContainer(chatsBtn, sidebar) : null;
+			if (chatsBlock?.parentElement) {
+				if (this.sectionEl.parentElement !== chatsBlock.parentElement || this.sectionEl.nextElementSibling !== chatsBlock) {
+					chatsBlock.parentElement.insertBefore(this.sectionEl, chatsBlock);
 				}
 				this.sectionEl.classList.remove('gc-hidden');
 				return true;
@@ -416,10 +455,27 @@
 		_render() {
 			if (!this.sectionEl || !this.bodyEl || !this.headerBtn) return;
 			this.headerBtn.setAttribute('aria-expanded', String(!this.state.collapsedSection));
+			this.headerBtn.classList.toggle('gc-folders__header--collapsed', Boolean(this.state.collapsedSection));
 			this.bodyEl.classList.toggle('gc-hidden', this.state.collapsedSection);
 			if (this.state.collapsedSection) return;
 
 			const nodes = [];
+			// Row 1: "+ New folder" stays visible; clicking it reveals the inline naming form directly below.
+			const newBtn = document.createElement('button');
+			newBtn.type = 'button';
+			newBtn.className = 'gc-folders__row gc-folders__newRow';
+			const newLabel = document.createElement('span');
+			newLabel.className = 'gc-folders__rowLabel';
+			newLabel.textContent = tr('foldersNewBtn', 'New folder');
+			newBtn.append(makePlusIcon(), newLabel);
+			newBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				this.renamingId = '';
+				this.creatingNew = !this.creatingNew;
+				this._render();
+			});
+			nodes.push(newBtn);
+
 			if (this.creatingNew) {
 				nodes.push(this._makeInlineInputRow('', (name) => {
 					this.creatingNew = false;
@@ -436,19 +492,6 @@
 					}
 					this._render();
 				}));
-			} else {
-				const newBtn = document.createElement('button');
-				newBtn.type = 'button';
-				newBtn.className = 'gc-folders__newBtn';
-				const newLabel = document.createElement('span');
-				newLabel.textContent = tr('foldersNewBtn', 'New folder');
-				newBtn.append(makePlusIcon(), newLabel);
-				newBtn.addEventListener('click', (e) => {
-					e.stopPropagation();
-					this.creatingNew = true;
-					this._render();
-				});
-				nodes.push(newBtn);
 			}
 
 			const sorted = this._sortedFolders();
@@ -458,8 +501,9 @@
 			if (sorted.length > COLLAPSED_VISIBLE_LIMIT) {
 				const moreBtn = document.createElement('button');
 				moreBtn.type = 'button';
-				moreBtn.className = 'gc-folders__moreBtn';
+				moreBtn.className = 'gc-folders__row gc-folders__allRow';
 				const moreText = document.createElement('span');
+				moreText.className = 'gc-folders__rowLabel';
 				moreText.textContent = this.state.showAll
 					? tr('foldersCollapseBtn', 'Show less')
 					: tr('foldersAllBtn', 'All folders');
@@ -477,17 +521,17 @@
 		}
 
 		_makeInlineInputRow(initial, onDone) {
-			const wrap = document.createElement('div');
-			wrap.className = 'gc-folders__inline';
+			const form = document.createElement('form');
+			form.className = 'gc-folders__inlineForm';
 			const input = document.createElement('input');
 			input.type = 'text';
-			input.className = 'gc-folders__input';
+			input.className = 'gc-folders__inlineInput';
 			input.maxLength = 60;
 			input.value = initial;
 			input.placeholder = tr('foldersNamePlaceholder', 'Folder name');
 			const save = document.createElement('button');
-			save.type = 'button';
-			save.className = 'gc-folders__saveBtn';
+			save.type = 'submit';
+			save.className = 'gc-folders__inlineSave';
 			save.textContent = tr('foldersSaveBtn', 'Save');
 
 			let finished = false;
@@ -498,23 +542,24 @@
 				onDone(val);
 			};
 
-			save.addEventListener('click', (e) => {
+			form.addEventListener('submit', (e) => {
+				e.preventDefault();
 				e.stopPropagation();
 				commit(true);
 			});
 			input.addEventListener('keydown', (e) => {
 				e.stopPropagation();
-				if (e.key === 'Enter') {
-					e.preventDefault();
-					commit(true);
-				} else if (e.key === 'Escape') {
+				if (e.key === 'Escape') {
 					e.preventDefault();
 					commit(false);
 				}
 			});
-			wrap.append(input, save);
-			setTimeout(() => input.focus?.(), 0);
-			return wrap;
+			form.append(input, save);
+			setTimeout(() => {
+				input.focus?.();
+				input.select?.();
+			}, 0);
+			return form;
 		}
 
 		_makeFolderNode(folder) {
@@ -536,67 +581,69 @@
 
 			const row = document.createElement('div');
 			row.className = 'gc-folders__row';
+			row.setAttribute('role', 'button');
+			row.setAttribute('tabindex', '0');
+			row.setAttribute('aria-expanded', String(Boolean(folder.expanded)));
 			if (folder.pinned) row.classList.add('gc-folders__row--pinned');
 			if (folder.expanded) row.classList.add('gc-folders__row--open');
 
-			const mainBtn = document.createElement('button');
-			mainBtn.type = 'button';
-			mainBtn.className = 'gc-folders__rowBtn';
-			mainBtn.setAttribute('aria-expanded', String(Boolean(folder.expanded)));
-
 			const nameEl = document.createElement('span');
-			nameEl.className = 'gc-folders__rowName';
+			nameEl.className = 'gc-folders__rowLabel';
 			nameEl.textContent = folder.name;
 			nameEl.title = folder.name;
 
-			mainBtn.append(makeFolderIcon(), nameEl);
-			mainBtn.addEventListener('click', (e) => {
-				e.stopPropagation();
-				folder.expanded = !folder.expanded;
-				this._persist();
-				this._render();
-			});
-
-			const trailing = document.createElement('div');
-			trailing.className = 'gc-folders__rowTrailing';
-			if (folder.chats.length > 0) {
-				const countEl = document.createElement('span');
-				countEl.className = 'gc-folders__count';
-				countEl.textContent = String(folder.chats.length);
-				trailing.appendChild(countEl);
-			}
+			const trail = document.createElement('span');
+			trail.className = 'gc-folders__trail';
 			if (folder.pinned) {
 				const pinWrap = document.createElement('span');
 				pinWrap.className = 'gc-folders__pin';
 				pinWrap.setAttribute('aria-hidden', 'true');
 				pinWrap.appendChild(makePinIcon());
-				trailing.appendChild(pinWrap);
+				trail.appendChild(pinWrap);
 			}
 
 			const moreBtn = document.createElement('button');
 			moreBtn.type = 'button';
-			moreBtn.className = 'gc-folders__more';
+			moreBtn.className = 'gc-folders__moreBtn';
 			moreBtn.setAttribute('aria-label', tr('foldersMoreActionsAria', 'Folder actions'));
 			moreBtn.setAttribute('aria-haspopup', 'menu');
 			moreBtn.setAttribute('aria-expanded', String(this.openMenuFolderId === folder.id));
-			moreBtn.appendChild(makeDotsVIcon());
+			moreBtn.appendChild(makeMoreIcon());
 			moreBtn.addEventListener('click', (e) => {
 				e.stopPropagation();
 				if (this.openMenuFolderId === folder.id) this._closeMenu();
 				else this._openMenu(folder, moreBtn);
 			});
 
-			trailing.appendChild(moreBtn);
-			row.append(mainBtn, trailing);
+			trail.appendChild(moreBtn);
+			row.append(makeFolderIcon(), nameEl, trail);
+
+			const toggleExpand = () => {
+				folder.expanded = !folder.expanded;
+				this._persist();
+				this._render();
+			};
+			row.addEventListener('click', (e) => {
+				if (e.target?.closest?.('.gc-folders__trail, .gc-folders__moreBtn')) return;
+				e.stopPropagation();
+				toggleExpand();
+			});
+			row.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					e.stopPropagation();
+					toggleExpand();
+				}
+			});
 			wrap.appendChild(row);
 
 			if (folder.expanded) {
 				const chatList = document.createElement('div');
-				chatList.className = 'gc-folders__chats';
+				chatList.className = 'gc-folders__chatList';
 				if (folder.chats.length === 0) {
 					const empty = document.createElement('div');
 					empty.className = 'gc-folders__empty';
-					empty.textContent = tr('foldersEmptyChats', 'Use ⋮ to add or batch archive chats');
+					empty.textContent = tr('foldersEmptyChats', 'Use \u22ef to add or batch archive chats');
 					chatList.appendChild(empty);
 				} else {
 					const currentId = this._getCurrentChat()?.id || '';
@@ -608,6 +655,7 @@
 						const link = document.createElement('a');
 						link.className = 'gc-folders__chatLink';
 						link.href = `/c/${chat.id}`;
+						link.setAttribute('href', `/c/${chat.id}`);
 						const label = document.createElement('span');
 						label.className = 'gc-folders__chatTitle';
 						label.textContent = chat.title;
@@ -766,7 +814,8 @@
 			const xBtn = document.createElement('button');
 			xBtn.type = 'button';
 			xBtn.className = 'gc-folders__modalClose';
-			xBtn.textContent = '\u00d7';
+			xBtn.setAttribute('aria-label', tr('btnCancel', 'Cancel'));
+			xBtn.appendChild(makeCloseIcon());
 			xBtn.addEventListener('click', () => this._closeBatchModal());
 			head.append(title, xBtn);
 
@@ -801,6 +850,7 @@
 					row.className = 'gc-folders__checkRow';
 					const cb = document.createElement('input');
 					cb.type = 'checkbox';
+					cb.className = 'gc-folders__checkBox';
 					cb.checked = this.batchSelected.has(c.id);
 					cb.addEventListener('change', () => {
 						if (cb.checked) this.batchSelected.add(c.id);
@@ -808,7 +858,7 @@
 						syncApply();
 					});
 					const txt = document.createElement('span');
-					txt.className = 'gc-folders__checkTitle';
+					txt.className = 'gc-folders__checkText';
 					txt.textContent = c.title;
 					row.append(cb, txt);
 					return row;
@@ -855,5 +905,5 @@
 		}
 	}
 
-	GC.folders = { OrbitFolders, extractChatFromHref, findChatsSectionButton, readSidebarChatButtons };
+	GC.folders = { OrbitFolders, extractChatFromHref, findProjectsSectionButton, findChatsSectionButton, readSidebarChatButtons };
 })();
