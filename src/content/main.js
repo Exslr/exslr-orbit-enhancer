@@ -1922,11 +1922,86 @@
 		}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['aria-busy'] });
 	}
 
+	// --- task mode detection --------------------------------------------------
+
+	let activeTaskMode = false;
+	let taskModeTimer = null;
+
+	function detectTaskMode() {
+		const cw = document.querySelector?.('chat-window');
+		if (cw?.classList?.contains?.('is-remy-mode')) return true;
+		const segBtns = typeof document.querySelectorAll === 'function'
+			? document.querySelectorAll('.gem-segmented-button-action')
+			: [];
+		if (segBtns.length >= 2) {
+			const taskBtn = segBtns[1];
+			if (taskBtn?.getAttribute?.('aria-pressed') === 'true'
+				|| taskBtn?.closest?.('.gem-segmented-button-selected')) {
+				return true;
+			}
+			return false;
+		}
+		return Boolean(cw?.querySelector?.('.processing-state-agent-working-header'));
+	}
+
+	function syncTaskMode() {
+		const next = detectTaskMode();
+		activeTaskMode = next;
+		const root = document.documentElement;
+		if (!root?.dataset) return next;
+		if (next) {
+			if (root.dataset.gcMode !== 'task') root.dataset.gcMode = 'task';
+		} else if (root.dataset.gcMode) {
+			delete root.dataset.gcMode;
+		}
+		return next;
+	}
+
+	function isOwnExtensionNode(node) {
+		if (!node || node.nodeType !== 1) return false;
+		const cls = typeof node.className === 'string' ? node.className : '';
+		if (cls && /\bgc-/.test(cls)) return true;
+		return Boolean(node.closest?.('[class*="gc-"]'));
+	}
+
+	function watchTaskMode() {
+		if (typeof MutationObserver !== 'function' || !document.body) return;
+		const schedule = () => {
+			if (taskModeTimer) return;
+			taskModeTimer = setTimeout(() => {
+				taskModeTimer = null;
+				syncTaskMode();
+			}, 0);
+		};
+		try {
+			new MutationObserver((records) => {
+				for (const r of records) {
+					const target = r.target;
+					if (isOwnExtensionNode(target)) continue;
+					if (r.type === 'attributes') {
+						const tag = String(target?.tagName || '').toLowerCase();
+						const cls = typeof target?.className === 'string' ? target.className : '';
+						if (tag === 'chat-window' || cls.includes('gem-segmented-button')) {
+							schedule();
+							return;
+						}
+					} else if (r.type === 'childList') {
+						schedule();
+						return;
+					}
+				}
+			}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-pressed'] });
+		} catch {
+			// Ignore minimal test harnesses that reject observe options.
+		}
+	}
+
 	// --- navigation -----------------------------------------------------------
 
 	let lastPath = null;
 
 	function handleUrlChange() {
+		syncTaskMode();
 		const path = window.location.pathname;
 		if (path === lastPath) return;
 		const navigated = lastPath !== null;
@@ -2055,6 +2130,7 @@
 		syncModelInfo();
 
 		if (!document.hidden) {
+			syncTaskMode();
 			if (!defaultSwitchTimer) maybeApplyDefaultModel();
 			if (!defaultSwitching && !defaultSwitchTimer) probeModelOptions();
 			syncDraftTokens();
@@ -2094,6 +2170,7 @@
 	loadKnownModels();
 	GC.conversation?.loadPastedFileTokens?.();
 	watchReplies();
+	watchTaskMode();
 	watchDraft();
 	watchModelPicker();
 	window.addEventListener('popstate', handleUrlChange);
@@ -2104,12 +2181,14 @@
 	});
 	seedFromSnapshot().finally(refreshUsage);
 	handleUrlChange();
+	syncTaskMode();
 
 	// Exposed for tests: this file is one IIFE with no other seam.
 	GC.main = {
 		tick,
 		handleReplyEnd,
 		refreshUsage,
+		syncTaskMode,
 		applyDefaultModel: maybeApplyDefaultModel,
 		probeModels: probeModelOptions,
 		readState: () => ({
@@ -2124,7 +2203,8 @@
 			availableThinkingLevels: [...availableThinkingLevels],
 			defaultModel,
 			defaultThinkingLevel,
-			draftTokens
+			draftTokens,
+			taskMode: activeTaskMode
 		})
 	};
 

@@ -1857,5 +1857,78 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			rowOf(dom).textContent);
 	}
 
+	section('task mode theme detection (chat vs task)');
+	{
+		// Blank Chat page: segmented buttons ["true", "false"] and no is-remy-mode -> stays blue (no data-gc-mode).
+		let cw, chatWrap, taskWrap, chatBtn, taskBtn;
+		const { ctx, GC } = await page({
+			pathname: '/app',
+			build: (c) => {
+				cw = new El('chat-window').answers('chat-window');
+				cw.className = 'lm-canvas-styling center-input-layout show-lm-background';
+				chatWrap = new El('div');
+				chatWrap.className = 'gem-segmented-button gem-segmented-button-selected';
+				chatBtn = new El('button');
+				chatBtn.className = 'gem-segmented-button-action';
+				chatBtn.setAttribute('aria-pressed', 'true');
+				chatBtn.textContent = 'Chat';
+				chatWrap.appendChild(chatBtn);
+
+				taskWrap = new El('div');
+				taskWrap.className = 'gem-segmented-button';
+				taskBtn = new El('button');
+				taskBtn.className = 'gem-segmented-button-action';
+				taskBtn.setAttribute('aria-pressed', 'false');
+				taskBtn.textContent = 'Task';
+				taskWrap.appendChild(taskBtn);
+
+				cw.append(chatWrap, taskWrap);
+				c.document.body.appendChild(cw);
+			}
+		});
+		t('blank Chat page keeps default blue theme (no data-gc-mode)',
+			!ctx.document.documentElement.dataset.gcMode && GC.main.readState().taskMode === false);
+
+		// Switching blank page to Task (even with Chinese labels) turns on data-gc-mode="task".
+		chatBtn.textContent = '对话';
+		taskBtn.textContent = '任务';
+		chatBtn.setAttribute('aria-pressed', 'false');
+		chatWrap.className = 'gem-segmented-button';
+		taskBtn.setAttribute('aria-pressed', 'true');
+		taskWrap.className = 'gem-segmented-button gem-segmented-button-selected';
+		GC.main.syncTaskMode();
+		t('switching blank page to Task sets data-gc-mode="task" regardless of UI language',
+			ctx.document.documentElement.dataset.gcMode === 'task' && GC.main.readState().taskMode === true);
+
+		// Entering an active Chat conversation (toggles removed, no is-remy-mode) restores blue theme.
+		chatWrap.remove();
+		taskWrap.remove();
+		cw.className = 'lm-canvas-styling';
+		GC.main.syncTaskMode();
+		t('active Chat conversation clears data-gc-mode back to blue',
+			!ctx.document.documentElement.dataset.gcMode && GC.main.readState().taskMode === false);
+
+		// Entering an active Task conversation (chat-window.is-remy-mode, no toggles) activates purple theme.
+		cw.className = 'lm-canvas-styling is-remy-mode';
+		GC.main.syncTaskMode();
+		t('active Task conversation (chat-window.is-remy-mode) sets data-gc-mode="task"',
+			ctx.document.documentElement.dataset.gcMode === 'task' && GC.main.readState().taskMode === true);
+
+		// Fallback: agent status header inside chat-window also triggers task mode if class is absent.
+		cw.className = 'lm-canvas-styling';
+		const agentHeader = new El('div');
+		agentHeader.className = 'state-header processing-state-agent-working-header status-container';
+		cw.appendChild(agentHeader);
+		GC.main.syncTaskMode();
+		t('agent status header inside chat-window acts as fallback signal for Task mode',
+			ctx.document.documentElement.dataset.gcMode === 'task' && GC.main.readState().taskMode === true);
+
+		// Removing agent header restores blue theme.
+		agentHeader.remove();
+		GC.main.syncTaskMode();
+		t('removing Task markers restores default Chat theme',
+			!ctx.document.documentElement.dataset.gcMode && GC.main.readState().taskMode === false);
+	}
+
 	process.exit(report('page'));
 })();
