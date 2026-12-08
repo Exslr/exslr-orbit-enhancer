@@ -30,7 +30,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/gemini">
-    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.3.2-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
+    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.4.0-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
@@ -93,6 +93,7 @@
 | **Prompt Library (`/`)** | Open via the bottom dock pill or by typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
 | **Chat Timeline Navigator** | Full `1..N` right-edge timeline with hover previews, smooth jump-to-turn, `↑` jump-to-first, centered `↓` scroll-to-bottom, and one-click local Markdown / Plain Text export. Includes virtual-scroller turn caching on Grok (`plane` renderer). |
 | **Zero-Flash Default Model Switcher** | Automatically selects your preferred default model on new chats with one-click `Scan` (plus Thinking Level `Off / Low / Medium / High` on Gemini; auto-filters locked paid models across `Fast / Build / Auto / Expert / Heavy` on Grok). |
+| **Native Gemini Task Mode Adaptation** | Automatically detects Gemini Chat vs. Task sessions (both on new-chat pages and inside active Task threads) and shifts every on-page widget (`Prompts`, usage dock, Context Meter, Chat Timeline, and active folder highlight) into Gemini Task's native violet palette as a clear visual cue. |
 | **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (`Exslr Orbit/Gemini` or `Exslr Orbit/Grok`, 3 rolling snapshots), and offline JSON backup (`<= 2 MiB`). |
 
 ---
@@ -243,7 +244,7 @@ This repository produces **two completely separate browser extensions** from one
 
 | Extension Package | Target Site | Context Windows & Redline | Usage Tracking | Drive Folder | Distribution |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Exslr Orbit - Enhancer for Gemini** (`v1.3.2`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *(75%/90% capacity alert)*<br>`Pro 1M` · `Ultra 1M` *(60% attention redline)* | 5-hour & 7-day rolling windows + multi-account (`/u/0`, `/u/1`, …) | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [Web Page](https://orbit.exslr.com/gemini) |
+| **Exslr Orbit - Enhancer for Gemini** (`v1.4.0`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *(75%/90% capacity alert)*<br>`Pro 1M` · `Ultra 1M` *(60% attention redline)* | 5-hour & 7-day rolling windows + multi-account (`/u/0`, `/u/1`, …) | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [Web Page](https://orbit.exslr.com/gemini) |
 | **Exslr Orbit - Enhancer for Grok** (`v1.0.1`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *(75%/90% capacity alert)*<br>`Heavy 2M` *(60% attention redline)* | 7-day **Weekly Pool** & **Auto Pool** (`grok.com/dashboard` cycle) | `Exslr Orbit / Grok` | [Chrome](https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj) · [Edge](https://microsoftedge.microsoft.com/addons/detail/ogcgokdaebokejdicpjghikffjekhgde) · [Firefox](https://addons.mozilla.org/firefox/addon/orbit-grok@exslr.com/) · [Web Page](https://orbit.exslr.com/grok) |
 
 ### Why Single-Repo, Two Separate Packages?

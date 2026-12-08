@@ -4,7 +4,7 @@
     "description": "扩展显示名称"
   },
   "extDescription": {
-    "message": "专为 Google Gemini 打造的效率增强扩展：侧边栏文件夹、/ 提示词库、长对话时间线、额度与上下文监控、默认模型自动切换及 Google Drive 云端备份。",
+    "message": "专为 Google Gemini 打造的效率增强扩展：原生适配 Task 模式紫色主题、侧边栏文件夹、/ 提示词库、长对话时间线、额度与上下文监控、默认模型切换及 Drive 备份。",
     "description": "扩展管理页与商店展示简介"
   }
 }

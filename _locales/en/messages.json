@@ -4,7 +4,7 @@
     "description": "Extension display name"
   },
   "extDescription": {
-    "message": "Enhancer for Google Gemini: folders, / prompts, chat timeline, usage & context tracker, default model, and Google Drive backup.",
+    "message": "Enhancer for Google Gemini: Task mode violet UI, folders, / prompts, timeline, usage & context meter, default model & Drive backup.",
     "description": "Extension short description shown in browser extension managers and stores"
   }
 }

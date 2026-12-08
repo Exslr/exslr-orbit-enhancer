@@ -30,7 +30,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/gemini">
-    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.3.2-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
+    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.4.0-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
@@ -93,6 +93,7 @@
 | **提示词库（`/` 快捷唤起）** | 点击底栏左侧「提示词」或在空输入框键入 `/` 即可呼出，支持 `#标签` 过滤、`{{}}` / `{{提示}}` 光标定位，以及置顶优先 + 当前对话关联文件夹模板紧随其后。 |
 | **右侧时间线导航栏** | 完整标出 `1..N` 每一轮对话，支持悬停预览、`↑` 跳转首轮、`↓` 一键回底与本地导出 Markdown / 纯文本；Grok 版针对虚拟滚动（`plane` 渲染器）额外提供滚出视口轮次的内存缓存累加。 |
 | **默认模型自动切换** | 新开对话时自动切换常用模型（Gemini 同步支持 `关闭 / 低 / 中 / 高` 思考深度；Grok 在 `Fast / Build / Auto / Expert / Heavy` 间自动过滤未解锁档位），弹窗内点击「扫描」即可从已打开标签页识别最新可用模型。 |
+| **原生适配 Gemini Task 模式** | 自动识别 Gemini 的 Chat 与 Task 会话（空白页与已展开的 Task 对话均生效），进入 Task 模式后将页面全套组件（`提示词`、底栏用量条、上下文胶囊与圆环、右侧时间线及侧边栏当前激活对话高亮）同步切为与原生一致的蓝紫色系，提供直观的模式视觉提示。 |
 | **输入增强与云端/本地备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（保护中文输入法选词）、宽屏阅读（`标准 / 宽屏 / 铺满`）、可选 **Google Drive 云端备份（`Exslr Orbit / Gemini` 与 `Exslr Orbit / Grok` 独立目录，各保留最近 3 个快照）**，以及离线单文件 JSON 导入导出（`<= 2 MiB`）。 |
 
 ---
@@ -243,7 +244,7 @@ Exslr Orbit 免费、无广告且遵循 MIT 开源协议。如果它每天帮你
 
 | 独立扩展包 | 生效站点 | 上下文窗口与红线规则 | 额度追踪方式 | 云盘备份路径 | 获取方式 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Exslr Orbit - Gemini 增强助手** (`v1.3.2`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *（75%/90% 容量提醒）*<br>`Pro 1M` · `Ultra 1M` *（60% 注意力红线）* | 5 小时 & 7 天滚动窗口 + 多账号切换（`/u/0`、`/u/1` 等） | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [产品页](https://orbit.exslr.com/gemini) |
+| **Exslr Orbit - Gemini 增强助手** (`v1.4.0`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *（75%/90% 容量提醒）*<br>`Pro 1M` · `Ultra 1M` *（60% 注意力红线）* | 5 小时 & 7 天滚动窗口 + 多账号切换（`/u/0`、`/u/1` 等） | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [产品页](https://orbit.exslr.com/gemini) |
 | **Exslr Orbit - Grok 增强助手** (`v1.0.1`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *（75%/90% 容量提醒）*<br>`Heavy 2M` *（60% 注意力红线）* | 7 天**共享周额度池** & **Auto 额度池**（对接 `grok.com/dashboard`） | `Exslr Orbit / Grok` | [Chrome](https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj) · [Edge](https://microsoftedge.microsoft.com/addons/detail/ogcgokdaebokejdicpjghikffjekhgde) · [Firefox](https://addons.mozilla.org/firefox/addon/orbit-grok@exslr.com/) · [产品页](https://orbit.exslr.com/grok) |
 
 ### 为什么采用单仓库双独立扩展包？
