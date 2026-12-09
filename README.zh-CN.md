@@ -30,7 +30,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/gemini">
-    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.4.0-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
+    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.4.1-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
@@ -244,7 +244,7 @@ Exslr Orbit 免费、无广告且遵循 MIT 开源协议。如果它每天帮你
 
 | 独立扩展包 | 生效站点 | 上下文窗口与红线规则 | 额度追踪方式 | 云盘备份路径 | 获取方式 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Exslr Orbit - Gemini 增强助手** (`v1.4.0`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *（75%/90% 容量提醒）*<br>`Pro 1M` · `Ultra 1M` *（60% 注意力红线）* | 5 小时 & 7 天滚动窗口 + 多账号切换（`/u/0`、`/u/1` 等） | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [产品页](https://orbit.exslr.com/gemini) |
+| **Exslr Orbit - Gemini 增强助手** (`v1.4.1`) | `gemini.google.com` | `Free 32K` · `Plus 128K` *（75%/90% 容量提醒）*<br>`Pro 1M` · `Ultra 1M` *（60% 注意力红线）* | 5 小时 & 7 天滚动窗口 + 多账号切换（`/u/0`、`/u/1` 等） | `Exslr Orbit / Gemini` | [Chrome](https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kjegolikkeajbkbmlhmiddgbkkokbmmh) · [Firefox](https://addons.mozilla.org/firefox/addon/exslr-orbit-gemini-enhancer/) · [产品页](https://orbit.exslr.com/gemini) |
 | **Exslr Orbit - Grok 增强助手** (`v1.0.1`) | `grok.com` | `Free 128K` · `SuperGrok 256K` *（75%/90% 容量提醒）*<br>`Heavy 2M` *（60% 注意力红线）* | 7 天**共享周额度池** & **Auto 额度池**（对接 `grok.com/dashboard`） | `Exslr Orbit / Grok` | [Chrome](https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj) · [Edge](https://microsoftedge.microsoft.com/addons/detail/ogcgokdaebokejdicpjghikffjekhgde) · [Firefox](https://addons.mozilla.org/firefox/addon/orbit-grok@exslr.com/) · [产品页](https://orbit.exslr.com/grok) |
 
 ### 为什么采用单仓库双独立扩展包？

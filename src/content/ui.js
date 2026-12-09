@@ -841,9 +841,27 @@
 			const redlinePct = CONTEXT_REDLINE_PCT();
 
 			// Header: active model + plan badge.
+			const isTaskMode = document.documentElement?.dataset?.gcMode === 'task';
+			const formatModelWithThinking = (rawName, fallbackThinking = '') => {
+				const raw = typeof rawName === 'string' ? rawName.trim() : '';
+				if (!raw) return '';
+				const split = typeof GC.splitModelAndThinking === 'function'
+					? GC.splitModelAndThinking(raw)
+					: { model: raw, thinkingLevel: '' };
+				const base = split.model || raw;
+				const lvl = split.thinkingLevel || fallbackThinking || '';
+				if (!lvl) return base;
+				const lvlLabel = typeof GC.formatThinkingLabel === 'function'
+					? GC.formatThinkingLabel(lvl)
+					: lvl;
+				return lvlLabel ? `${base} \u00b7 ${lvlLabel}` : base;
+			};
 			const head = document.createElement('div');
 			head.className = 'gc-popover__head';
-			const modelLabel = this.latestModel || this.activeModel || tr('currentChat', 'Current chat');
+			const rawHeadModel = this.latestModel || this.activeModel || '';
+			const modelLabel = rawHeadModel
+				? formatModelWithThinking(rawHeadModel, !isTaskMode ? this.activeThinkingLevel : '')
+				: tr('currentChat', 'Current chat');
 			const planLabel = this.plan
 				? (windowLimit ? `${PLAN_LABELS[this.plan] || this.plan} \u00b7 ${compactTokens(windowLimit)}` : (PLAN_LABELS[this.plan] || this.plan))
 				: tr('contextWindowTitle', 'Context window');
@@ -1020,40 +1038,31 @@
 				nodes.push(sec);
 			}
 
-			// Read-only summary of the most-used model in this chat and active thinking level.
-			let primaryEntry = null;
-			for (const entry of this.conversationModels) {
-				if (!primaryEntry || entry.turns > primaryEntry.turns) primaryEntry = entry;
-			}
-			const primaryName = primaryEntry?.name || this.latestModel || this.activeModel || '';
-			if (primaryName || this.activeThinkingLevel) {
+			// Read-only summary of all models used in this chat (thinking level merged inline when present).
+			const modelEntries = this.conversationModels.length > 0
+				? [...this.conversationModels].sort((a, b) => b.turns - a.turns)
+				: (rawHeadModel ? [{ name: rawHeadModel, turns: 0 }] : []);
+			if (modelEntries.length > 0) {
 				const sec = document.createElement('div');
 				sec.className = 'gc-popover__section';
 				sec.appendChild(Object.assign(document.createElement('div'), {
 					className: 'gc-popover__sectionTitle',
-					textContent: this.activeThinkingLevel
-						? tr('modelAndThinking', 'Model & thinking')
+					textContent: modelEntries.length > 1
+						? tr('modelsUsed', 'Models used')
 						: tr('primaryModel', 'Primary model')
 				}));
 				const list = document.createElement('div');
 				list.className = 'gc-popover__models';
-				if (primaryName) {
-					const turnUnit = primaryEntry?.turns === 1 ? tr('turnSingular', 'turn') : tr('turnPlural', 'turns');
-					const label = primaryEntry && primaryEntry.turns > 0
-						? `${primaryEntry.name} \u00b7 ${primaryEntry.turns} ${turnUnit}`
-						: primaryName;
+				for (const entry of modelEntries) {
+					const displayName = formatModelWithThinking(entry.name);
+					if (!displayName) continue;
+					const turnUnit = entry.turns === 1 ? tr('turnSingular', 'turn') : tr('turnPlural', 'turns');
+					const label = entry.turns > 0
+						? `${displayName} \u00b7 ${entry.turns} ${turnUnit}`
+						: displayName;
 					list.appendChild(Object.assign(document.createElement('span'), {
 						className: 'gc-popover__badge gc-popover__badge--model',
 						textContent: label
-					}));
-				}
-				if (this.activeThinkingLevel) {
-					const lvlLabel = typeof GC.formatThinkingLabel === 'function'
-						? GC.formatThinkingLabel(this.activeThinkingLevel)
-						: this.activeThinkingLevel;
-					list.appendChild(Object.assign(document.createElement('span'), {
-						className: 'gc-popover__badge gc-popover__badge--thinking',
-						textContent: tr('thinkingBadge', 'Thinking: {level}', { level: lvlLabel })
 					}));
 				}
 				sec.appendChild(list);
@@ -1082,6 +1091,14 @@
 			}
 			planSec.appendChild(strip);
 			nodes.push(planSec);
+
+			// Task mode transparency note (only when Gemini Task mode is active).
+			if (isTaskMode) {
+				nodes.push(Object.assign(document.createElement('div'), {
+					className: 'gc-popover__taskNote',
+					textContent: tr('taskContextNote', 'Task mode note: Many background agent steps and tool outputs cannot be counted from the page, and Gemini may compact context automatically, so this context window count is only a rough reference.')
+				}));
+			}
 
 			// Footer note.
 			nodes.push(Object.assign(document.createElement('div'), {

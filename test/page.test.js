@@ -1930,5 +1930,74 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			!ctx.document.documentElement.dataset.gcMode && GC.main.readState().taskMode === false);
 	}
 
+	section('multi-model pills with merged thinking level & Task mode context caveat');
+	{
+		const makeTurn = (id, model) => {
+			const base = JSON.parse(JSON.stringify(fixture('hello-conversation.json')[0][0]));
+			base[0][1] = id;
+			base[3][21] = model;
+			return base;
+		};
+		const turns = [
+			makeTurn('r_mm_1', '4 Neon High'),
+			makeTurn('r_mm_2', '4 Neon Medium'),
+			makeTurn('r_mm_3', '4 Neon Medium'),
+			makeTurn('r_mm_4', '4 Neon Medium'),
+			makeTurn('r_mm_5', '4 Hydrogen'),
+			makeTurn('r_mm_6', '4 Hydrogen'),
+			makeTurn('r_mm_7', '4 Hydrogen'),
+			makeTurn('r_mm_8', '4 Hydrogen'),
+			makeTurn('r_mm_9', '4 Hydrogen')
+		];
+		let cw;
+		const { ctx, dom, GC } = await page({
+			turns,
+			build: (c) => {
+				cw = new El('chat-window').answers('chat-window');
+				cw.className = 'lm-canvas-styling';
+				c.document.body.appendChild(cw);
+			}
+		});
+		chipOf(dom).click();
+		const pop = ctx.document.body.children.find((c) => c.classList.contains('gc-popover'));
+		const badges = pop.querySelectorAll('.gc-popover__badge--model').map((b) => b.textContent);
+		const thinkingBadges = pop.querySelectorAll('.gc-popover__badge--thinking');
+		t('renders all models used sorted by turns descending with thinking level merged inline',
+			badges.length === 3 &&
+			badges[0] === '4 Hydrogen \u00b7 5 turns' &&
+			badges[1] === '4 Neon \u00b7 Medium \u00b7 3 turns' &&
+			badges[2] === '4 Neon \u00b7 High \u00b7 1 turn',
+			JSON.stringify(badges));
+		t('does not render a standalone Thinking badge', thinkingBadges.length === 0);
+		t('header shows merged model + thinking level for latest turn',
+			pop.querySelector('.gc-popover__model')?.textContent === '4 Neon \u00b7 High',
+			pop.querySelector('.gc-popover__model')?.textContent);
+		t('Chat mode popover omits Task mode context caveat',
+			!pop.querySelector('.gc-popover__taskNote'));
+
+		// Switch into Task mode -> Task mode caveat renders inside popover.
+		cw.className = 'lm-canvas-styling is-remy-mode';
+		GC.main.syncTaskMode();
+		chipOf(dom).click(); // close
+		chipOf(dom).click(); // reopen
+		const taskNote = pop.querySelector('.gc-popover__taskNote');
+		t('Task mode popover displays Task context caveat in English',
+			Boolean(taskNote && taskNote.textContent.includes('rough reference')),
+			taskNote?.textContent);
+
+		// Chinese locale renders localized Task caveat and thinking labels.
+		ctx.document.documentElement.lang = 'zh-CN';
+		GC.main.tick();
+		chipOf(dom).click();
+		chipOf(dom).click();
+		const zhNote = pop.querySelector('.gc-popover__taskNote');
+		const zhBadges = pop.querySelectorAll('.gc-popover__badge--model').map((b) => b.textContent);
+		t('Task mode popover renders Chinese caveat and localized thinking levels',
+			Boolean(zhNote && zhNote.textContent.includes('\u4ec5\u4f9b\u53c2\u8003')) &&
+			zhBadges.some((b) => b.includes('4 Neon \u00b7 \u4e2d \u00b7 3 \u8f6e')) &&
+			zhBadges.some((b) => b.includes('4 Neon \u00b7 \u9ad8 \u00b7 1 \u8f6e')),
+			`${zhNote?.textContent} | ${JSON.stringify(zhBadges)}`);
+	}
+
 	process.exit(report('page'));
 })();
