@@ -1040,7 +1040,7 @@
 
 			// Read-only summary of all models used in this chat (thinking level merged inline when present).
 			const modelEntries = this.conversationModels.length > 0
-				? [...this.conversationModels].sort((a, b) => b.turns - a.turns)
+				? [...this.conversationModels].sort((left, right) => right.turns - left.turns)
 				: (rawHeadModel ? [{ name: rawHeadModel, turns: 0 }] : []);
 			if (modelEntries.length > 0) {
 				const sec = document.createElement('div');
