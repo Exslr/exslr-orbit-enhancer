@@ -555,6 +555,14 @@
 					</button>
 				</div>
 			</div>
+
+			<div class="version-foot">
+				<button type="button" class="version-pill" id="versionBtn" aria-haspopup="dialog" aria-controls="whatsNewModal">
+					<span class="version-pill__ver" id="versionText">v1.4.1</span>
+					<span class="version-pill__sep" aria-hidden="true">&middot;</span>
+					<span class="version-pill__label" data-i18n="whatsNewBtnLabel">What's new</span>
+				</button>
+			</div>
 		</section>
 
 		<!-- FEEDBACK VIEW -->
@@ -570,6 +578,28 @@
 			</div>
 		</section>
 	</main>
+
+	<!-- Centered What's New / Release History Modal -->
+	<div class="modal-backdrop" id="whatsNewModal" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle" hidden>
+		<div class="modal-card" id="whatsNewCard">
+			<div class="modal-head">
+				<div class="modal-head__titles">
+					<span class="modal-eyebrow" id="whatsNewEyebrow" data-i18n="whatsNewEyebrow">RELEASE HISTORY</span>
+					<h2 class="modal-title" id="whatsNewTitle" data-i18n="whatsNewTitle">What's new in Orbit</h2>
+				</div>
+				<button type="button" class="icon modal-close" id="whatsNewClose" aria-label="Close" data-i18n-aria="btnClose">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+						<path d="M18 6L6 18M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+			<div class="modal-body" id="whatsNewList"></div>
+			<div class="modal-foot">
+				<button type="button" class="modal-link" id="whatsNewFullLink" data-i18n="whatsNewFullDocs">Full changelog &#8599;</button>
+				<button type="button" class="btn btn--primary modal-done" id="whatsNewDone" data-i18n="whatsNewGotIt">Got it</button>
+			</div>
+		</div>
+	</div>
 
 	<script src="../content/constants.js"></script>
 	<script src="../content/i18n.js"></script>

@@ -85,6 +85,67 @@
 		oauthClientId: '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com',
 		repoUrl: REPO_URL,
 		issuesUrl: `${REPO_URL}/issues/new?template=grok-bug.md`,
+		docsChangelogUrl: 'https://orbit.exslr.com/docs?product=grok#changelog',
+		releaseNotes: Object.freeze([
+			Object.freeze({
+				version: '1.0.2',
+				date: '2026-12',
+				en: Object.freeze({
+					title: 'In-Popup Version & What\'s New History',
+					items: Object.freeze([
+						'Added current version display and a What\'s New modal at the bottom of Settings so you can check recent updates anytime.',
+						'Automatically shows a one-time summary inside the popup on your first open after upgrading to a new version.',
+						'Refined official store review links and Google Drive cloud backup readiness across Chrome, Edge, and Firefox.'
+					])
+				}),
+				zh: Object.freeze({
+					title: '\u7248\u672c\u53f7\u5c55\u793a\u4e0e\u7248\u672c\u66f4\u65b0\u5f39\u7a97',
+					items: Object.freeze([
+						'\u8bbe\u7f6e\u9875\u5e95\u90e8\u65b0\u589e\u5f53\u524d\u7248\u672c\u53f7\u4e0e\u7248\u672c\u66f4\u65b0\u5f39\u7a97\uff0c\u53ef\u968f\u65f6\u56de\u770b\u5f53\u524d\u53ca\u5386\u53f2\u7248\u672c\u66f4\u65b0\u5185\u5bb9\u3002',
+						'\u63d2\u4ef6\u5347\u7ea7\u5230\u65b0\u7248\u672c\u540e\uff0c\u9996\u6b21\u70b9\u5f00\u6269\u5c55\u5f39\u7a97\u5c06\u81ea\u52a8\u5f39\u51fa\u4e00\u6b21\u5f53\u671f\u66f4\u65b0\u6458\u8981\uff0c\u5173\u95ed\u540e\u4e0d\u518d\u6253\u6270\u3002',
+						'\u5b8c\u5584 Chrome\u3001Edge \u4e0e Firefox \u4e09\u7aef\u5546\u5e97\u8bc4\u4ef7\u5165\u53e3\u53ca Google Drive \u4e91\u7aef\u5907\u4efd\u4f53\u9a8c\u3002'
+					])
+				})
+			}),
+			Object.freeze({
+				version: '1.0.1',
+				date: '2026-12',
+				en: Object.freeze({
+					title: 'Native Monochrome UI & Tier-Aware Models',
+					items: Object.freeze([
+						'Refined the popup into a crisp monochrome light/dark layout with a full-width 7-day Weekly Pool usage card matching grok.com.',
+						'Added plan-aware model filtering (Free, SuperGrok, Heavy) so unavailable models stay hidden.',
+						'Aligned sidebar Folders cleanly below Projects with quick \u22ef menus for adding the current chat and batch archiving.'
+					])
+				}),
+				zh: Object.freeze({
+					title: '\u539f\u751f\u5355\u8272\u89c6\u89c9\u6253\u78e8\u4e0e\u5957\u9910\u6a21\u578b\u8fc7\u6ee4',
+					items: Object.freeze([
+						'\u4f18\u5316\u5f39\u7a97\u4e3a\u8d34\u5408 grok.com \u98ce\u683c\u7684\u6d45\u6df1\u5355\u8272\u5e03\u5c40\uff0c\u5e76\u5c06 7 \u5929\u5468\u5171\u4eab\u989d\u5ea6\u5361\u7247\u6269\u5c55\u4e3a\u5168\u5bbd\u5c55\u793a\u3002',
+						'\u65b0\u589e\u6309\u5f53\u524d\u5957\u9910\u81ea\u52a8\u8fc7\u6ee4\u53ef\u7528\u6a21\u578b\uff08Free / SuperGrok / Heavy\uff09\uff0c\u9690\u85cf\u672a\u89e3\u9501\u9009\u9879\u3002',
+						'\u5c06\u4fa7\u8fb9\u680f\u672c\u5730\u6587\u4ef6\u5939\u7cbe\u51c6\u5bf9\u9f50\u5728 Projects \u4e0b\u65b9\uff0c\u652f\u6301\u901a\u8fc7\u53f3\u4fa7 \u22ef \u83dc\u5355\u5feb\u901f\u6dfb\u52a0\u5f53\u524d\u5bf9\u8bdd\u6216\u6279\u91cf\u5f52\u6863\u3002'
+					])
+				})
+			}),
+			Object.freeze({
+				version: '1.0.0',
+				date: '2026-12',
+				en: Object.freeze({
+					title: 'Initial Release for Grok',
+					items: Object.freeze([
+						'Launched local context window & token counter (128K / 256K / 2M), 7-day weekly usage tracking, right-edge Chat Timeline, and default model switching for grok.com.',
+						'Shipped sidebar local folders, / prompt library, Smart Paste to .txt, Swap Enter, Widescreen Reading Mode, Markdown/TXT export, and Google Drive / local JSON backup.'
+					])
+				}),
+				zh: Object.freeze({
+					title: 'Grok \u589e\u5f3a\u52a9\u624b\u9996\u4e2a\u6b63\u5f0f\u7248',
+					items: Object.freeze([
+						'\u9996\u53d1\u9762\u5411 grok.com \u7684\u7eaf\u672c\u5730\u4e0a\u4e0b\u6587\u7a97\u53e3\u76d1\u63a7\uff08128K / 256K / 2M\uff09\u30017 \u5929\u5468\u989d\u5ea6\u8ffd\u8e2a\u3001\u53f3\u4fa7\u804a\u5929\u65f6\u95f4\u7ebf\u4e0e\u9ed8\u8ba4\u6a21\u578b\u81ea\u52a8\u5207\u6362\u3002',
+						'\u540c\u6b65\u652f\u6301\u4fa7\u8fb9\u680f\u672c\u5730\u6587\u4ef6\u5939\u3001/ \u63d0\u793a\u8bcd\u5e93\u3001\u8d85\u957f\u7c98\u8d34\u8f6c .txt\u3001\u56de\u8f66\u53d1\u9001\u53cd\u8f6c\u3001\u5bbd\u5c4f\u9605\u8bfb\u3001Markdown/\u7eaf\u6587\u672c\u5bfc\u51fa\uff0c\u4ee5\u53ca Google Drive \u4e0e\u672c\u5730 JSON \u5907\u4efd\u3002'
+					])
+				})
+			})
+		]),
 		storeReviewUrls: Object.freeze({
 			chrome: 'https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj/reviews',
 			edge: 'https://microsoftedge.microsoft.com/addons/detail/ogcgokdaebokejdicpjghikffjekhgde',

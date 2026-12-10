@@ -6,6 +6,8 @@
 	const PLATFORM = GC.PLATFORM || {};
 	const REPO_URL = PLATFORM.repoUrl || 'https://github.com/Exslr/exslr-orbit-enhancer';
 	const ISSUES_URL = PLATFORM.issuesUrl || `${REPO_URL}/issues/new?template=gemini-bug.md`;
+	const DOCS_CHANGELOG_URL = GC.DOCS_CHANGELOG_URL || PLATFORM.docsChangelogUrl || 'https://orbit.exslr.com/docs#changelog';
+	const RELEASE_NOTES = Array.isArray(GC.RELEASE_NOTES) ? GC.RELEASE_NOTES : [];
 	const SPONSOR_URL = 'https://github.com/sponsors/Exslr';
 	const STORE_REVIEW_URLS = Object.freeze(PLATFORM.storeReviewUrls || {
 		chrome: 'https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb/reviews',
@@ -36,6 +38,8 @@
 	let currentPopupTheme = 'device';
 	let currentLanguage = 'auto';
 	let redrawBackdrop = null;
+	let whatsNewIsUpgrade = false;
+	let refreshWhatsNewContent = null;
 
 	const normalizePopupTheme = (raw) => (GC.normalizePopupTheme ? GC.normalizePopupTheme(raw) : (raw === 'light' || raw === 'dark' ? raw : 'device'));
 	const normalizeLanguage = (raw) => (GC.normalizeLanguage ? GC.normalizeLanguage(raw) : (raw === 'en' || raw === 'zh' ? raw : 'auto'));
@@ -106,6 +110,7 @@
 		}
 		applyStaticI18n();
 		applyPlatformHints();
+		refreshWhatsNewContent?.();
 		if (cache) {
 			try {
 				globalThis.localStorage?.setItem(LANG_CACHE_KEY, currentLanguage);
@@ -1841,6 +1846,180 @@
 		document.getElementById('nudgeDismissBtn')?.addEventListener('click', dismissSupportNudge);
 	}
 
+	// --- Settings Version Display & Centered What's New Modal ------------------
+
+	function getManifestVersion() {
+		try {
+			return String(GC.extApi?.()?.runtime?.getManifest?.()?.version || '').trim();
+		} catch {
+			return '';
+		}
+	}
+
+	function getDisplayVersion() {
+		return getManifestVersion() || String(RELEASE_NOTES[0]?.version || '').trim();
+	}
+
+	function isWhatsNewOpen() {
+		const modal = document.getElementById('whatsNewModal');
+		return Boolean(modal && !modal.hidden);
+	}
+
+	function renderWhatsNew({ isUpgrade = false } = {}) {
+		const list = document.getElementById('whatsNewList');
+		const eyebrow = document.getElementById('whatsNewEyebrow');
+		const titleEl = document.getElementById('whatsNewTitle');
+		const displayVer = getDisplayVersion();
+		const lang = GC.getLocale?.() === 'zh' ? 'zh' : 'en';
+
+		if (eyebrow) {
+			eyebrow.textContent = isUpgrade && displayVer
+				? tr('whatsNewUpgradeEyebrow', 'UPDATED TO V{version}', { version: displayVer })
+				: tr('whatsNewEyebrow', 'RELEASE HISTORY');
+		}
+		if (titleEl) {
+			titleEl.textContent = tr('whatsNewTitle', 'What\'s new in Orbit');
+		}
+		if (!list || typeof document.createElement !== 'function') return;
+
+		const nodes = [];
+		const matchedIdx = RELEASE_NOTES.findIndex((entry) => entry?.version === displayVer);
+		const highlightIdx = matchedIdx >= 0 ? matchedIdx : 0;
+
+		for (let idx = 0; idx < RELEASE_NOTES.length; idx++) {
+			const entry = RELEASE_NOTES[idx];
+			if (!entry || typeof entry !== 'object') continue;
+			const loc = entry[lang] || entry.en;
+			if (!loc) continue;
+
+			const card = document.createElement('article');
+			card.className = idx === highlightIdx ? 'release-item release-item--current' : 'release-item';
+
+			const head = document.createElement('div');
+			head.className = 'release-item__head';
+
+			const verGroup = document.createElement('div');
+			verGroup.className = 'release-item__verGroup';
+
+			const verEl = document.createElement('span');
+			verEl.className = 'release-ver';
+			verEl.textContent = `v${entry.version}`;
+			verGroup.appendChild(verEl);
+
+			if (idx === highlightIdx) {
+				const badgeEl = document.createElement('span');
+				badgeEl.className = 'release-badge';
+				badgeEl.textContent = tr('whatsNewLatestBadge', 'Latest');
+				verGroup.appendChild(badgeEl);
+			}
+			head.appendChild(verGroup);
+
+			if (entry.date) {
+				const dateEl = document.createElement('span');
+				dateEl.className = 'release-date';
+				dateEl.textContent = entry.date;
+				head.appendChild(dateEl);
+			}
+			card.appendChild(head);
+
+			if (loc.title) {
+				const sub = document.createElement('div');
+				sub.className = 'release-title';
+				sub.textContent = loc.title;
+				card.appendChild(sub);
+			}
+
+			if (Array.isArray(loc.items) && loc.items.length > 0) {
+				const ul = document.createElement('ul');
+				ul.className = 'release-list';
+				for (const bulletText of loc.items) {
+					const li = document.createElement('li');
+					li.className = 'release-list__item';
+					li.textContent = bulletText;
+					ul.appendChild(li);
+				}
+				card.appendChild(ul);
+			}
+
+			nodes.push(card);
+		}
+		list.replaceChildren(...nodes);
+	}
+
+	function persistSeenVersion(ver) {
+		if (!ver || !GC.LAST_SEEN_VERSION_KEY || !storage) return;
+		Promise.resolve(storage.set({ [GC.LAST_SEEN_VERSION_KEY]: ver })).catch(() => {});
+	}
+
+	function openWhatsNew({ isUpgrade = false } = {}) {
+		const modal = document.getElementById('whatsNewModal');
+		if (!modal) return;
+		whatsNewIsUpgrade = Boolean(isUpgrade);
+		renderWhatsNew({ isUpgrade: whatsNewIsUpgrade });
+		modal.hidden = false;
+		document.body?.classList?.add?.('has-modal');
+		const list = document.getElementById('whatsNewList');
+		if (list) list.scrollTop = 0;
+	}
+
+	function closeWhatsNew({ persistSeen = true } = {}) {
+		const modal = document.getElementById('whatsNewModal');
+		if (!modal || modal.hidden) return;
+		modal.hidden = true;
+		document.body?.classList?.remove?.('has-modal');
+		if (persistSeen) {
+			const manifestVer = getManifestVersion();
+			if (manifestVer) persistSeenVersion(manifestVer);
+		}
+	}
+
+	function checkUpgradeWhatsNew(storedItems) {
+		const manifestVer = getManifestVersion();
+		if (!manifestVer || !GC.LAST_SEEN_VERSION_KEY) return;
+		const lastSeen = typeof storedItems?.[GC.LAST_SEEN_VERSION_KEY] === 'string'
+			? storedItems[GC.LAST_SEEN_VERSION_KEY].trim()
+			: '';
+		if (lastSeen === manifestVer) return;
+
+		const hasExistingData = Object.keys(storedItems || {}).some(
+			(storageKey) => storageKey.startsWith('gc:') && storageKey !== GC.LAST_SEEN_VERSION_KEY
+		);
+		const hasReleaseEntry = RELEASE_NOTES.some((entry) => entry?.version === manifestVer);
+
+		if (!lastSeen && !hasExistingData) {
+			// Brand-new install: record version silently without popping a changelog.
+			persistSeenVersion(manifestVer);
+			return;
+		}
+		if (hasReleaseEntry) {
+			openWhatsNew({ isUpgrade: true });
+		} else {
+			persistSeenVersion(manifestVer);
+		}
+	}
+
+	function wireWhatsNew() {
+		const verText = document.getElementById('versionText');
+		const verBtn = document.getElementById('versionBtn');
+		const displayVer = getDisplayVersion();
+		if (verText && displayVer) verText.textContent = `v${displayVer}`;
+		if (verBtn && !displayVer) verBtn.hidden = true;
+
+		refreshWhatsNewContent = () => {
+			if (isWhatsNewOpen()) renderWhatsNew({ isUpgrade: whatsNewIsUpgrade });
+		};
+
+		verBtn?.addEventListener('click', () => openWhatsNew({ isUpgrade: false }));
+		document.getElementById('whatsNewClose')?.addEventListener('click', () => closeWhatsNew());
+		document.getElementById('whatsNewDone')?.addEventListener('click', () => closeWhatsNew());
+		document.getElementById('whatsNewModal')?.addEventListener('click', (ev) => {
+			if (ev.target === document.getElementById('whatsNewModal')) closeWhatsNew();
+		});
+		document.getElementById('whatsNewFullLink')?.addEventListener('click', () => {
+			window.open(DOCS_CHANGELOG_URL, '_blank', 'noopener,noreferrer');
+		});
+	}
+
 	const storage = GC.getStorage();
 	let current = null;
 	const accounts = {};
@@ -1879,6 +2058,7 @@
 				|| Object.values(accounts).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0]
 				|| null;
 			render();
+			checkUpgradeWhatsNew(items);
 		})
 		.catch(() => {
 			render();
@@ -1887,7 +2067,10 @@
 
 	document.getElementById('back').addEventListener('click', () => showPanel('usage'));
 	document.addEventListener('keydown', (e) => {
-		if (e.key === 'Escape' && !menu().hidden) {
+		if (e.key === 'Escape' && isWhatsNewOpen()) {
+			e.preventDefault();
+			closeWhatsNew();
+		} else if (e.key === 'Escape' && !menu().hidden) {
 			e.preventDefault();
 			closeMenu(true);
 		} else if (e.key === 'Escape' && panel !== 'usage') {
@@ -1903,4 +2086,5 @@
 	wireSettings();
 	wireFeedback();
 	wireSupport();
+	wireWhatsNew();
 })();

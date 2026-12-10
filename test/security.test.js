@@ -68,6 +68,7 @@ const hosts = [...code.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
 const allowed = new Set([
 	'gemini.google.com',
 	'github.com',
+	'orbit.exslr.com',
 	'www.w3.org',
 	'googleusercontent.com',
 	'chromewebstore.google.com',

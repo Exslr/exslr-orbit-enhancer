@@ -50,10 +50,16 @@ function storageWith(items, { failGet = false } = {}) {
 	return { store, chrome: { storage: { local, onChanged: { addListener() {} } }, permissions: { request: async () => true } } };
 }
 
-async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
+async function popup({ store = {}, fetch, failGet, driveSync, version = '', platform = 'gemini' } = {}) {
 	const { store: saved, chrome } = storageWith(store, { failGet });
+	if (version) {
+		chrome.runtime = { getManifest: () => ({ version }) };
+	}
 	const byId = {};
 	const opened = [];
+	const scripts = platform === 'grok'
+		? ['src/platforms/grok/platform.js', 'src/content/constants.js', 'src/content/i18n.js']
+		: ['src/content/constants.js', 'src/content/i18n.js'];
 	const ctx = loadWith({
 		chrome,
 		fetch: fetch || (() => Promise.reject(new Error('no network in tests'))),
@@ -61,7 +67,7 @@ async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 			const doc = c.document;
 			for (const [, id] of HTML.matchAll(/\bid="([^"]+)"/g)) byId[id] = new El('div').answers(`#${id}`);
 			// Hidden as popup.html starts them.
-			for (const id of ['accountRow', 'accountMenu', 'viewHead', 'back', 'content', 'supportNudge', 'enhance', 'settings', 'feedback', 'defaultModelCustom', 'modelHint']) {
+			for (const id of ['accountRow', 'accountMenu', 'viewHead', 'back', 'content', 'supportNudge', 'enhance', 'settings', 'feedback', 'defaultModelCustom', 'modelHint', 'whatsNewModal']) {
 				if (byId[id]) byId[id].hidden = true;
 			}
 			// Primary 3-page nav tabs matching popup.html.
@@ -147,7 +153,7 @@ async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 			El.prototype.focus = function focus() { doc.activeElement = this; };
 			c.window.open = (url) => opened.push(url);
 		}
-	}, 'src/content/constants.js', 'src/content/i18n.js');
+	}, ...scripts);
 	if (driveSync) ctx.GeminiCounter.DriveSync = driveSync;
 	run(ctx, 'src/popup/popup.js');
 	await settle(10);
@@ -680,6 +686,79 @@ async function popup({ store = {}, fetch, failGet, driveSync } = {}) {
 			saved['gc:folders']?.folders?.[0]?.name === 'CloudFolder' &&
 			saved['gc:snippets']?.items?.[0]?.title === 'CloudTpl' &&
 			byId.driveBackupList.hidden === true);
+	}
+
+	section('Settings version display & centered What\'s New modal');
+	{
+		// Brand-new install silently records version without popping the modal.
+		const { byId, saved, opened, key } = await popup({ store: {}, version: '1.4.1' });
+		t('version button displays current manifest version', byId.versionText.textContent === 'v1.4.1');
+		t('fresh install does not auto-open What\'s New modal', byId.whatsNewModal.hidden === true);
+		t('fresh install silently persists gc:lastSeenVersion', saved['gc:lastSeenVersion'] === '1.4.1');
+
+		// Clicking Settings version button opens centered modal with release history.
+		byId.navTabs.fire('click', { target: byId.tabSettings });
+		byId.versionBtn.fire('click');
+		t('clicking version button opens centered modal', byId.whatsNewModal.hidden === false);
+		t('modal renders Gemini release history entries', byId.whatsNewList.children.length >= 5);
+		t('top entry highlights v1.4.1', byId.whatsNewList.children[0].classList.contains('release-item--current'));
+
+		// Clicking Full changelog opens Gemini docs changelog.
+		byId.whatsNewFullLink.fire('click');
+		t('full changelog link opens Gemini docs', opened.at(-1) === 'https://orbit.exslr.com/docs#changelog');
+
+		// Escape closes modal without leaving the active Settings tab.
+		key('Escape');
+		t('Escape closes What\'s New modal while staying on Settings',
+			byId.whatsNewModal.hidden === true && byId.settings.hidden === false);
+	}
+	{
+		// Existing user upgrading from an earlier version gets one-time auto-open on first popup open.
+		const { byId, saved } = await popup({
+			store: { 'gc:lastSeenVersion': '1.4.0', ...twoAccounts() },
+			version: '1.4.1'
+		});
+		t('upgrading user auto-opens What\'s New modal on first popup open', byId.whatsNewModal.hidden === false);
+		t('upgrade eyebrow shows updated version', byId.whatsNewEyebrow.textContent.includes('1.4.1'));
+
+		byId.whatsNewClose.fire('click');
+		await settle(5);
+		t('closing modal hides it and persists seen version',
+			byId.whatsNewModal.hidden === true && saved['gc:lastSeenVersion'] === '1.4.1');
+
+		// Subsequent popup open with same version stays closed.
+		const second = await popup({ store: saved, version: '1.4.1' });
+		t('second popup open on same version does not auto-open modal', second.byId.whatsNewModal.hidden === true);
+	}
+	{
+		// Existing pre-changelog user (has gc:settings, no gc:lastSeenVersion) auto-opens once.
+		const { byId } = await popup({
+			store: { 'gc:settings': { tokenCounter: true } },
+			version: '1.4.1'
+		});
+		t('pre-changelog existing user auto-opens What\'s New modal once', byId.whatsNewModal.hidden === false);
+	}
+	{
+		// Silent hotfix version not listed in release notes skips modal and records version.
+		const { byId, saved } = await popup({
+			store: { 'gc:lastSeenVersion': '1.4.1', ...twoAccounts() },
+			version: '1.4.99'
+		});
+		t('unlisted silent version does not pop modal', byId.whatsNewModal.hidden === true);
+		t('unlisted silent version persists gc:lastSeenVersion', saved['gc:lastSeenVersion'] === '1.4.99');
+	}
+	{
+		// Grok platform uses Grok release notes and Grok docs changelog URL.
+		const { byId, opened } = await popup({
+			store: { 'gc:lastSeenVersion': '1.0.1', 'gc:settings': { tokenCounter: true } },
+			version: '1.0.2',
+			platform: 'grok'
+		});
+		t('Grok version pill shows v1.0.2', byId.versionText.textContent === 'v1.0.2');
+		t('Grok upgrade to v1.0.2 auto-opens modal', byId.whatsNewModal.hidden === false);
+		t('Grok modal renders Grok release entries (1.0.2, 1.0.1, 1.0.0)', byId.whatsNewList.children.length === 3);
+		byId.whatsNewFullLink.fire('click');
+		t('Grok full changelog opens Grok docs', opened.at(-1) === 'https://orbit.exslr.com/docs?product=grok#changelog');
 	}
 
 	process.exit(report('popup'));

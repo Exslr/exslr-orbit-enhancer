@@ -52,6 +52,7 @@ const allowed = new Set([
 	'grok.com',
 	'gemini.google.com', // only as inert default string in shared popup.js / constants fallback, never matched in grok manifest
 	'github.com',
+	'orbit.exslr.com',
 	'www.w3.org',
 	'chromewebstore.google.com',
 	'microsoftedge.microsoft.com',
@@ -64,6 +65,7 @@ const grokContentHosts = [...contentCode.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)]
 const grokContentAllowed = new Set([
 	'grok.com',
 	'github.com',
+	'orbit.exslr.com',
 	'www.w3.org',
 	'chromewebstore.google.com',
 	'microsoftedge.microsoft.com',

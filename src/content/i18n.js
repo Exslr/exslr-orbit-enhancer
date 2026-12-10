@@ -303,7 +303,17 @@
 			nudgeText: 'Enjoying Exslr Orbit?',
 			nudgeRate: 'Review',
 			nudgeSponsor: 'Sponsor',
-			nudgeDismissAria: 'Dismiss reminder'
+			nudgeDismissAria: 'Dismiss reminder',
+
+			// Popup version footer & What's New modal
+			whatsNewBtnLabel: 'What\'s new',
+			whatsNewEyebrow: 'RELEASE HISTORY',
+			whatsNewUpgradeEyebrow: 'UPDATED TO V{version}',
+			whatsNewTitle: 'What\'s new in Orbit',
+			whatsNewLatestBadge: 'Latest',
+			whatsNewFullDocs: 'Full changelog \u2197',
+			whatsNewGotIt: 'Got it',
+			btnClose: 'Close'
 		}),
 		zh: Object.freeze({
 			// On-page token chip & context popover
@@ -604,7 +614,17 @@
 			nudgeText: '\u7528\u7740\u8fd8\u987a\u624b\u5417\uff1f',
 			nudgeRate: '\u8bc4\u4ef7',
 			nudgeSponsor: '\u8d5e\u52a9',
-			nudgeDismissAria: '\u4e0d\u518d\u63d0\u793a'
+			nudgeDismissAria: '\u4e0d\u518d\u63d0\u793a',
+
+			// Popup version footer & What's New modal
+			whatsNewBtnLabel: '\u66f4\u65b0\u65e5\u5fd7',
+			whatsNewEyebrow: '\u7248\u672c\u66f4\u65b0\u5386\u53f2',
+			whatsNewUpgradeEyebrow: '\u5df2\u66f4\u65b0\u81f3 v{version}',
+			whatsNewTitle: 'Orbit \u66f4\u65b0\u5185\u5bb9',
+			whatsNewLatestBadge: '\u5f53\u524d',
+			whatsNewFullDocs: '\u5b8c\u6574\u66f4\u65b0\u65e5\u5fd7 \u2197',
+			whatsNewGotIt: '\u77e5\u9053\u4e86',
+			btnClose: '\u5173\u95ed'
 		})
 	});
 

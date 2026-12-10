@@ -118,7 +118,195 @@
 	GC.BACKUP_MAX_BYTES = 2 * 1024 * 1024;
 	GC.SUPPORT_NUDGE_KEY = 'gc:supportNudge';
 	GC.SUPPORT_NUDGE_DAYS = 7;
+	GC.LAST_SEEN_VERSION_KEY = 'gc:lastSeenVersion';
+	GC.DOCS_CHANGELOG_URL = GC.PLATFORM?.docsChangelogUrl || 'https://orbit.exslr.com/docs#changelog';
 	GC.DIAG_KEY = 'gc:diag';
+
+	const GEMINI_RELEASE_NOTES = Object.freeze([
+		Object.freeze({
+			version: '1.4.1',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Multi-Model Breakdown & Release Notes',
+				items: Object.freeze([
+					'Context Window now lists every model used in the current chat sorted by turns, with thinking depth shown inline (e.g. 4 Neon \u00b7 Medium \u00b7 3 turns).',
+					'Added a clear Task-mode note in the Context Window popover explaining that background agent steps and server-side compaction cannot be measured from the page.',
+					'Refined sidebar Folders typography, row height, and seamless pill alignment to match Gemini\'s native Notebooks list.',
+					'Added current version display and a What\'s New history modal at the bottom of Settings.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u591a\u6a21\u578b\u7edf\u8ba1\u3001\u4fa7\u8fb9\u680f\u5bf9\u9f50\u4e0e\u66f4\u65b0\u65e5\u5fd7',
+				items: Object.freeze([
+					'\u4e0a\u4e0b\u6587\u7a97\u53e3\u660e\u7ec6\u6539\u4e3a\u6309\u5bf9\u8bdd\u8f6e\u6b21\u5c55\u793a\u672c\u5bf9\u8bdd\u4f7f\u7528\u8fc7\u7684\u5168\u90e8\u6a21\u578b\uff0c\u5e76\u5c06\u601d\u8003\u6df1\u5ea6\u76f4\u63a5\u5e76\u5165\u6a21\u578b\u6807\u7b7e\uff08\u5982 4 Neon \u00b7 Medium \u00b7 3 \u8f6e\uff09\u3002',
+					'Task \u6a21\u5f0f\u4e0b\u5728\u4e0a\u4e0b\u6587\u5f39\u7a97\u4e2d\u8865\u5145\u900f\u660e\u63d0\u793a\uff0c\u8bf4\u660e\u540e\u53f0\u4ee3\u7406\u6b65\u9aa4\u4e0e\u4e0a\u4e0b\u6587\u538b\u7f29\u65e0\u6cd5\u5728\u7f51\u9875\u7aef\u7cbe\u786e\u7edf\u8ba1\u3002',
+					'\u7cbe\u7ec6\u5bf9\u9f50\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u7684\u884c\u9ad8\u3001\u5b57\u53f7\u4e0e\u96f6\u95f4\u9699\u80f6\u56ca\u6837\u5f0f\uff0c\u4e0e Gemini \u539f\u751f Notebooks \u5217\u8868\u4fdd\u6301\u4e00\u81f4\u3002',
+					'\u8bbe\u7f6e\u9875\u5e95\u90e8\u65b0\u589e\u5f53\u524d\u7248\u672c\u53f7\u4e0e\u7248\u672c\u66f4\u65b0\u5f39\u7a97\uff0c\u5347\u7ea7\u540e\u9996\u6b21\u6253\u5f00\u6269\u5c55\u5c06\u81ea\u52a8\u5c55\u793a\u5f53\u671f\u4eae\u70b9\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.4.0',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Native Gemini Task Mode Violet Theme',
+				items: Object.freeze([
+					'Automatically detects Chat vs. Task sessions across both new blank threads and ongoing conversations in any UI language.',
+					'Switches all on-page widgets (Prompts pill, usage bars, Context Meter, Chat Timeline, and active folder highlight) to Gemini Task\'s native violet accent in light and dark themes.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u9002\u914d Gemini Task \u6a21\u5f0f\u7d2b\u8272\u4e3b\u9898',
+				items: Object.freeze([
+					'\u81ea\u52a8\u8bc6\u522b Chat \u4e0e Task \u4f1a\u8bdd\uff08\u8986\u76d6\u65b0\u5efa\u7a7a\u767d\u9875\u4e0e\u8fdb\u884c\u4e2d\u7684\u5bf9\u8bdd\uff09\uff0c\u4e0d\u4f9d\u8d56\u754c\u9762\u8bed\u8a00\u3002',
+					'Task \u6a21\u5f0f\u4e0b\u6240\u6709\u9875\u5185\u7ec4\u4ef6\uff08\u63d0\u793a\u8bcd\u6309\u94ae\u3001\u989d\u5ea6\u6761\u3001\u4e0a\u4e0b\u6587\u4eea\u8868\u3001\u65f6\u95f4\u7ebf\u4e0e\u6587\u4ef6\u5939\u9009\u4e2d\u6001\uff09\u81ea\u52a8\u5207\u6362\u4e3a\u539f\u751f\u540c\u8272\u7cfb\u7d2b\u8272\uff0c\u6d45\u6df1\u8272\u5747\u5df2\u9002\u914d\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.3.2',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Sidebar Folders Polish',
+				items: Object.freeze([
+					'Polished the sidebar Folders header with a subtle hover-revealed collapse chevron matching native Gemini sections.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u7ec6\u8282\u6253\u78e8',
+				items: Object.freeze([
+					'\u4f18\u5316\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u5206\u7ec4\u6807\u9898\u6837\u5f0f\uff0c\u65b0\u589e\u60ac\u505c\u663e\u73b0\u7684\u6298\u53e0\u7bad\u5934\uff0c\u4e0e Gemini \u539f\u751f\u5206\u7ec4\u66f4\u8d34\u5408\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.3.1',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Google Drive Restore Fix',
+				items: Object.freeze([
+					'Fixed an issue where per-snapshot Restore buttons in the Google Drive backup list could stay disabled after loading.'
+				])
+			}),
+			zh: Object.freeze({
+				title: 'Google Drive \u6062\u590d\u6309\u94ae\u4fee\u590d',
+				items: Object.freeze([
+					'\u4fee\u590d Google Drive \u4e91\u7aef\u5907\u4efd\u5217\u8868\u52a0\u8f7d\u5b8c\u6210\u540e\uff0c\u5355\u6761\u5386\u53f2\u5feb\u7167\u7684\u300c\u6062\u590d\u300d\u6309\u94ae\u5076\u53d1\u4fdd\u6301\u7f6e\u7070\u65e0\u6cd5\u70b9\u51fb\u7684\u95ee\u9898\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.3.0',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Google Drive Cloud Backup & Multi-Account Folders',
+				items: Object.freeze([
+					'Added optional Google Drive backup in Settings to save settings, folders, and prompts to your own Drive with up to 3 restorable versions.',
+					'Isolated sidebar folders and folder-linked prompts per Google account (/u/0, /u/1, ...) so switching accounts keeps workspaces separate.'
+				])
+			}),
+			zh: Object.freeze({
+				title: 'Google Drive \u4e91\u7aef\u5907\u4efd\u4e0e\u591a\u8d26\u53f7\u6587\u4ef6\u5939\u9694\u79bb',
+				items: Object.freeze([
+					'\u8bbe\u7f6e\u9875\u65b0\u589e\u53ef\u9009\u7684 Google Drive \u4e91\u7aef\u5907\u4efd\uff0c\u53ef\u5c06\u8bbe\u7f6e\u3001\u6587\u4ef6\u5939\u4e0e\u63d0\u793a\u8bcd\u5e93\u5907\u4efd\u5230\u4e2a\u4eba\u7f51\u76d8\uff0c\u5e76\u4fdd\u7559\u6700\u8fd1 3 \u4e2a\u53ef\u56de\u6eda\u7248\u672c\u3002',
+					'\u6309 Google \u8d26\u53f7\uff08/u/0\u3001/u/1 \u7b49\uff09\u72ec\u7acb\u9694\u79bb\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u4e0e\u7ed1\u5b9a\u63d0\u793a\u8bcd\uff0c\u5207\u6362\u8d26\u53f7\u4e92\u4e0d\u4e32\u6270\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.2.0',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Sidebar Local Folders, Prompt Library & JSON Backup',
+				items: Object.freeze([
+					'Added Sidebar Local Folders with drag-and-drop archiving, batch archive modal, pinning, fast in-page chat jumping, and auto-sync when deleting chats.',
+					'Added Prompt Library via the bottom Prompts pill or typing / in an empty box, supporting #tags, search, folder linking, and {{hint}} cursor placement.',
+					'Added single-file local JSON export & import in Settings for quick offline backup and restore.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u4fa7\u8fb9\u680f\u672c\u5730\u6587\u4ef6\u5939\u3001\u63d0\u793a\u8bcd\u5e93\u4e0e\u672c\u5730\u5907\u4efd',
+				items: Object.freeze([
+					'\u65b0\u589e\u4fa7\u8fb9\u680f\u672c\u5730\u6587\u4ef6\u5939\uff0c\u652f\u6301\u62d6\u62fd\u5f52\u6863\u3001\u6279\u91cf\u5f52\u6863\u3001\u7f6e\u9876\u3001\u65e0\u5237\u65b0\u76f4\u8fbe\u5bf9\u8bdd\uff0c\u4ee5\u53ca\u539f\u751f\u5220\u9664\u5bf9\u8bdd\u65f6\u81ea\u52a8\u540c\u6b65\u6e05\u7406\u3002',
+					'\u65b0\u589e\u63d0\u793a\u8bcd\u6a21\u677f\u5e93\uff0c\u70b9\u51fb\u5e95\u90e8\u6309\u94ae\u6216\u7a7a\u8f93\u5165\u6846\u8f93\u5165 / \u5373\u53ef\u547c\u51fa\uff0c\u652f\u6301 #\u6807\u7b7e\u7b5b\u9009\u3001\u6587\u4ef6\u5939\u4f18\u5148\u8054\u60f3\u4e0e {{\u63d0\u793a}} \u5149\u6807\u5360\u4f4d\u3002',
+					'\u8bbe\u7f6e\u9875\u65b0\u589e\u5355\u6587\u4ef6\u672c\u5730 JSON \u5bfc\u51fa\u4e0e\u5bfc\u5165\uff0c\u65b9\u4fbf\u968f\u65f6\u79bb\u7ebf\u5907\u4efd\u548c\u8fc1\u79fb\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.1.9',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Weighted Context Counting & Timeline Upgrades',
+				items: Object.freeze([
+					'Added Weighted and Exact context counting modes with local estimates for attachments, framing, and hidden reasoning, plus a 60% optimal attention redline.',
+					'Redesigned the below-composer usage dock into compact progress bars with always-visible reset countdowns.',
+					'Upgraded Chat Timeline with jump-to-first-turn lazy loading and a floating scroll-to-bottom button.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u52a0\u6743\u4e0a\u4e0b\u6587\u4f30\u7b97\u4e0e\u65f6\u95f4\u7ebf\u5347\u7ea7',
+				items: Object.freeze([
+					'\u4e0a\u4e0b\u6587\u7edf\u8ba1\u65b0\u589e\u300c\u52a0\u6743\u4f30\u7b97\u300d\u4e0e\u300c\u7cbe\u786e\u6587\u672c\u300d\u53cc\u6a21\u5f0f\uff0c\u8865\u5145\u9644\u4ef6\u4e0e\u9690\u6027\u63a8\u7406\u5f00\u9500\u4f30\u7b97\u53ca 60% \u6700\u4f73\u6ce8\u610f\u529b\u7ea2\u7ebf\u63d0\u9192\u3002',
+					'\u8f93\u5165\u6846\u4e0b\u65b9\u989d\u5ea6\u5e95\u680f\u5347\u7ea7\u4e3a\u7d27\u51d1\u8fdb\u5ea6\u6761\u4e0e\u5e38\u9a7b\u91cd\u7f6e\u5012\u8ba1\u65f6\u3002',
+					'\u53f3\u4fa7\u65f6\u95f4\u7ebf\u65b0\u589e\u76f4\u8fbe\u7b2c 1 \u8f6e\uff08\u53ef\u53d6\u6d88\u5411\u4e0a\u52a0\u8f7d\uff09\u4e0e\u5e95\u90e8\u60ac\u6d6e\u4e00\u952e\u56de\u5e95\u6309\u94ae\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.1.7',
+			date: '2026-12',
+			en: Object.freeze({
+				title: '3-Tab Cockpit & Reading/Composer Enhancements',
+				items: Object.freeze([
+					'Reorganized the popup into a 3-tab Cockpit, Enhance, and Settings layout.',
+					'Added Widescreen Reading Mode (Standard / Wide / Max), Smart Paste to .txt for long text, and Swap Enter to Send.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u4e09\u9875\u7b7e\u4eea\u8868\u76d8\u4e0e\u9605\u8bfb/\u8f93\u5165\u589e\u5f3a\u5957\u4ef6',
+				items: Object.freeze([
+					'\u91cd\u6784\u6269\u5c55\u5f39\u7a97\u4e3a\u300c\u4eea\u8868\u76d8 \u00b7 \u589e\u5f3a \u00b7 \u8bbe\u7f6e\u300d\u4e09\u9875\u7b7e\u5e03\u5c40\u3002',
+					'\u65b0\u589e\u5bbd\u5c4f\u9605\u8bfb\u6a21\u5f0f\uff08\u6807\u51c6 / \u5bbd\u5c4f / \u6700\u5bbd\uff09\u3001\u8d85\u957f\u7c98\u8d34\u81ea\u52a8\u8f6c .txt \u9644\u4ef6\u4e0e\u56de\u8f66\u952e\u53d1\u9001\u53cd\u8f6c\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.1.0',
+			date: '2026-11',
+			en: Object.freeze({
+				title: 'Bilingual UI, Themes & Cross-Browser Builds',
+				items: Object.freeze([
+					'Added full English & Simplified Chinese interface switching and Device / Light / Dark popup themes.',
+					'Added on-demand model Scan and official support for Chrome, Edge, and Firefox.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u4e2d\u82f1\u53cc\u8bed\u3001\u5916\u89c2\u4e3b\u9898\u4e0e\u591a\u6d4f\u89c8\u5668\u652f\u6301',
+				items: Object.freeze([
+					'\u65b0\u589e\u4e2d\u82f1\u53cc\u8bed\u754c\u9762\u5207\u6362\u4e0e\u8ddf\u968f\u7cfb\u7edf / \u6d45\u8272 / \u6df1\u8272\u5f39\u7a97\u5916\u89c2\u9009\u9879\u3002',
+					'\u65b0\u589e\u4e00\u952e\u626b\u63cf\u6700\u65b0\u53ef\u7528\u6a21\u578b\uff0c\u5e76\u6b63\u5f0f\u652f\u6301 Chrome\u3001Edge \u4e0e Firefox \u6d4f\u89c8\u5668\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.0.0',
+			date: '2026-11',
+			en: Object.freeze({
+				title: 'Initial Release',
+				items: Object.freeze([
+					'Launched local Context Window & Token counter, dual 5-hour & weekly usage tracking, right-edge Chat Timeline, default model & thinking switcher, and Markdown/TXT export.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u9996\u4e2a\u6b63\u5f0f\u7248\u672c',
+				items: Object.freeze([
+					'\u9996\u53d1\u7eaf\u672c\u5730\u4e0a\u4e0b\u6587\u7a97\u53e3\u4e0e Token \u7edf\u8ba1\u30015 \u5c0f\u65f6\u4e0e\u6bcf\u5468\u989d\u5ea6\u76d1\u63a7\u3001\u53f3\u4fa7\u804a\u5929\u65f6\u95f4\u7ebf\u3001\u9ed8\u8ba4\u6a21\u578b\u4e0e\u601d\u8003\u6df1\u5ea6\u81ea\u52a8\u5207\u6362\u53ca Markdown/\u7eaf\u6587\u672c\u5bfc\u51fa\u3002'
+				])
+			})
+		})
+	]);
+	GC.RELEASE_NOTES = Object.freeze(Array.isArray(GC.PLATFORM?.releaseNotes) ? GC.PLATFORM.releaseNotes : GEMINI_RELEASE_NOTES);
 	// One usage reading per signed-in account, `gc:usageSnapshot:1` for `/u/1`.
 	GC.SNAPSHOT_KEY = 'gc:usageSnapshot';
 	GC.snapshotKey = (account) => `${GC.SNAPSHOT_KEY}:${account}`;
