@@ -124,24 +124,40 @@
 
 	const GEMINI_RELEASE_NOTES = Object.freeze([
 		Object.freeze({
-			version: '1.4.1',
+			version: '1.4.2',
 			date: '2026-12',
 			en: Object.freeze({
-				title: 'Multi-Model Breakdown & Release Notes',
+				title: 'Sidebar Folder Alignment, Release Notes & Drive Auth Polish',
 				items: Object.freeze([
-					'Context Window now lists every model used in the current chat sorted by turns, with thinking depth shown inline (e.g. 4 Neon \u00b7 Medium \u00b7 3 turns).',
-					'Added a clear Task-mode note in the Context Window popover explaining that background agent steps and server-side compaction cannot be measured from the page.',
-					'Refined sidebar Folders typography, row height, and seamless pill alignment to match Gemini\'s native Notebooks list.',
-					'Added current version display and a What\'s New history modal at the bottom of Settings.'
+					'Refined sidebar Folders typography, row height, and seamless pill spacing to match Gemini\'s native Notebooks list.',
+					'Added current version display and a centered What\'s New history modal at the bottom of Settings (with a one-time summary on first open after upgrading).',
+					'Updated the Google Drive authorization page to Exslr Orbit\'s cyan-blue-violet theme, scoped fallback reads strictly to "Exslr Orbit / Gemini", and fixed Chinese display on the auth page.'
 				])
 			}),
 			zh: Object.freeze({
-				title: '\u591a\u6a21\u578b\u7edf\u8ba1\u3001\u4fa7\u8fb9\u680f\u5bf9\u9f50\u4e0e\u66f4\u65b0\u65e5\u5fd7',
+				title: '\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u5bf9\u9f50\u3001\u66f4\u65b0\u5f39\u7a97\u4e0e\u4e91\u76d8\u6388\u6743\u4f18\u5316',
+				items: Object.freeze([
+					'\u7cbe\u7ec6\u5bf9\u9f50\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u7684\u884c\u9ad8\u3001\u5b57\u53f7\u4e0e\u96f6\u95f4\u9699\u80f6\u56ca\u6837\u5f0f\uff0c\u4e0e Gemini \u539f\u751f Notebooks \u5217\u8868\u4fdd\u6301\u4e00\u81f4\u3002',
+					'\u8bbe\u7f6e\u9875\u5e95\u90e8\u65b0\u589e\u5f53\u524d\u7248\u672c\u53f7\u4e0e\u6b63\u4e2d\u7248\u672c\u66f4\u65b0\u5f39\u7a97\uff0c\u5347\u7ea7\u540e\u9996\u6b21\u6253\u5f00\u6269\u5c55\u5c06\u81ea\u52a8\u5c55\u793a\u5f53\u671f\u4eae\u70b9\u3002',
+					'\u5c06 Google Drive \u6388\u6743\u8fde\u63a5\u9875\u5347\u7ea7\u4e3a Orbit \u4e3b\u9875\u9752\u84dd\u7d2b\u4e09\u8272\u4e3b\u9898\uff0c\u4e25\u683c\u9650\u5b9a\u515c\u5e95\u8bfb\u53d6\u5728\u300cExslr Orbit / Gemini\u300d\u76ee\u5f55\u5e76\u4fee\u590d\u6388\u6743\u9875\u4e2d\u6587\u663e\u793a\u3002'
+				])
+			})
+		}),
+		Object.freeze({
+			version: '1.4.1',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Multi-Model Breakdown & Task Context Note',
+				items: Object.freeze([
+					'Context Window now lists every model used in the current chat sorted by turns, with thinking depth shown inline (e.g. 4 Neon \u00b7 Medium \u00b7 3 turns).',
+					'Added a clear Task-mode note in the Context Window popover explaining that background agent steps and server-side compaction cannot be measured from the page.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u591a\u6a21\u578b\u8f6e\u6b21\u7edf\u8ba1\u4e0e Task \u6a21\u5f0f\u8bf4\u660e',
 				items: Object.freeze([
 					'\u4e0a\u4e0b\u6587\u7a97\u53e3\u660e\u7ec6\u6539\u4e3a\u6309\u5bf9\u8bdd\u8f6e\u6b21\u5c55\u793a\u672c\u5bf9\u8bdd\u4f7f\u7528\u8fc7\u7684\u5168\u90e8\u6a21\u578b\uff0c\u5e76\u5c06\u601d\u8003\u6df1\u5ea6\u76f4\u63a5\u5e76\u5165\u6a21\u578b\u6807\u7b7e\uff08\u5982 4 Neon \u00b7 Medium \u00b7 3 \u8f6e\uff09\u3002',
-					'Task \u6a21\u5f0f\u4e0b\u5728\u4e0a\u4e0b\u6587\u5f39\u7a97\u4e2d\u8865\u5145\u900f\u660e\u63d0\u793a\uff0c\u8bf4\u660e\u540e\u53f0\u4ee3\u7406\u6b65\u9aa4\u4e0e\u4e0a\u4e0b\u6587\u538b\u7f29\u65e0\u6cd5\u5728\u7f51\u9875\u7aef\u7cbe\u786e\u7edf\u8ba1\u3002',
-					'\u7cbe\u7ec6\u5bf9\u9f50\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u7684\u884c\u9ad8\u3001\u5b57\u53f7\u4e0e\u96f6\u95f4\u9699\u80f6\u56ca\u6837\u5f0f\uff0c\u4e0e Gemini \u539f\u751f Notebooks \u5217\u8868\u4fdd\u6301\u4e00\u81f4\u3002',
-					'\u8bbe\u7f6e\u9875\u5e95\u90e8\u65b0\u589e\u5f53\u524d\u7248\u672c\u53f7\u4e0e\u7248\u672c\u66f4\u65b0\u5f39\u7a97\uff0c\u5347\u7ea7\u540e\u9996\u6b21\u6253\u5f00\u6269\u5c55\u5c06\u81ea\u52a8\u5c55\u793a\u5f53\u671f\u4eae\u70b9\u3002'
+					'Task \u6a21\u5f0f\u4e0b\u5728\u4e0a\u4e0b\u6587\u5f39\u7a97\u4e2d\u8865\u5145\u900f\u660e\u63d0\u793a\uff0c\u8bf4\u660e\u540e\u53f0\u4ee3\u7406\u6b65\u9aa4\u4e0e\u4e0a\u4e0b\u6587\u538b\u7f29\u65e0\u6cd5\u5728\u7f51\u9875\u7aef\u7cbe\u786e\u7edf\u8ba1\u3002'
 				])
 			})
 		}),

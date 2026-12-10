@@ -691,17 +691,17 @@ async function popup({ store = {}, fetch, failGet, driveSync, version = '', plat
 	section('Settings version display & centered What\'s New modal');
 	{
 		// Brand-new install silently records version without popping the modal.
-		const { byId, saved, opened, key } = await popup({ store: {}, version: '1.4.1' });
-		t('version button displays current manifest version', byId.versionText.textContent === 'v1.4.1');
+		const { byId, saved, opened, key } = await popup({ store: {}, version: '1.4.2' });
+		t('version button displays current manifest version', byId.versionText.textContent === 'v1.4.2');
 		t('fresh install does not auto-open What\'s New modal', byId.whatsNewModal.hidden === true);
-		t('fresh install silently persists gc:lastSeenVersion', saved['gc:lastSeenVersion'] === '1.4.1');
+		t('fresh install silently persists gc:lastSeenVersion', saved['gc:lastSeenVersion'] === '1.4.2');
 
 		// Clicking Settings version button opens centered modal with release history.
 		byId.navTabs.fire('click', { target: byId.tabSettings });
 		byId.versionBtn.fire('click');
 		t('clicking version button opens centered modal', byId.whatsNewModal.hidden === false);
 		t('modal renders Gemini release history entries', byId.whatsNewList.children.length >= 5);
-		t('top entry highlights v1.4.1', byId.whatsNewList.children[0].classList.contains('release-item--current'));
+		t('top entry highlights v1.4.2', byId.whatsNewList.children[0].classList.contains('release-item--current'));
 
 		// Clicking Full changelog opens Gemini docs changelog.
 		byId.whatsNewFullLink.fire('click');
@@ -715,33 +715,33 @@ async function popup({ store = {}, fetch, failGet, driveSync, version = '', plat
 	{
 		// Existing user upgrading from an earlier version gets one-time auto-open on first popup open.
 		const { byId, saved } = await popup({
-			store: { 'gc:lastSeenVersion': '1.4.0', ...twoAccounts() },
-			version: '1.4.1'
+			store: { 'gc:lastSeenVersion': '1.4.1', ...twoAccounts() },
+			version: '1.4.2'
 		});
 		t('upgrading user auto-opens What\'s New modal on first popup open', byId.whatsNewModal.hidden === false);
-		t('upgrade eyebrow shows updated version', byId.whatsNewEyebrow.textContent.includes('1.4.1'));
+		t('upgrade eyebrow shows updated version', byId.whatsNewEyebrow.textContent.includes('1.4.2'));
 
 		byId.whatsNewClose.fire('click');
 		await settle(5);
 		t('closing modal hides it and persists seen version',
-			byId.whatsNewModal.hidden === true && saved['gc:lastSeenVersion'] === '1.4.1');
+			byId.whatsNewModal.hidden === true && saved['gc:lastSeenVersion'] === '1.4.2');
 
 		// Subsequent popup open with same version stays closed.
-		const second = await popup({ store: saved, version: '1.4.1' });
+		const second = await popup({ store: saved, version: '1.4.2' });
 		t('second popup open on same version does not auto-open modal', second.byId.whatsNewModal.hidden === true);
 	}
 	{
 		// Existing pre-changelog user (has gc:settings, no gc:lastSeenVersion) auto-opens once.
 		const { byId } = await popup({
 			store: { 'gc:settings': { tokenCounter: true } },
-			version: '1.4.1'
+			version: '1.4.2'
 		});
 		t('pre-changelog existing user auto-opens What\'s New modal once', byId.whatsNewModal.hidden === false);
 	}
 	{
 		// Silent hotfix version not listed in release notes skips modal and records version.
 		const { byId, saved } = await popup({
-			store: { 'gc:lastSeenVersion': '1.4.1', ...twoAccounts() },
+			store: { 'gc:lastSeenVersion': '1.4.2', ...twoAccounts() },
 			version: '1.4.99'
 		});
 		t('unlisted silent version does not pop modal', byId.whatsNewModal.hidden === true);
