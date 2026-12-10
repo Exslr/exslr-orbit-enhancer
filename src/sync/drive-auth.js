@@ -40,7 +40,7 @@
 
 	async function init() {
 		const settings = (await GC.storageGet?.(GC.SETTINGS_KEY))?.[GC.SETTINGS_KEY] || {};
-		const lang = GC.i18n?.resolveLocale ? GC.i18n.resolveLocale(settings.language || 'auto', 'popup') : 'en';
+		const lang = typeof GC.resolveLocale === 'function' ? GC.resolveLocale(settings.language || 'auto', { pageLang: false }) : 'en';
 		const c = COPY[lang === 'zh' ? 'zh' : 'en'];
 		document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
 

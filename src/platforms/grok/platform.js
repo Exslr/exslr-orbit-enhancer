@@ -82,11 +82,32 @@
 		hostLabel: 'grok.com',
 		brandLabel: 'Grok',
 		driveFolderName: 'Grok',
+		driveHiddenPrefix: 'exslr-orbit-grok-backup-',
 		oauthClientId: '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com',
 		repoUrl: REPO_URL,
 		issuesUrl: `${REPO_URL}/issues/new?template=grok-bug.md`,
 		docsChangelogUrl: 'https://orbit.exslr.com/docs?product=grok#changelog',
 		releaseNotes: Object.freeze([
+			Object.freeze({
+				version: '1.0.3',
+				date: '2026-12',
+				en: Object.freeze({
+					title: 'Isolated Google Drive Backups & Auth Page Refresh',
+					items: Object.freeze([
+						'Isolated Grok\'s Google Drive recovery snapshots and folder lookup strictly under "Exslr Orbit / Grok" so Grok and Gemini backups never mix or overwrite each other.',
+						'Updated the shared Google Drive connection page to Exslr Orbit\'s cyan-blue-violet theme in both light and dark modes.',
+						'Fixed Chinese language display on the Google Drive authorization page.'
+					])
+				}),
+				zh: Object.freeze({
+					title: 'Google Drive \u5907\u4efd\u5f7b\u5e95\u9694\u79bb\u4e0e\u6388\u6743\u9875\u7115\u65b0',
+					items: Object.freeze([
+						'\u5f7b\u5e95\u9694\u79bb Grok \u4e0e Gemini \u5728 Google Drive \u4e2d\u7684\u9690\u85cf\u6062\u590d\u5feb\u7167\u4e0e\u515c\u5e95\u8bfb\u53d6\u8def\u5f84\uff08\u4e25\u683c\u9650\u5b9a\u5728\u300cExslr Orbit / Grok\u300d\u76ee\u5f55\uff09\uff0c\u4e24\u8fb9\u5907\u4efd\u4e92\u4e0d\u4e32\u6270\u3001\u4e92\u4e0d\u8986\u76d6\u3002',
+						'\u5c06\u516c\u7528\u7684 Google Drive \u6388\u6743\u8fde\u63a5\u9875\u5347\u7ea7\u4e3a Exslr Orbit \u4e3b\u9875\u9752\u84dd\u7d2b\u4e09\u8272\u4e3b\u9898\uff0c\u540c\u6b65\u9002\u914d\u6d45\u8272\u4e0e\u6df1\u8272\u6a21\u5f0f\u3002',
+						'\u4fee\u590d Google Drive \u6388\u6743\u9875\u5728\u4e2d\u6587\u754c\u9762\u4e0b\u672a\u80fd\u6b63\u786e\u663e\u793a\u4e2d\u6587\u7684\u95ee\u9898\u3002'
+					])
+				})
+			}),
 			Object.freeze({
 				version: '1.0.2',
 				date: '2026-12',

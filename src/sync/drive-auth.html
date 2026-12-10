@@ -13,24 +13,38 @@
 			src: url("../vendor/google-sans-flex-latin.woff2") format("woff2");
 		}
 		:root {
-			--bg: #f3f9fb;
-			--card: rgba(255, 255, 255, 0.88);
-			--border: rgba(15, 23, 42, 0.08);
-			--text: #141517;
-			--muted: #5b6570;
-			--accent: #0097ae;
-			--accent-bg: rgba(0, 184, 212, 0.14);
+			--bg: #f6f4f0;
+			--card: rgba(255, 255, 255, 0.86);
+			--border: rgba(18, 19, 22, 0.08);
+			--text: #121316;
+			--muted: #52555d;
+			--accent: #2563eb;
+			--accent-2: #7c3aed;
+			--btn-bg: linear-gradient(125deg, #06b6d4 0%, #2563eb 52%, #7c3aed 100%);
+			--btn-fg: #ffffff;
+			--btn-glow: 0 10px 26px -8px rgba(79, 70, 229, 0.42);
+			--card-shadow: 0 24px 64px -20px rgba(32, 24, 18, 0.12), 0 4px 18px -6px rgba(32, 24, 18, 0.06);
+			--aura-1: rgba(6, 182, 212, 0.18);
+			--aura-2: rgba(59, 130, 246, 0.17);
+			--aura-3: rgba(139, 92, 246, 0.17);
 			--ok: #137333;
 			--warn: #b06000;
 		}
 		:root[data-theme="dark"] {
-			--bg: #0f1318;
-			--card: rgba(24, 30, 38, 0.92);
-			--border: rgba(255, 255, 255, 0.10);
-			--text: #eef3f7;
-			--muted: #9aa6b2;
-			--accent: #38e2f5;
-			--accent-bg: rgba(56, 226, 245, 0.14);
+			--bg: #0a0a0c;
+			--card: rgba(24, 24, 30, 0.88);
+			--border: rgba(255, 245, 235, 0.10);
+			--text: #f5f4f0;
+			--muted: #a09e99;
+			--accent: #60a5fa;
+			--accent-2: #a78bfa;
+			--btn-bg: linear-gradient(125deg, #06b6d4 0%, #3b82f6 50%, #8b5cf6 100%);
+			--btn-fg: #ffffff;
+			--btn-glow: 0 10px 28px -8px rgba(99, 102, 241, 0.48);
+			--card-shadow: 0 32px 84px -20px rgba(0, 0, 0, 0.72), 0 4px 20px -6px rgba(0, 0, 0, 0.45);
+			--aura-1: rgba(34, 211, 238, 0.15);
+			--aura-2: rgba(59, 130, 246, 0.15);
+			--aura-3: rgba(139, 92, 246, 0.17);
 			--ok: #81c995;
 			--warn: #fdd663;
 		}
@@ -45,8 +59,9 @@
 			font-family: "Google Sans Flex", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
 			color: var(--text);
 			background:
-				radial-gradient(560px 440px at 18% 15%, rgba(0, 212, 228, 0.16), transparent 72%),
-				radial-gradient(520px 420px at 85% 85%, rgba(0, 184, 212, 0.14), transparent 70%),
+				radial-gradient(540px 420px at 14% 16%, var(--aura-1), transparent 72%),
+				radial-gradient(520px 420px at 54% 8%, var(--aura-2), transparent 72%),
+				radial-gradient(540px 440px at 86% 86%, var(--aura-3), transparent 72%),
 				var(--bg);
 		}
 		.card {
@@ -56,8 +71,9 @@
 			border-radius: 22px;
 			background: var(--card);
 			border: 1px solid var(--border);
-			box-shadow: 0 22px 54px -20px rgba(0, 140, 165, 0.25);
-			backdrop-filter: blur(20px);
+			box-shadow: var(--card-shadow);
+			backdrop-filter: blur(22px) saturate(150%);
+			-webkit-backdrop-filter: blur(22px) saturate(150%);
 			display: flex;
 			flex-direction: column;
 			gap: 16px;
@@ -91,23 +107,34 @@
 		}
 		.btn {
 			width: 100%;
-			height: 42px;
-			border-radius: 12px;
-			border: 1px solid rgba(0, 184, 212, 0.34);
-			background: var(--accent-bg);
-			color: var(--accent);
+			height: 44px;
+			border-radius: 9999px;
+			border: none;
+			background: var(--btn-bg);
+			color: var(--btn-fg);
+			box-shadow: var(--btn-glow);
 			font: inherit;
 			font-size: 14px;
-			font-weight: 650;
+			font-weight: 600;
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
 			gap: 9px;
 			cursor: pointer;
-			transition: transform 0.15s ease, opacity 0.15s ease;
+			transition: transform 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
 		}
-		.btn:hover:not(:disabled) { transform: translateY(-1px); }
-		.btn:disabled { opacity: 0.6; cursor: default; }
+		.btn-ico {
+			width: 22px;
+			height: 22px;
+			border-radius: 50%;
+			background: rgba(255, 255, 255, 0.94);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); }
+		.btn:disabled { opacity: 0.6; cursor: default; transform: none; }
 		.status {
 			margin: 0;
 			font-size: 13px;
@@ -135,18 +162,20 @@
 		<p class="desc" id="authDesc">Back up and restore your Exslr Orbit settings, folders, and saved templates directly with your own Google Drive.</p>
 		<ul class="points">
 			<li id="pt1">Keeps the latest 3 recovery backups safely in Google Drive.</li>
-			<li id="pt2">Also saves a latest copy in your "Exslr Orbit / Gemini" Drive folder.</li>
+			<li id="pt2">Also saves a latest copy in your "Exslr Orbit" Drive folder.</li>
 			<li id="pt3">Only accesses Exslr Orbit backup files — never other Drive files or chat bodies.</li>
 		</ul>
 		<button type="button" class="btn" id="connectBtn">
-			<svg viewBox="0 0 87.3 78" width="16" height="15" aria-hidden="true">
-				<path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
-				<path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3L1.2 48.5A9.06 9.06 0 0 0 0 53h27.5z" fill="#00ac47"/>
-				<path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75L86.1 57.5c.8-1.4 1.2-2.95 1.2-4.5H59.798l5.852 11.5z" fill="#ea4335"/>
-				<path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
-				<path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
-				<path d="M73.4 26.5L60.7 4.5c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
-			</svg>
+			<span class="btn-ico" aria-hidden="true">
+				<svg viewBox="0 0 87.3 78" width="14" height="13" aria-hidden="true">
+					<path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+					<path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3L1.2 48.5A9.06 9.06 0 0 0 0 53h27.5z" fill="#00ac47"/>
+					<path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75L86.1 57.5c.8-1.4 1.2-2.95 1.2-4.5H59.798l5.852 11.5z" fill="#ea4335"/>
+					<path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+					<path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+					<path d="M73.4 26.5L60.7 4.5c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+				</svg>
+			</span>
 			<span id="connectBtnLabel">Authorize Google Drive</span>
 		</button>
 		<p class="status" id="authStatus" role="status" aria-live="polite"></p>

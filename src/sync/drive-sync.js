@@ -15,7 +15,8 @@
 	const DRIVE_HOST_ORIGIN = 'https://www.googleapis.com/*';
 	const REQUEST_TIMEOUT_MS = 12000;
 	const KEEP_VERSIONS = GC.DRIVE_BACKUP_KEEP || 3;
-	const HIDDEN_PREFIX = 'exslr-orbit-backup-';
+	const PRODUCT_ID = GC.PLATFORM?.id === 'grok' ? 'grok' : 'gemini';
+	const HIDDEN_PREFIX = GC.PLATFORM?.driveHiddenPrefix || (PRODUCT_ID === 'grok' ? 'exslr-orbit-grok-backup-' : 'exslr-orbit-backup-');
 	const VISIBLE_ROOT_FOLDER_NAME = 'Exslr Orbit';
 	const VISIBLE_PRODUCT_FOLDER_NAME = GC.PLATFORM?.driveFolderName || 'Gemini';
 	const VISIBLE_FILE_NAME = 'exslr-orbit-latest.json';
@@ -391,7 +392,8 @@
 			throw err;
 		}
 		const data = await resp.json();
-		return Array.isArray(data?.files) ? data.files : [];
+		const files = Array.isArray(data?.files) ? data.files : [];
+		return files.filter((file) => String(file?.name || '').startsWith(HIDDEN_PREFIX));
 	}
 
 	async function deleteDriveFile(fileId, token, fetchImpl) {
@@ -399,7 +401,7 @@
 		await driveFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}`, { method: 'DELETE', token }, fetchImpl);
 	}
 
-	async function ensureDriveFolder(name, parentId, token, fetchImpl) {
+	async function findDriveFolder(name, parentId, token, fetchImpl) {
 		const parentClause = parentId ? ` and '${parentId}' in parents` : '';
 		const q = `mimeType = 'application/vnd.google-apps.folder' and name = '${name}'${parentClause} and trashed = false`;
 		const params = new URLSearchParams({
@@ -413,7 +415,12 @@
 		if (!resp.ok) throw new Error(`drive_http_${resp.status}`);
 		const data = await resp.json();
 		const folders = Array.isArray(data?.files) ? data.files : [];
-		if (folders.length > 0) return folders[0].id;
+		return folders.length > 0 ? folders[0].id : '';
+	}
+
+	async function ensureDriveFolder(name, parentId, token, fetchImpl) {
+		const existingId = await findDriveFolder(name, parentId, token, fetchImpl);
+		if (existingId) return existingId;
 
 		const meta = {
 			name,
@@ -487,7 +494,11 @@
 
 	async function findVisibleFallback(token, fetchImpl) {
 		try {
-			const q = `name = '${VISIBLE_FILE_NAME}' and trashed = false`;
+			const rootId = await findDriveFolder(VISIBLE_ROOT_FOLDER_NAME, '', token, fetchImpl);
+			if (!rootId) return [];
+			const productFolderId = await findDriveFolder(VISIBLE_PRODUCT_FOLDER_NAME, rootId, token, fetchImpl);
+			if (!productFolderId) return [];
+			const q = `'${productFolderId}' in parents and name = '${VISIBLE_FILE_NAME}' and trashed = false`;
 			const params = new URLSearchParams({
 				spaces: 'drive',
 				q,
@@ -558,6 +569,7 @@
 		const snippetCount = Array.isArray(payload?.snippets?.items) ? payload.snippets.items.length : 0;
 		const appProperties = {
 			orbitSchema: GC.BACKUP_SCHEMA || 'exslr-orbit-backup',
+			orbitProduct: PRODUCT_ID,
 			folderCount: String(folderCount),
 			snippetCount: String(snippetCount)
 		};
@@ -670,6 +682,8 @@
 		DRIVE_SCOPES,
 		DRIVE_HOST_ORIGIN,
 		KEEP_VERSIONS,
+		PRODUCT_ID,
+		HIDDEN_PREFIX,
 		VISIBLE_ROOT_FOLDER_NAME,
 		VISIBLE_PRODUCT_FOLDER_NAME,
 		VISIBLE_FOLDER_PATH: `${VISIBLE_ROOT_FOLDER_NAME}/${VISIBLE_PRODUCT_FOLDER_NAME}`,

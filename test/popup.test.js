@@ -750,13 +750,13 @@ async function popup({ store = {}, fetch, failGet, driveSync, version = '', plat
 	{
 		// Grok platform uses Grok release notes and Grok docs changelog URL.
 		const { byId, opened } = await popup({
-			store: { 'gc:lastSeenVersion': '1.0.1', 'gc:settings': { tokenCounter: true } },
-			version: '1.0.2',
+			store: { 'gc:lastSeenVersion': '1.0.2', 'gc:settings': { tokenCounter: true } },
+			version: '1.0.3',
 			platform: 'grok'
 		});
-		t('Grok version pill shows v1.0.2', byId.versionText.textContent === 'v1.0.2');
-		t('Grok upgrade to v1.0.2 auto-opens modal', byId.whatsNewModal.hidden === false);
-		t('Grok modal renders Grok release entries (1.0.2, 1.0.1, 1.0.0)', byId.whatsNewList.children.length === 3);
+		t('Grok version pill shows v1.0.3', byId.versionText.textContent === 'v1.0.3');
+		t('Grok upgrade to v1.0.3 auto-opens modal', byId.whatsNewModal.hidden === false);
+		t('Grok modal renders Grok release entries (1.0.3, 1.0.2, 1.0.1, 1.0.0)', byId.whatsNewList.children.length === 4);
 		byId.whatsNewFullLink.fire('click');
 		t('Grok full changelog opens Grok docs', opened.at(-1) === 'https://orbit.exslr.com/docs?product=grok#changelog');
 	}

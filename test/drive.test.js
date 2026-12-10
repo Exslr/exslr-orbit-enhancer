@@ -7,7 +7,7 @@ const { section, t, report } = require('./harness');
 
 const ROOT = path.join(__dirname, '..');
 
-function loadEnv({ hostGranted = true, ua = 'Chrome/132.0.0.0', clientId = '12345.apps.googleusercontent.com' } = {}) {
+function loadEnv({ hostGranted = true, ua = 'Chrome/132.0.0.0', clientId = '12345.apps.googleusercontent.com', platform = 'gemini' } = {}) {
 	const store = {};
 	const storage = {
 		get(keys) {
@@ -80,6 +80,9 @@ function loadEnv({ hostGranted = true, ua = 'Chrome/132.0.0.0', clientId = '1234
 	ctx.window = ctx;
 	ctx.globalThis = ctx;
 	vm.createContext(ctx);
+	if (platform === 'grok') {
+		vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/platforms/grok/platform.js'), 'utf8'), ctx);
+	}
 	vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/content/constants.js'), 'utf8'), ctx);
 	vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/sync/drive-sync.js'), 'utf8'), ctx);
 
@@ -303,6 +306,92 @@ async function run() {
 		ff.GC.PLATFORM = { oauthClientId: '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com' };
 		t('Firefox prefers GC.PLATFORM.oauthClientId when set',
 			ff.GC.DriveSync.getOAuthClientId() === '822673589159-g0ugg64qjeuinqa3jrmlrlc2ooa4fqn3.apps.googleusercontent.com');
+	}
+
+	section('Grok and Gemini Drive backups are strictly isolated');
+	{
+		const gem = loadEnv({ hostGranted: true, platform: 'gemini' });
+		const grk = loadEnv({ hostGranted: true, platform: 'grok' });
+		t('Grok and Gemini use non-overlapping hidden appDataFolder prefixes',
+			gem.GC.DriveSync.HIDDEN_PREFIX === 'exslr-orbit-backup-' &&
+			grk.GC.DriveSync.HIDDEN_PREFIX === 'exslr-orbit-grok-backup-' &&
+			!grk.GC.DriveSync.HIDDEN_PREFIX.includes(gem.GC.DriveSync.HIDDEN_PREFIX));
+
+		grk.store[grk.GC.DRIVE_AUTH_KEY] = { connected: true, expired: false, accessToken: 'tok-grok', expiresAt: Date.now() + 3600_000, lastBackupAt: 0 };
+
+		// Shared appDataFolder contains both Gemini and Grok hidden files; Grok must only see & rotate its own.
+		const mixedHidden = [
+			{ id: 'grok_hid_0004', name: 'exslr-orbit-grok-backup-20261211-020000.json', createdTime: '2026-12-11T02:00:00Z', appProperties: { folderCount: '1', snippetCount: '2' } },
+			{ id: 'gem_hid_0009', name: 'exslr-orbit-backup-20261210-180000.json', createdTime: '2026-12-10T18:00:00Z', appProperties: { folderCount: '9', snippetCount: '9' } },
+			{ id: 'grok_hid_0003', name: 'exslr-orbit-grok-backup-20261210-120000.json', createdTime: '2026-12-10T12:00:00Z', appProperties: { folderCount: '1', snippetCount: '1' } },
+			{ id: 'grok_hid_0002', name: 'exslr-orbit-grok-backup-20261209-120000.json', createdTime: '2026-12-09T12:00:00Z', appProperties: { folderCount: '1', snippetCount: '0' } },
+			{ id: 'grok_hid_0001', name: 'exslr-orbit-grok-backup-20261208-120000.json', createdTime: '2026-12-08T12:00:00Z', appProperties: { folderCount: '0', snippetCount: '0' } }
+		];
+		const deletedInGrok = [];
+		const uploadedBodies = [];
+		let queriedPrefix = '';
+
+		const grokFetch = async (url, init = {}) => {
+			const method = init.method || 'GET';
+			if (method === 'POST' && url.includes('/upload/drive/v3/files')) {
+				uploadedBodies.push(String(init.body || ''));
+				return { ok: true, status: 200, json: async () => ({ id: 'grok_hid_0004', name: 'exslr-orbit-grok-backup-20261211-020000.json' }) };
+			}
+			if (method === 'GET' && url.includes('spaces=appDataFolder')) {
+				queriedPrefix = decodeURIComponent(url);
+				return { ok: true, status: 200, json: async () => ({ files: mixedHidden }) };
+			}
+			if (method === 'GET' && url.includes('mimeType') && url.includes('Exslr+Orbit')) {
+				return { ok: true, status: 200, json: async () => ({ files: [{ id: 'visible_root_01', name: 'Exslr Orbit' }] }) };
+			}
+			if (method === 'GET' && url.includes('mimeType') && url.includes('Grok')) {
+				return { ok: true, status: 200, json: async () => ({ files: [{ id: 'visible_grok_01', name: 'Grok' }] }) };
+			}
+			if (method === 'GET' && url.includes('exslr-orbit-latest.json') && url.includes('visible_grok_01')) {
+				return { ok: true, status: 200, json: async () => ({ files: [] }) };
+			}
+			if (method === 'DELETE') {
+				deletedInGrok.push(url.split('/').pop());
+				return { ok: true, status: 204, json: async () => ({}) };
+			}
+			return { ok: false, status: 500, json: async () => ({}) };
+		};
+
+		const grokPayload = {
+			schema: grk.GC.BACKUP_SCHEMA,
+			version: 2,
+			settings: grk.GC.SETTINGS_DEFAULTS,
+			folders: { collapsedSection: false, showAll: false, folders: [] },
+			snippets: { items: [] }
+		};
+		const grokUp = await grk.GC.DriveSync.uploadBackup(grokPayload, { fetchImpl: grokFetch, now: new Date('2026-12-11T02:00:00Z') });
+		t('Grok upload writes exslr-orbit-grok-backup-* with orbitProduct=grok',
+			grokUp.ok &&
+			uploadedBodies.some((b) => b.includes('exslr-orbit-grok-backup-') && b.includes('"orbitProduct":"grok"')));
+		t('Grok rotation deletes only oldest Grok snapshot and never touches Gemini snapshots',
+			deletedInGrok.includes('grok_hid_0001') && !deletedInGrok.includes('gem_hid_0009'));
+
+		const grokList = await grk.GC.DriveSync.listBackups({ fetchImpl: grokFetch });
+		t('Grok listBackups queries Grok prefix and excludes Gemini backups',
+			grokList.ok &&
+			queriedPrefix.includes('exslr-orbit-grok-backup-') &&
+			grokList.items.length === 3 &&
+			grokList.items.every((item) => item.id.startsWith('grok_hid_')));
+
+		// Visible fallback returns empty when only Exslr Orbit/Gemini exists (never reads Gemini's visible file).
+		const onlyGeminiVisibleFetch = async (url) => {
+			if (url.includes('spaces=appDataFolder')) return { ok: true, status: 200, json: async () => ({ files: [] }) };
+			if (url.includes('mimeType') && url.includes('Exslr+Orbit')) {
+				return { ok: true, status: 200, json: async () => ({ files: [{ id: 'visible_root_01', name: 'Exslr Orbit' }] }) };
+			}
+			if (url.includes('mimeType') && url.includes('Grok')) {
+				return { ok: true, status: 200, json: async () => ({ files: [] }) };
+			}
+			return { ok: false, status: 500, json: async () => ({}) };
+		};
+		const emptyFallback = await grk.GC.DriveSync.listBackups({ fetchImpl: onlyGeminiVisibleFetch });
+		t('Grok visible fallback returns empty when Exslr Orbit/Grok does not exist yet',
+			emptyFallback.ok && emptyFallback.items.length === 0);
 	}
 
 	process.exit(report('drive'));
