@@ -49,7 +49,7 @@ const fx = buildFirefoxManifest(manifest);
 t('firefox manifest shares the exact version', fx.version === manifest.version, `${fx.version} vs ${manifest.version}`);
 t('firefox manifest drops minimum_chrome_version', !('minimum_chrome_version' in fx));
 t('firefox manifest sets gecko id, min version 128+, and zero data collection',
-	fx.browser_specific_settings?.gecko?.id === 'orbit@exslr.com' &&
+	fx.browser_specific_settings?.gecko?.id === 'orbit-gemini@exslr.com' &&
 	fx.browser_specific_settings?.gecko?.strict_min_version === '128.0' &&
 	JSON.stringify(fx.browser_specific_settings?.gecko?.data_collection_permissions) === '{"required":["none"]}',
 	JSON.stringify(fx.browser_specific_settings));

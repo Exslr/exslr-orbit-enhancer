@@ -221,7 +221,7 @@ jobs:
           FIREFOX_ZIP="exslr-orbit-gemini-enhancer-firefox-${VER}.zip"
           if [ -f "$FIREFOX_ZIP" ]; then
             unzip -p "$FIREFOX_ZIP" manifest.json | jq -e '
-              .browser_specific_settings.gecko.id == "orbit@exslr.com" and
+              .browser_specific_settings.gecko.id == "orbit-gemini@exslr.com" and
               .browser_specific_settings.gecko.strict_min_version == "128.0" and
               (.minimum_chrome_version == null) and
               ((.browser_specific_settings.gecko.data_collection_permissions.required // []) == ["none"])

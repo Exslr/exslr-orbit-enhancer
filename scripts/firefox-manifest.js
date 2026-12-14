@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FIREFOX_GECKO_SETTINGS = Object.freeze({
-	id: 'orbit@exslr.com',
+	id: 'orbit-gemini@exslr.com',
 	strict_min_version: '128.0',
 	data_collection_permissions: {
 		required: ['none']

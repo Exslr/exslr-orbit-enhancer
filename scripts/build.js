@@ -119,7 +119,7 @@ const ROOT = path.join(__dirname, '..');
 const PLATFORM_SPECS = {
 	gemini: {
 		id: 'gemini',
-		geckoId: 'orbit@exslr.com',
+		geckoId: 'orbit-gemini@exslr.com',
 		manifestPath: 'manifest.json',
 		localesDir: '_locales',
 		iconsDir: 'icons',

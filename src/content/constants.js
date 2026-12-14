@@ -124,6 +124,24 @@
 
 	const GEMINI_RELEASE_NOTES = Object.freeze([
 		Object.freeze({
+			version: '1.4.3',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Sidebar Folder Font Alignment',
+				items: Object.freeze([
+					'Restored Google Sans Flex font rendering on sidebar Folders so folder and archived chat names match Gemini\'s native Notebooks list.',
+					'Updated the Firefox Add-ons package identifier for clean Firefox installation and updates.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u5b57\u4f53\u5bf9\u9f50\u4fee\u590d',
+				items: Object.freeze([
+					'\u6062\u590d\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u7684 Google Sans Flex \u5b57\u4f53\u6e32\u67d3\uff0c\u4f7f\u6587\u4ef6\u5939\u4e0e\u5f52\u6863\u5bf9\u8bdd\u6587\u5b57\u4e0e Gemini \u539f\u751f Notebooks \u5217\u8868\u5b8c\u5168\u4e00\u81f4\u3002',
+					'\u66f4\u65b0 Firefox \u6269\u5c55\u5305\u6807\u8bc6\uff0c\u4fdd\u969c Firefox \u6e20\u9053\u987a\u5229\u5b89\u88c5\u4e0e\u540e\u7eed\u66f4\u65b0\u3002'
+				])
+			})
+		}),
+		Object.freeze({
 			version: '1.4.2',
 			date: '2026-12',
 			en: Object.freeze({

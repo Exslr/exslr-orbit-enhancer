@@ -1801,7 +1801,7 @@ html[data-gc-wide] input-area-v2 {
 	width: 100%;
 	box-sizing: border-box;
 	padding: 6px 0 6px;
-	font-family: inherit;
+	font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", sans-serif;
 	user-select: none;
 }
 

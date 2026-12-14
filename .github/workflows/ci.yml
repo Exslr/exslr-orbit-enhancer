@@ -115,7 +115,7 @@ jobs:
             done
 
             if [[ "$TARGET" == *-firefox ]]; then
-              EXPECTED_GECKO="orbit@exslr.com"
+              EXPECTED_GECKO="orbit-gemini@exslr.com"
               if [[ "$TARGET" == grok-* ]]; then
                 EXPECTED_GECKO="orbit-grok@exslr.com"
               fi
