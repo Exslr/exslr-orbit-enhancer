@@ -13,6 +13,38 @@
 
 	const MAX_PASTED_TOKEN_RECORDS = 100;
 	const pastedFileTokens = new Map();
+	const contextStore = typeof GC.createConvContextStore === 'function' ? GC.createConvContextStore() : null;
+
+	function classifyFileKind(f) {
+		if (isImageFile(f)) return 'image';
+		if (isRichDocFile(f)) return 'richDoc';
+		return 'textFile';
+	}
+
+	function baselineEstimateForKind(kind) {
+		if (kind === 'image') return GC.IMAGE_TOKEN_ESTIMATE ?? 300;
+		if (kind === 'richDoc') return GC.RICH_DOC_TOKEN_ESTIMATE ?? 3000;
+		return GC.TEXT_FILE_TOKEN_ESTIMATE ?? 1500;
+	}
+
+	function recordUploadedFile(filename, info) {
+		contextStore?.recordPendingUpload?.(filename, info);
+		turnTokenCache.clear();
+	}
+
+	function removeUploadedFile(filename) {
+		contextStore?.removePendingUpload?.(filename);
+		turnTokenCache.clear();
+	}
+
+	async function loadContextStore(now) {
+		await contextStore?.load?.(now);
+		turnTokenCache.clear();
+	}
+
+	function getCachedConversation(convId, now) {
+		return contextStore?.getSnapshot?.(convId, now) || null;
+	}
 
 	function persistPastedFileTokens() {
 		const storage = GC.getStorage?.();
@@ -109,20 +141,16 @@
 		return `${len}:${s.slice(0, 32)}|${s.slice(-32)}`;
 	}
 
-	function countCached(turn, index) {
+	function countCachedText(turn, index) {
 		const id = turn.id || `idx:${index}`;
 		const docsKey = Array.isArray(turn.docs) && turn.docs.length > 0
 			? turn.docs.map((d) => textFingerprint(d.text || '')).join(',')
-			: '';
-		const filesKey = Array.isArray(turn.files) && turn.files.length > 0
-			? turn.files.map((f) => `${f.name || ''}:${f.mime || ''}:${getPastedFileTokens(f.name)}`).join(',')
 			: '';
 		const fp = [
 			textFingerprint(turn.prompt || ''),
 			textFingerprint(turn.reply || ''),
 			textFingerprint(turn.thinking || ''),
-			docsKey,
-			filesKey
+			docsKey
 		].join('\x00');
 
 		const cached = turnTokenCache.get(id);
@@ -136,45 +164,7 @@
 		}
 		const thinking = countTokens(turn.thinking || '');
 
-		let imageCount = 0;
-		let richDocCount = 0;
-		let textFileCount = 0;
-		let pastedExactCount = 0;
-		let pastedFileExactTokens = 0;
-		let otherFileCount = 0;
-		if (Array.isArray(turn.files)) {
-			for (const f of turn.files) {
-				if (isImageFile(f)) {
-					imageCount += 1;
-				} else {
-					const exact = getPastedFileTokens(f?.name);
-					if (exact > 0) {
-						pastedExactCount += 1;
-						pastedFileExactTokens += exact;
-					} else if (isRichDocFile(f)) {
-						richDocCount += 1;
-						otherFileCount += 1;
-					} else {
-						textFileCount += 1;
-						otherFileCount += 1;
-					}
-				}
-			}
-		}
-
-		const entry = {
-			fp,
-			prompt,
-			reply,
-			docs,
-			thinking,
-			imageCount,
-			richDocCount,
-			textFileCount,
-			pastedExactCount,
-			pastedFileExactTokens,
-			otherFileCount
-		};
+		const entry = { fp, prompt, reply, docs, thinking };
 		if (turnTokenCache.size >= MAX_TURN_CACHE) {
 			const firstKey = turnTokenCache.keys().next().value;
 			if (firstKey !== undefined) turnTokenCache.delete(firstKey);
@@ -300,8 +290,15 @@
 		return turns;
 	}
 
-	function computeMetrics(turns, plan) {
+	function computeMetrics(turns, plan, options = {}) {
 		const list = Array.isArray(turns) ? turns : [];
+		const opts = options && typeof options === 'object' ? options : {};
+		const convId = typeof opts.conversationId === 'string' ? opts.conversationId.trim() : '';
+		const now = typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : Date.now();
+		const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+		const prevLocked = convId && contextStore ? (contextStore.getLockedFiles(convId, now) || {}) : null;
+		const nextLocked = convId ? {} : null;
+
 		let promptTokens = 0;
 		let replyTokens = 0;
 		let docsTokens = 0;
@@ -310,24 +307,77 @@
 		let richDocCount = 0;
 		let textFileCount = 0;
 		let pastedExactCount = 0;
+		let imageEstimatedTokens = 0;
+		let richDocEstimatedTokens = 0;
+		let textFileEstimatedTokens = 0;
 		let pastedFileExactTokens = 0;
 		let otherFileCount = 0;
+		let reasoningEstimatedTokens = 0;
 		const modelCounts = new Map();
 		let latestModel = null;
 
+		const sysBase = GC.SYSTEM_BASE_TOKEN_ESTIMATE ?? 2000;
+		const perTurn = GC.TURN_OVERHEAD_TOKEN_ESTIMATE ?? 120;
+		const thinkMult = GC.THINKING_OVERHEAD_MULTIPLIER ?? 2.5;
+		const thinkCap = GC.THINKING_OVERHEAD_TURN_CAP ?? 16000;
+
 		for (let i = 0; i < list.length; i++) {
 			const turn = list[i];
-			const c = countCached(turn, i);
+			const c = countCachedText(turn, i);
 			promptTokens += c.prompt;
 			replyTokens += c.reply;
 			docsTokens += c.docs;
 			thinkingTokens += c.thinking;
-			imageCount += c.imageCount;
-			richDocCount += c.richDocCount;
-			textFileCount += c.textFileCount;
-			pastedExactCount += c.pastedExactCount;
-			pastedFileExactTokens += c.pastedFileExactTokens;
-			otherFileCount += c.otherFileCount;
+			if (c.thinking > 0) {
+				reasoningEstimatedTokens += Math.min(thinkCap, Math.round(c.thinking * thinkMult));
+			}
+
+			const files = Array.isArray(turn.files) ? turn.files : [];
+			const turnSlotPrefix = (typeof turn.id === 'string' && turn.id) ? turn.id : `i${i}`;
+			for (let fi = 0; fi < files.length; fi++) {
+				const f = files[fi];
+				const kind = classifyFileKind(f);
+				const fname = typeof f?.name === 'string' && f.name.trim() ? f.name.trim() : 'file';
+				const slotKey = `${turnSlotPrefix}::${fi}::${fname}`;
+
+				let resolved = prevLocked && Object.prototype.hasOwnProperty.call(prevLocked, slotKey) ? prevLocked[slotKey] : null;
+				if (!resolved) {
+					const pastedExact = kind !== 'image' ? getPastedFileTokens(fname) : 0;
+					if (pastedExact > 0) {
+						resolved = { tokens: pastedExact, exact: true };
+					} else {
+						const pending = contextStore?.getPendingUpload?.(fname, now) || null;
+						if (pending && pending.tokens > 0) {
+							resolved = { tokens: pending.tokens, exact: pending.exact === true };
+						} else if (convId && typeof GC.rollAttachmentEstimate === 'function') {
+							resolved = { tokens: GC.rollAttachmentEstimate(kind, rng), exact: false };
+						} else {
+							resolved = { tokens: baselineEstimateForKind(kind), exact: false };
+						}
+					}
+				}
+				if (nextLocked) {
+					nextLocked[slotKey] = { tokens: resolved.tokens, exact: resolved.exact === true };
+				}
+
+				if (kind === 'image') {
+					imageCount += 1;
+					imageEstimatedTokens += resolved.tokens;
+				} else if (resolved.exact) {
+					pastedExactCount += 1;
+					pastedFileExactTokens += resolved.tokens;
+					otherFileCount += 1;
+				} else if (kind === 'richDoc') {
+					richDocCount += 1;
+					richDocEstimatedTokens += resolved.tokens;
+					otherFileCount += 1;
+				} else {
+					textFileCount += 1;
+					textFileEstimatedTokens += resolved.tokens;
+					otherFileCount += 1;
+				}
+			}
+
 			if (turn.model) {
 				modelCounts.set(turn.model, (modelCounts.get(turn.model) || 0) + 1);
 				latestModel = turn.model;
@@ -335,45 +385,25 @@
 		}
 
 		const totalTokens = promptTokens + replyTokens + docsTokens;
-		const imageEst = GC.IMAGE_TOKEN_ESTIMATE ?? 1000;
-		const richDocEst = GC.RICH_DOC_TOKEN_ESTIMATE ?? 12000;
-		const textFileEst = GC.TEXT_FILE_TOKEN_ESTIMATE ?? 4000;
-		const sysBase = GC.SYSTEM_BASE_TOKEN_ESTIMATE ?? 2000;
-		const perTurn = GC.TURN_OVERHEAD_TOKEN_ESTIMATE ?? 120;
-		const thinkMult = GC.THINKING_OVERHEAD_MULTIPLIER ?? 2.5;
-		const thinkCap = GC.THINKING_OVERHEAD_TURN_CAP ?? 16000;
-
-		const imageEstimatedTokens = imageCount * imageEst;
-		const richDocEstimatedTokens = richDocCount * richDocEst;
-		const textFileEstimatedTokens = textFileCount * textFileEst;
 		const attachmentsEstimatedTokens = imageEstimatedTokens + richDocEstimatedTokens + textFileEstimatedTokens + pastedFileExactTokens;
 		const systemOverheadTokens = list.length > 0 ? sysBase + list.length * perTurn : 0;
-
-		let reasoningEstimatedTokens = 0;
-		for (let i = 0; i < list.length; i++) {
-			const c = countCached(list[i], i);
-			if (c.thinking > 0) {
-				reasoningEstimatedTokens += Math.min(thinkCap, Math.round(c.thinking * thinkMult));
-			}
-		}
-
 		const hiddenOverheadTokens = attachmentsEstimatedTokens + systemOverheadTokens + reasoningEstimatedTokens;
 		const weightedTotalTokens = totalTokens + hiddenOverheadTokens;
 
-		const window = typeof GC.planWindow === 'function' ? GC.planWindow(plan) : null;
-		const pct = window ? (totalTokens / window) * 100 : null;
-		const weightedPct = window ? (weightedTotalTokens / window) * 100 : null;
-		const totalFiles = imageCount + otherFileCount + pastedExactCount;
+		const windowLimit = typeof GC.planWindow === 'function' ? GC.planWindow(plan) : null;
+		const pct = windowLimit ? (totalTokens / windowLimit) * 100 : null;
+		const weightedPct = windowLimit ? (weightedTotalTokens / windowLimit) * 100 : null;
+		const totalFiles = imageCount + otherFileCount;
 
 		const models = [...modelCounts.entries()]
-			.sort((a, b) => b[1] - a[1])
+			.sort((left, right) => right[1] - left[1])
 			.map(([name, turnCount]) => ({ name, turns: turnCount }));
 
-		return {
+		const result = {
 			turns: list.length,
 			totalTokens,
 			weightedTotalTokens,
-			window,
+			window: windowLimit,
 			pct,
 			weightedPct,
 			breakdown: {
@@ -401,6 +431,12 @@
 			models,
 			latestModel
 		};
+
+		if (opts.persist === true && convId && list.length > 0 && contextStore) {
+			contextStore.saveConversation(convId, { ...result, truncated: opts.truncated === true }, nextLocked, now);
+		}
+
+		return result;
 	}
 
 	GC.conversation = {
@@ -412,6 +448,11 @@
 		recordPastedFileTokens,
 		removePastedFileTokens,
 		getPastedFileTokens,
-		loadPastedFileTokens
+		loadPastedFileTokens,
+		recordUploadedFile,
+		removeUploadedFile,
+		loadContextStore,
+		getCachedConversation,
+		_contextStore: contextStore
 	};
 })();

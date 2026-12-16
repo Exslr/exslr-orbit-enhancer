@@ -260,7 +260,21 @@
 
 	function recomputeConversationUi() {
 		const turns = getActiveTurns();
-		const metrics = GC.conversation?.computeMetrics ? GC.conversation.computeMetrics(turns, plan) : null;
+		if (!turns.length && currentConversationId) {
+			const cached = GC.conversation?.getCachedConversation?.(currentConversationId);
+			if (cached) {
+				ui.setConversationMetrics(cached);
+				outline?.setTurns([]);
+				return;
+			}
+		}
+		const metrics = GC.conversation?.computeMetrics
+			? GC.conversation.computeMetrics(turns, plan, {
+				conversationId: currentConversationId || '',
+				persist: Boolean(currentConversationId && turns.length > 0),
+				truncated: false
+			})
+			: null;
 		if (metrics) ui.setConversationMetrics({ ...metrics, truncated: false });
 		else ui.setConversationMetrics();
 		outline?.setTurns(turns);
@@ -402,6 +416,7 @@
 	async function refreshConversation() {
 		if (!currentConversationId || !GC.bridge?.requestConversation) return;
 		try {
+			await GC.conversation?.loadContextStore?.();
 			const res = await GC.bridge.requestConversation(currentConversationId);
 			if (res?.title) currentTitle = res.title;
 			if (Array.isArray(res?.responses) && res.responses.length > 0 && GC.conversation?.parseConversation) {
@@ -553,6 +568,9 @@
 		applySettingsState(res?.[GC.SETTINGS_KEY]);
 	});
 	GC.conversation?.loadPastedFileTokens?.();
+	Promise.resolve(GC.conversation?.loadContextStore?.()).then(() => {
+		if (currentConversationId) recomputeConversationUi();
+	}).catch(() => {});
 	document.addEventListener('input', scheduleDraftUpdate, true);
 	let planeScrollTimer = null;
 	document.addEventListener('scroll', () => {

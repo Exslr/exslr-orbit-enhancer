@@ -261,10 +261,10 @@ section('conversation: mergeTurns');
 
 section('weighted context estimation, 60% attention redline & dock thresholds');
 {
-	t('IMAGE_TOKEN_ESTIMATE updated to 1000 and rich/text file weights defined',
-		GC.IMAGE_TOKEN_ESTIMATE === 1000 &&
-		GC.RICH_DOC_TOKEN_ESTIMATE === 12000 &&
-		GC.TEXT_FILE_TOKEN_ESTIMATE === 4000);
+	t('IMAGE_TOKEN_ESTIMATE updated to 300 and rich/text file weights calibrated',
+		GC.IMAGE_TOKEN_ESTIMATE === 300 &&
+		GC.RICH_DOC_TOKEN_ESTIMATE === 3000 &&
+		GC.TEXT_FILE_TOKEN_ESTIMATE === 1500);
 	t('hasAttentionRedline enables 60% redline strictly for >= 512K windows',
 		GC.hasAttentionRedline(32000) === false &&
 		GC.hasAttentionRedline(128000) === false &&
@@ -314,9 +314,9 @@ section('weighted context estimation, 60% attention redline & dock thresholds');
 		wm.attachments.richDocCount === 1 &&
 		wm.attachments.textFileCount === 1 &&
 		wm.attachments.pastedExactCount === 1 &&
-		wm.breakdown.imageEstimatedTokens === 1000 &&
-		wm.breakdown.richDocEstimatedTokens === 12000 &&
-		wm.breakdown.textFileEstimatedTokens === 4000 &&
+		wm.breakdown.imageEstimatedTokens === 300 &&
+		wm.breakdown.richDocEstimatedTokens === 3000 &&
+		wm.breakdown.textFileEstimatedTokens === 1500 &&
 		wm.breakdown.pastedFileExactTokens === 2345,
 		JSON.stringify(wm.breakdown));
 	t('weightedTotalTokens includes visible text + attachments + system/turn framing + hidden reasoning',
@@ -325,6 +325,68 @@ section('weighted context estimation, 60% attention redline & dock thresholds');
 		wm.weightedTotalTokens === wm.totalTokens + wm.breakdown.hiddenOverheadTokens,
 		`${wm.weightedTotalTokens} vs ${wm.totalTokens} + ${wm.breakdown.hiddenOverheadTokens}`);
 	GC.conversation.removePastedFileTokens('pasted-text-120000.txt');
+
+	// Size-based attachment token calibration.
+	t('estimateAttachmentTokensFromSize scales small vs large PDFs realistically and caps extreme sizes',
+		GC.estimateAttachmentTokensFromSize('image', 80 * 1024) === 258 &&
+		GC.estimateAttachmentTokensFromSize('image', 900 * 1024) === 450 &&
+		GC.estimateAttachmentTokensFromSize('richDoc', 30 * 1024) === 1280 &&
+		GC.estimateAttachmentTokensFromSize('richDoc', 500 * 1024) === 4530 &&
+		GC.estimateAttachmentTokensFromSize('richDoc', 20 * 1024 * 1024) === 12000);
+
+	// Per-conversation context memory: locks per-file estimates, does not bump changedAt on unchanged recompute, prunes after 15 days.
+	const t0 = 1_770_000_000_000;
+	const dayMs = 24 * 60 * 60 * 1000;
+	const convTurns = [{
+		id: 'mem_1',
+		prompt: 'review this contract',
+		reply: 'looks good',
+		thinking: '',
+		docs: [],
+		files: [{ name: 'contract.pdf', mime: 'application/pdf' }],
+		model: '3.1 Pro'
+	}];
+	const firstRun = GC.conversation.computeMetrics(convTurns, {
+		conversationId: 'conv_mem_1',
+		persist: true,
+		now: t0,
+		rng: () => 0.25
+	});
+	const lockedDocTokens = firstRun.breakdown.richDocEstimatedTokens;
+	t('per-conversation unmeasured PDF rolls within [1800, 4200] and caches snapshot',
+		lockedDocTokens >= 1800 && lockedDocTokens <= 4200 &&
+		GC.conversation.getCachedConversation('conv_mem_1', t0)?.weightedTotalTokens === firstRun.weightedTotalTokens);
+
+	// Recomputing 5 days later with a different rng must reuse the locked value and NOT bump changedAt.
+	const secondRun = GC.conversation.computeMetrics(convTurns, {
+		conversationId: 'conv_mem_1',
+		persist: true,
+		now: t0 + 5 * dayMs,
+		rng: () => 0.95
+	});
+	const rawEntryAfterUnchanged = GC.conversation._contextStore._readRawState().convs['conv_mem_1'];
+	t('unchanged recompute reuses locked attachment tokens and preserves original changedAt',
+		secondRun.breakdown.richDocEstimatedTokens === lockedDocTokens &&
+		rawEntryAfterUnchanged?.changedAt === t0);
+
+	// After 15 days without data change, the conversation record auto-expires.
+	t('record older than 15 days without data change is automatically deleted',
+		GC.conversation.getCachedConversation('conv_mem_1', t0 + 15 * dayMs) === null &&
+		!GC.conversation._contextStore._readRawState().convs['conv_mem_1']);
+
+	// Uploaded local file measurement is claimed by the conversation and locked.
+	GC.conversation.recordUploadedFile('spec.pdf', { tokens: 2150, exact: false, kind: 'richDoc', now: t0 });
+	const uploadedRun = GC.conversation.computeMetrics([{
+		id: 'up_1',
+		prompt: 'read spec',
+		reply: 'done',
+		thinking: '',
+		docs: [],
+		files: [{ name: 'spec.pdf', mime: 'application/pdf' }],
+		model: '3.1 Pro'
+	}], { conversationId: 'conv_up_1', persist: true, now: t0 });
+	t('uploaded local file size estimate is claimed and locked for the conversation',
+		uploadedRun.breakdown.richDocEstimatedTokens === 2150);
 }
 
 process.exit(report('parsing'));

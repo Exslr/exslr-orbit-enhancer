@@ -19,6 +19,13 @@
 	const PASTE_PROMPT_THRESHOLD = 5000;
 
 	const ATTACHMENT_CHIP_SELECTOR = 'uploader-file-preview, file-preview, [data-test-id*="file-preview"], [data-test-id*="attachment"], .file-preview-container, .attachment-preview, .xap-file-preview';
+	const IMAGE_MIME_RE = /^image\//i;
+	const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|svg)$/i;
+	const RICH_DOC_MIME_RE = /(?:^application\/pdf$|officedocument|msword|ms-excel|ms-powerpoint|opendocument|application\/rtf|application\/epub)/i;
+	const RICH_DOC_EXT_RE = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|epub)$/i;
+	const TEXT_CODE_MIME_RE = /(?:^text\/|json|xml|yaml|yml|javascript|typescript|ecmascript|csv|sql|x-sh|x-python)/i;
+	const TEXT_CODE_EXT_RE = /\.(txt|md|markdown|csv|tsv|json|ya?ml|toml|ini|cfg|conf|env|log|xml|html?|css|scss|less|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cs|php|sh|bash|zsh|ps1|sql|graphql|vue|svelte)$/i;
+	const MAX_EXACT_TEXT_FILE_BYTES = 5 * 1024 * 1024;
 	// Never fall back to a bare `button` selector — attachment chips often place a preview button before remove.
 	const REMOVE_ATTACHMENT_SELECTOR = 'button[aria-label*="Remove" i], button[aria-label*="Delete" i], button[aria-label*="Close" i], button[aria-label*="Cancel" i], button[data-test-id*="remove" i], button[data-test-id*="delete" i], button[aria-label*="\u79fb\u9664"], button[aria-label*="\u5220\u9664"], button[aria-label*="\u5173\u95ed"], button[aria-label*="\u53d6\u6d88"]';
 	const OVERLAY_MENU_SELECTOR = 'gem-menu[data-visible="true"], .cdk-overlay-pane [role="menu"], .cdk-overlay-pane [role="listbox"], [role="menu"][data-open], [role="listbox"]:not([hidden]), .gc-snippets__panel:not(.gc-hidden)';
@@ -113,7 +120,9 @@
 
 	const removeAttachedChipByName = (filename) => {
 		if (!filename) return false;
-		const root = document.querySelector(`${GC.DOM.INPUT_AREA}, ${GC.DOM.INPUT_CONTAINER}`) || document.body;
+		const root = document.querySelector(`${GC.DOM.INPUT_AREA}, ${GC.DOM.INPUT_CONTAINER}`)
+			|| document.querySelector(GC.DOM.CHAT_INPUT)?.closest?.('form')
+			|| document.body;
 		if (!root || typeof root.querySelectorAll !== 'function') return false;
 		const chips = Array.from(root.querySelectorAll(ATTACHMENT_CHIP_SELECTOR));
 		for (let i = chips.length - 1; i >= 0; i--) {
@@ -158,11 +167,22 @@
 			};
 			this._onKeydown = (e) => this._handleKeydown(e);
 			this._onPaste = (e) => this._handlePaste(e);
+			this._onFileInputChange = (e) => {
+				const tgt = e?.target;
+				if (!tgt || String(tgt.tagName || '').toUpperCase() !== 'INPUT' || tgt.type !== 'file') return;
+				if (tgt.files && tgt.files.length > 0) this._inspectUploadedFiles(tgt.files);
+			};
+			this._onDrop = (e) => {
+				const files = e?.dataTransfer?.files;
+				if (files && files.length > 0) this._inspectUploadedFiles(files);
+			};
 
 			document.addEventListener('compositionstart', this._onCompositionStart, true);
 			document.addEventListener('compositionend', this._onCompositionEnd, true);
 			document.addEventListener('keydown', this._onKeydown, true);
 			document.addEventListener('paste', this._onPaste, true);
+			document.addEventListener('change', this._onFileInputChange, true);
+			document.addEventListener('drop', this._onDrop, true);
 
 			if (GC.PASTE_PROMPTED_KEY && typeof GC.storageGet === 'function') {
 				GC.storageGet(GC.PASTE_PROMPTED_KEY).then((items) => {
@@ -265,7 +285,7 @@
 		}
 
 		_triggerSend(editor) {
-			const scope = editor?.closest?.(`${GC.DOM.INPUT_AREA}, ${GC.DOM.INPUT_CONTAINER}`) || document;
+			const scope = editor?.closest?.(`${GC.DOM.INPUT_AREA}, ${GC.DOM.INPUT_CONTAINER}, form`) || document;
 			const candidates = typeof scope.querySelectorAll === 'function'
 				? Array.from(scope.querySelectorAll(GC.DOM.SEND_BUTTON))
 				: [];
@@ -293,6 +313,48 @@
 			return false;
 		}
 
+		_inspectUploadedFiles(fileList) {
+			if (!fileList || !GC.conversation?.recordUploadedFile) return;
+			const list = Array.from(fileList);
+			for (const file of list) {
+				if (!file || typeof file !== 'object') continue;
+				const name = typeof file.name === 'string' ? file.name.trim() : '';
+				if (!name) continue;
+				const mime = typeof file.type === 'string' ? file.type.trim() : '';
+				const size = typeof file.size === 'number' && Number.isFinite(file.size) && file.size > 0 ? file.size : 0;
+
+				let kind = 'textFile';
+				if (IMAGE_MIME_RE.test(mime) || IMAGE_EXT_RE.test(name)) kind = 'image';
+				else if (RICH_DOC_MIME_RE.test(mime) || RICH_DOC_EXT_RE.test(name)) kind = 'richDoc';
+
+				const fallbackTokens = typeof GC.estimateAttachmentTokensFromSize === 'function'
+					? GC.estimateAttachmentTokensFromSize(kind, size)
+					: (kind === 'image' ? (GC.IMAGE_TOKEN_ESTIMATE || 300) : kind === 'richDoc' ? (GC.RICH_DOC_TOKEN_ESTIMATE || 3000) : (GC.TEXT_FILE_TOKEN_ESTIMATE || 1500));
+
+				const isReadableText = kind === 'textFile'
+					&& size > 0
+					&& size <= MAX_EXACT_TEXT_FILE_BYTES
+					&& typeof file.text === 'function'
+					&& (TEXT_CODE_MIME_RE.test(mime) || TEXT_CODE_EXT_RE.test(name));
+
+				if (isReadableText) {
+					// Record immediate size estimate first, then upgrade to exact local token count.
+					GC.conversation.recordUploadedFile(name, { tokens: fallbackTokens, exact: false, kind });
+					Promise.resolve(file.text()).then((content) => {
+						if (typeof content !== 'string' || !content.length) return;
+						const exactTokens = GC.conversation?.countDraftTokens?.(content) || 0;
+						if (exactTokens > 0) {
+							GC.conversation.recordUploadedFile(name, { tokens: exactTokens, exact: true, kind });
+						}
+					}).catch(() => {
+						// Keep size-based estimate on read error.
+					});
+				} else {
+					GC.conversation.recordUploadedFile(name, { tokens: fallbackTokens, exact: false, kind });
+				}
+			}
+		}
+
 		_handlePaste(e) {
 			if (!e || e.isTrusted === false) return;
 			const target = e.target;
@@ -306,8 +368,11 @@
 
 			const cd = e.clipboardData;
 			if (!cd) return;
-			// Never hijack image or file pastes.
-			if (cd.files && cd.files.length > 0) return;
+			// Never hijack image or file pastes — only inspect their metadata for accurate context estimation.
+			if (cd.files && cd.files.length > 0) {
+				this._inspectUploadedFiles(cd.files);
+				return;
+			}
 			const text = typeof cd.getData === 'function' ? String(cd.getData('text/plain') || '') : '';
 			if (!text.length) return;
 

@@ -1749,8 +1749,51 @@
 	// re-read); only the newest read may set the count, or a slow older one would
 	// land last and take it back down.
 	let readSeq = 0;
+	let lastAgentTurns = [];
+	let lastAgentSig = '';
+
+	async function refreshAgentConversation({ force = false } = {}) {
+		if (!GC.isAgentPath?.(window.location?.pathname)) return null;
+		const agentConvId = `agent:${account()}`;
+		await GC.conversation?.loadContextStore?.();
+		if (!GC.isAgentPath?.(window.location?.pathname)) return null;
+		const turns = GC.conversation?.parseAgentDomTurns ? GC.conversation.parseAgentDomTurns(document) : [];
+		let sigLen = 0;
+		for (const turn of turns) {
+			sigLen += (turn.prompt?.length || 0) + (turn.reply?.length || 0);
+		}
+		const sig = `${agentConvId}:${turns.length}:${sigLen}`;
+		if (!force && sig === lastAgentSig && (turns.length > 0 || countSeen)) return turns;
+		lastAgentSig = sig;
+		lastAgentTurns = turns;
+		if (turns.length > 0) {
+			const metrics = GC.conversation.computeMetrics(turns, {
+				conversationId: agentConvId,
+				persist: true,
+				truncated: false
+			});
+			if (metrics.totalTokens > 0) countSeen = true;
+			lastTurnCount = turns.length;
+			ui.setConversationMetrics({ ...metrics, truncated: false });
+			outline?.setTurns(turns.filter((turn) => Boolean(turn.prompt)));
+			return turns;
+		}
+		const cached = GC.conversation?.getCachedConversation?.(agentConvId) || null;
+		if (cached) {
+			if (cached.totalTokens > 0) countSeen = true;
+			lastTurnCount = cached.turns || 0;
+			ui.setConversationMetrics(cached);
+		} else {
+			ui.setConversationMetrics();
+		}
+		outline?.setTurns([]);
+		return turns;
+	}
 
 	async function refreshConversation() {
+		if (GC.isAgentPath?.(window.location?.pathname)) {
+			return refreshAgentConversation();
+		}
 		const id = currentConversationId;
 		const seq = ++readSeq;
 		if (!id) {
@@ -1766,14 +1809,22 @@
 		pendingConversationRefresh = false;
 		let turns;
 		try {
-			turns = await fetchTurns(id);
+			const [fetched] = await Promise.all([
+				fetchTurns(id),
+				GC.conversation?.loadContextStore?.()
+			]);
+			turns = fetched;
 		} catch (e) {
 			GC.noteError('conversation', e);
 			return null;
 		}
 		// Navigated away while it loaded, or a newer read was started: not ours to show.
 		if (id !== currentConversationId || seq !== readSeq) return null;
-		const metrics = GC.conversation.computeMetrics(turns);
+		const metrics = GC.conversation.computeMetrics(turns, {
+			conversationId: id,
+			persist: true,
+			truncated: Boolean(turns.truncated)
+		});
 		if (metrics.totalTokens > 0) countSeen = true;
 		lastTurnCount = turns.length;
 		ui.setConversationMetrics({ ...metrics, truncated: turns.truncated });
@@ -1787,6 +1838,12 @@
 	}
 
 	async function exportConversation(format) {
+		if (GC.isAgentPath?.(window.location?.pathname)) {
+			const turns = GC.conversation?.parseAgentDomTurns ? GC.conversation.parseAgentDomTurns(document) : lastAgentTurns;
+			if (!turns.some((t) => t.prompt || t.reply)) throw new Error('nothing to export');
+			GC.exportChat.download(turns, chatTitle(), format, { truncated: false });
+			return;
+		}
 		const id = currentConversationId;
 		if (!id) return;
 		// Fresh full read rather than the cached slice, so the export has every turn.
@@ -1928,6 +1985,7 @@
 	let taskModeTimer = null;
 
 	function detectTaskMode() {
+		if (GC.isAgentPath?.(window.location?.pathname)) return false;
 		const cw = document.querySelector?.('chat-window');
 		if (cw?.classList?.contains?.('is-remy-mode')) return true;
 		const segBtns = typeof document.querySelectorAll === 'function'
@@ -1996,11 +2054,27 @@
 		}
 	}
 
+	function syncAgentRoute() {
+		const isAgent = Boolean(GC.isAgentPath?.(window.location?.pathname));
+		const root = document.documentElement;
+		if (root?.dataset) {
+			if (isAgent) {
+				if (root.dataset.gcRoute !== 'agent') root.dataset.gcRoute = 'agent';
+			} else if (root.dataset.gcRoute) {
+				delete root.dataset.gcRoute;
+			}
+		}
+		ui.setContextUiSuppressed?.(false);
+		outline?.setSuppressed?.(false);
+		return isAgent;
+	}
+
 	// --- navigation -----------------------------------------------------------
 
 	let lastPath = null;
 
 	function handleUrlChange() {
+		const isAgent = syncAgentRoute();
 		syncTaskMode();
 		const path = window.location.pathname;
 		if (path === lastPath) return;
@@ -2008,7 +2082,7 @@
 		lastPath = path;
 		if (navigated) resetDraftTokens();
 		const previous = currentConversationId;
-		currentConversationId = getConversationId();
+		currentConversationId = isAgent ? null : getConversationId();
 		abortDefaultSwitch();
 		if (!currentConversationId) {
 			defaultAppliedForVisit = false;
@@ -2017,14 +2091,31 @@
 		ui.attachUsageLine();
 		ui.attachHeader();
 		syncModelInfo();
-		if (!currentConversationId) scheduleDefaultModelSwitch();
+		if (!currentConversationId && !isAgent) scheduleDefaultModelSwitch();
+		if (isAgent) {
+			countSeen = false;
+			lastTurnCount = 0;
+			lastAgentSig = '';
+			lastAgentTurns = [];
+			folders?.tick?.();
+			snippets?.notifyFoldersChanged?.();
+			refreshAgentConversation({ force: true });
+			return;
+		}
 		if (currentConversationId === previous) return;
 		countSeen = false;
 		emptyRefreshes = 0;
 		lastEmptyRefreshMs = Date.now();
 		lastTurnCount = 0;
-		// The last chat's count is not this one's, and would stay if this read failed.
-		ui.setConversationMetrics();
+		// Hydrate instantly from per-conversation memory when reopening a remembered chat.
+		const cached = currentConversationId ? GC.conversation?.getCachedConversation?.(currentConversationId) : null;
+		if (cached) {
+			if (cached.totalTokens > 0) countSeen = true;
+			lastTurnCount = cached.turns || 0;
+			ui.setConversationMetrics(cached);
+		} else {
+			ui.setConversationMetrics();
+		}
 		outline?.setTurns([]);
 		folders?.tick?.();
 		snippets?.notifyFoldersChanged?.();
@@ -2141,8 +2232,11 @@
 			folders?.tick();
 			if (ticks++ % 5 === 0) publishDiagnostics();
 
-			if (pendingConversationRefresh && currentConversationId) refreshConversation();
-			else if (currentConversationId && !countSeen && emptyRefreshes < GC.CONST.EMPTY_REFRESH_MAX &&
+			if (GC.isAgentPath?.(window.location?.pathname)) {
+				refreshAgentConversation();
+			} else if (pendingConversationRefresh && currentConversationId) {
+				refreshConversation();
+			} else if (currentConversationId && !countSeen && emptyRefreshes < GC.CONST.EMPTY_REFRESH_MAX &&
 				now - lastEmptyRefreshMs >= GC.CONST.EMPTY_REFRESH_MS) {
 				lastEmptyRefreshMs = now;
 				emptyRefreshes++;
@@ -2169,6 +2263,18 @@
 	loadSettings();
 	loadKnownModels();
 	GC.conversation?.loadPastedFileTokens?.();
+	Promise.resolve(GC.conversation?.loadContextStore?.()).then(() => {
+		if (currentConversationId && !countSeen) {
+			const cached = GC.conversation?.getCachedConversation?.(currentConversationId);
+			if (cached) {
+				if (cached.totalTokens > 0) countSeen = true;
+				lastTurnCount = cached.turns || 0;
+				ui.setConversationMetrics(cached);
+			}
+		} else if (GC.isAgentPath?.(window.location?.pathname)) {
+			refreshAgentConversation();
+		}
+	}).catch(() => {});
 	watchReplies();
 	watchTaskMode();
 	watchDraft();

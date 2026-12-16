@@ -1999,5 +1999,96 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			`${zhNote?.textContent} | ${JSON.stringify(zhBadges)}`);
 	}
 
+	section('Gemini /agent mode enables Vega token counting, timeline, usage dock & default blue');
+	{
+		let agentForm;
+		let agentEditor;
+		const { ctx, GC } = await page({
+			pathname: '/agent',
+			build: (c) => {
+				c.document.body.children = [];
+				const mainCol = new El('div').answers('.main-content');
+				mainCol._rect = { top: 0, left: 0, width: 1195, height: 974, bottom: 974, right: 1195 };
+				const shell = new El('div').answers('[data-testid="vega-shell"]');
+				shell.setAttribute('data-testid', 'vega-shell');
+				const turnList = new El('div').answers('[data-testid="vega-turn-list"]');
+				turnList.setAttribute('data-testid', 'vega-turn-list');
+
+				const makeAssistant = (msg) => {
+					const stack = new El('div').answers(
+						'[data-testid="vega-assistant-turn-stack"]',
+						'[data-testid="user-query"], [data-testid="vega-assistant-turn-stack"]',
+						'model-response, [data-test-id="model-response"], [data-testid="vega-assistant-turn-stack"]'
+					);
+					stack.setAttribute('data-testid', 'vega-assistant-turn-stack');
+					const bubble = new El('div').answers('[data-testid="vega-response-bubble"]');
+					bubble.setAttribute('data-testid', 'vega-response-bubble');
+					bubble.textContent = msg;
+					stack.append(bubble);
+					return stack;
+				};
+				const makeUser = (msg) => {
+					const uq = new El('div').answers(
+						'[data-testid="user-query"]',
+						'[data-testid="user-query"], [data-testid="vega-assistant-turn-stack"]',
+						'user-query, [data-test-id="user-query"], [data-testid="user-query"]'
+					);
+					uq.setAttribute('data-testid', 'user-query');
+					const bubble = new El('div').answers('[data-testid="user-prompt-bubble"]');
+					bubble.setAttribute('data-testid', 'user-prompt-bubble');
+					bubble.textContent = msg;
+					uq.append(bubble);
+					return uq;
+				};
+				turnList.append(
+					makeAssistant('Hi ChunYu, how can I help today?'),
+					makeUser('Can you handle Gmail?'),
+					makeAssistant('Yes, I can triage and summarize Gmail.'),
+					makeUser('Can you link Outlook too?'),
+					makeAssistant('Currently Google Workspace is supported directly.')
+				);
+
+				const composer = new El('div').answers('[data-testid="vega-composer"]');
+				composer.setAttribute('data-testid', 'vega-composer');
+				agentForm = new El('form').answers('form');
+				agentForm._rect = { top: 200, left: 300, width: 660, height: 64, bottom: 264, right: 960 };
+				const pill = new El('div');
+				agentEditor = new El('div').answers(
+					'[data-test-id="prompt-input"][data-lexical-editor="true"]',
+					'[data-test-id="prompt-input"]',
+					'rich-textarea, [data-test-id="prompt-input"][data-lexical-editor="true"], [data-test-id="prompt-input"]'
+				);
+				agentEditor.setAttribute('data-test-id', 'prompt-input');
+				agentEditor.setAttribute('data-lexical-editor', 'true');
+				agentEditor.setAttribute('contenteditable', 'true');
+				pill.append(agentEditor);
+				agentForm.append(pill);
+				composer.append(agentForm);
+				shell.append(turnList, composer);
+				mainCol.append(shell);
+				c.document.body.append(mainCol);
+			}
+		});
+		GC.main.tick();
+		await waitFor(() => Boolean(ctx.document.body.querySelector('.gc-chip')), 1000);
+		const usageRow = agentForm.parentElement.children.find((el) => el.classList?.contains?.('gc-usageRow'));
+		const chipEl = ctx.document.body.querySelector('.gc-chip');
+		const railDots = ctx.document.body.querySelectorAll('.gc-outline__dot');
+		t('/agent marks data-gc-route="agent" and stays in default blue (not Task violet)',
+			ctx.document.documentElement.dataset.gcRoute === 'agent' &&
+			!ctx.document.documentElement.dataset.gcMode &&
+			GC.main.readState().taskMode === false);
+		t('/agent mounts usage dock + Prompts pill directly after <form> and aligns width',
+			Boolean(usageRow) && usageRow.style.maxWidth === '660px',
+			`usageRow=${Boolean(usageRow)}, maxWidth=${usageRow?.style?.maxWidth}`);
+		t('/agent counts visible Vega turns into context chip and caches under agent:0',
+			Boolean(chipEl && chipEl.textContent) &&
+			Boolean(GC.conversation.getCachedConversation('agent:0')?.turns === 3),
+			`chip=${chipEl?.textContent}, cached=${JSON.stringify(GC.conversation.getCachedConversation('agent:0')?.turns)}`);
+		t('/agent enables right-side Chat Timeline with dots for user turns',
+			railDots.length === 2,
+			`dots=${railDots.length}`);
+	}
+
 	process.exit(report('page'));
 })();

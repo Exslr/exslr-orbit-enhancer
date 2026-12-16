@@ -320,5 +320,39 @@ section('grok dashboard usage fetch uses POST JSON');
 		res?.parsed?.weekly?.utilization === 11 &&
 		res?.email === 'grokuser@example.com');
 
+	// Grok folder delete confirmation modal.
+	{
+		const gChrome = fakeChrome();
+		const gCtx = loadWith({ chrome: gChrome },
+			'src/platforms/grok/platform.js',
+			'src/content/constants.js',
+			'src/content/i18n.js',
+			'src/platforms/grok/folders.js'
+		);
+		const gFolders = new gCtx.GeminiCounter.folders.OrbitFolders({
+			getCurrentChat: () => null,
+			getKnownChats: () => []
+		});
+		gFolders.initialize();
+		gFolders.state.folders.push({ id: 'fld_grok_1', name: 'Grok Work', pinned: false, expanded: false, chats: [] });
+		gFolders._render();
+		gFolders._openMenu(gFolders.state.folders[0], new El('button'));
+		gFolders.menuEl.querySelector('.gc-folders__menuItem--danger').click();
+		t('Grok folder Delete opens confirmation modal without deleting yet',
+			!gFolders.batchBackdrop.classList.contains('gc-hidden') &&
+			gFolders.batchModal.classList.contains('gc-folders__modal--confirm') &&
+			gFolders.state.folders.length === 1);
+		gFolders.batchModal.querySelectorAll('.gc-folders__modalBtn')[0].click();
+		t('Grok cancel delete preserves folder',
+			gFolders.batchBackdrop.classList.contains('gc-hidden') &&
+			gFolders.state.folders.length === 1);
+		gFolders._openMenu(gFolders.state.folders[0], new El('button'));
+		gFolders.menuEl.querySelector('.gc-folders__menuItem--danger').click();
+		gFolders.batchModal.querySelector('.gc-folders__modalBtn--danger').click();
+		t('Grok confirm delete removes folder',
+			gFolders.batchBackdrop.classList.contains('gc-hidden') &&
+			gFolders.state.folders.length === 0);
+	}
+
 	process.exit(report('grok'));
 })();

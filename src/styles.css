@@ -372,6 +372,11 @@ html[data-gc-mode="task"] body.dark-theme .gc-toast {
 	padding: 0 50px 12px 20px;
 }
 
+html[data-gc-route="agent"] .gc-usageRow:not(.gc-usageRow--inCard) {
+	margin-top: 8px;
+	padding-inline: 10px;
+}
+
 .gc-usageRow--dim .gc-usageBar,
 .gc-usageRow--stale .gc-usageBar {
 	opacity: 0.42;
@@ -1690,6 +1695,26 @@ html[data-gc-wide] input-area-v2 {
 	margin-inline: auto;
 }
 
+/* Gemini /agent (Vega) transcript column & pill composer wide/max support */
+html[data-gc-wide] [data-testid="chat-split-transcript-column"] div:has(> [data-testid="vega-turn-list"]),
+html[data-gc-wide] [data-testid="vega-turn-list"],
+html[data-gc-wide] [data-testid="vega-composer"] {
+	width: 100% !important;
+	max-width: var(--gc-col-max) !important;
+	margin-inline: auto;
+	transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-gc-wide] [data-testid="vega-composer"] > div,
+html[data-gc-wide] [data-testid="vega-composer"] form,
+html[data-gc-wide] [data-testid="vega-composer"] form > div {
+	max-width: 100% !important;
+}
+
+html[data-gc-wide] [data-testid="vega-turn-list"] [data-testid="user-prompt-bubble"] {
+	max-width: min(760px, 78%) !important;
+}
+
 /* --- Smart Paste-to-.txt Conversion Toast ---------------------------------- */
 
 @keyframes gc-toast-in {
@@ -1788,7 +1813,9 @@ html[data-gc-wide] input-area-v2 {
 	html[data-gc-wide] user-query,
 	html[data-gc-wide] model-response,
 	html[data-gc-wide] .response-container,
-	html[data-gc-wide] input-area-v2 {
+	html[data-gc-wide] input-area-v2,
+	html[data-gc-wide] [data-testid="vega-turn-list"],
+	html[data-gc-wide] [data-testid="vega-composer"] {
 		transition: none;
 	}
 }
@@ -2328,6 +2355,28 @@ html[data-gc-wide] input-area-v2 {
 	background: var(--gc-accent-soft);
 	color: var(--gc-accent);
 	font-weight: 600;
+}
+
+.gc-folders__modal--confirm {
+	max-width: 360px;
+}
+
+.gc-folders__modalDesc {
+	margin: 0;
+	font-size: 13px;
+	line-height: 19px;
+	color: var(--gc-muted);
+}
+
+.gc-folders__modalBtn--danger {
+	border-color: transparent;
+	background: color-mix(in srgb, var(--gc-warn) 14%, transparent);
+	color: var(--gc-warn);
+	font-weight: 600;
+}
+
+.gc-folders__modalBtn--danger:hover {
+	background: color-mix(in srgb, var(--gc-warn) 22%, transparent);
 }
 
 /* --- Switchable Prompt / Snippets Library Palette -------------------------- */

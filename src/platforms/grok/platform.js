@@ -89,6 +89,24 @@
 		docsChangelogUrl: 'https://orbit.exslr.com/docs?product=grok#changelog',
 		releaseNotes: Object.freeze([
 			Object.freeze({
+				version: '1.0.4',
+				date: '2026-12',
+				en: Object.freeze({
+					title: 'Folder Delete Confirmation & Per-Chat Context Memory',
+					items: Object.freeze([
+						'Added a confirmation modal before deleting local sidebar folders so archived links are protected from accidental clicks.',
+						'Calibrated attachment token estimates with real local file sizing and per-conversation context memory that auto-cleans after 15 days of inactivity.'
+					])
+				}),
+				zh: Object.freeze({
+					title: '\u6587\u4ef6\u5939\u5220\u9664\u786e\u8ba4\u4e0e\u5bf9\u8bdd\u7ea7\u4e0a\u4e0b\u6587\u8bb0\u5fc6',
+					items: Object.freeze([
+						'\u5220\u9664\u4fa7\u8fb9\u680f\u672c\u5730\u6587\u4ef6\u5939\u524d\u65b0\u589e\u5c45\u4e2d\u786e\u8ba4\u5f39\u7a97\uff0c\u6e05\u6670\u63d0\u793a\u5f52\u6863\u6761\u6570\u4e14\u4e0d\u5f71\u54cd\u539f\u59cb\u5bf9\u8bdd\uff0c\u907f\u514d\u8bef\u64cd\u4f5c\u3002',
+						'\u4f18\u5316\u9644\u4ef6\u8bcd\u5143\u9884\u4f30\u5e76\u65b0\u589e\u5bf9\u8bdd\u7ea7\u4e0a\u4e0b\u6587\u8bb0\u5fc6\uff1a\u672c\u673a\u4e0a\u4f20\u6587\u4ef6\u6309\u771f\u5b9e\u5185\u5bb9\u6216\u4f53\u79ef\u6d4b\u7b97\uff0c\u5386\u53f2\u5bf9\u8bdd\u5207\u6362\u79d2\u51fa\u4e0a\u6b21\u7edf\u8ba1\uff0c15 \u5929\u65e0\u53d8\u5316\u7684\u8bb0\u5f55\u81ea\u52a8\u6e05\u7406\u3002'
+					])
+				})
+			}),
+			Object.freeze({
 				version: '1.0.3',
 				date: '2026-12',
 				en: Object.freeze({

@@ -145,7 +145,10 @@
 	}
 
 	function findComposerRoot() {
-		return document.querySelector('input-area-v2, .input-area-container') || document.querySelector('rich-textarea')?.parentElement || document.body;
+		return document.querySelector('input-area-v2, .input-area-container')
+			|| document.querySelector('[data-test-id="prompt-input"][data-lexical-editor="true"], [data-test-id="prompt-input"]')?.closest?.('form')
+			|| document.querySelector('rich-textarea')?.parentElement
+			|| document.body;
 	}
 
 	function countAttachments(root) {
@@ -274,9 +277,11 @@
 		const composerRoot = findComposerRoot();
 		const beforeCount = countAttachments(composerRoot);
 
-		// 1. Native file paste on the rich-textarea editor.
+		// 1. Native file paste on the rich-textarea or Agent Lexical editor.
 		const rich = document.querySelector('rich-textarea');
-		const editor = (rich && rich.querySelector?.('[contenteditable="true"]')) || rich;
+		const editor = (rich && rich.querySelector?.('[contenteditable="true"]'))
+			|| rich
+			|| document.querySelector('[data-test-id="prompt-input"][data-lexical-editor="true"], [data-test-id="prompt-input"]');
 		const dtPaste = createFileTransfer(text, safeName);
 		if (!dtPaste) return { attached: false, method: 'unsupported' };
 		if (editor && dispatchFilePaste(editor, dtPaste)) {
@@ -302,7 +307,7 @@
 		}
 
 		// 3. Synthetic drop on Gemini's attachment drop zone / composer container.
-		const dropTarget = document.querySelector('[xapdropzone], xap-attachments-drop-zone, .drop-zone, input-area-v2, .input-area-container') || editor;
+		const dropTarget = document.querySelector('[xapdropzone], xap-attachments-drop-zone, .drop-zone, input-area-v2, .input-area-container') || composerRoot || editor;
 		const dtDrop = createFileTransfer(text, safeName);
 		if (dropTarget && dtDrop && dispatchFileDrop(dropTarget, dtDrop)) {
 			if (await waitForAttachment(composerRoot, safeName, beforeCount, 650)) return { attached: true, method: 'drop' };

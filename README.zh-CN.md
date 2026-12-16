@@ -30,7 +30,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/gemini">
-    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.4.3-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
+    <img src="https://img.shields.io/badge/Gemini_增强扩展-v1.4.4-0ea5e9?style=for-the-badge" alt="Exslr Orbit Gemini 增强扩展" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
@@ -46,7 +46,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/grok">
-    <img src="https://img.shields.io/badge/Grok_增强扩展-v1.0.3-141416?style=for-the-badge" alt="Exslr Orbit Grok 增强扩展" />
+    <img src="https://img.shields.io/badge/Grok_增强扩展-v1.0.4-141416?style=for-the-badge" alt="Exslr Orbit Grok 增强扩展" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/kjmaikaafakplhpmnepbdoblpoaidgdj">
@@ -88,12 +88,12 @@
 | 功能模块 | 两款扩展共同提供的能力 |
 | :--- | :--- |
 | **三标签控制台弹窗（仪表盘 · 增强 · 设置）** | 集中展示实时用量（Gemini 双圆环 / Grok 7 天周额度池）、重置倒计时、账号切换、默认模型设置与阅读宽度切换。 |
-| **实时上下文与 Token 计数** | 内置本地 `o200k_base` 分词器，支持**加权估算 / 仅可见文本**双模式、智能粘贴 `.txt` 精确词元记录与实时草稿计数。仅在 `>= 512K` 的超大窗口（Gemini `1M`、Grok `2M`）启用 **60% 最佳注意力红线**，小中窗口（`32K–256K`）采用 `75% / 90%` 常规容量预警，避免无效焦虑。 |
-| **侧边栏本地文件夹** | 贴合原生侧栏结构挂载（Gemini 位于 `Notebooks` 与 `全部` 之间，支持拖拽与 `⋮` 批量归档；Grok 位于 `Projects` 下方，通过 `⋯` 菜单添加与批量归档），按账号不可逆哈希自动隔离空间，支持置顶/重命名与快捷跳转。 |
+| **实时上下文与 Token 计数** | 内置本地 `o200k_base` 分词器，支持**加权估算 / 仅可见文本**双模式、本机上传文件真实内容与体积测算、对话级上下文记忆（15 天无变化自动清理）、Gemini `/agent` 实时对话计数与草稿计数。仅在 `>= 512K` 的超大窗口（Gemini `1M`、Grok `2M`）启用 **60% 最佳注意力红线**，小中窗口（`32K–256K`）采用 `75% / 90%` 常规容量预警，避免无效焦虑。 |
+| **侧边栏本地文件夹** | 贴合原生侧栏结构挂载（Gemini 位于 `Notebooks` 与 `全部` 之间，支持拖拽与 `⋮` 批量归档；Grok 位于 `Projects` 下方，通过 `⋯` 菜单添加与批量归档），按账号不可逆哈希自动隔离空间，支持置顶/重命名、删除前居中二次确认与快捷跳转。 |
 | **提示词库（`/` 快捷唤起）** | 点击底栏左侧「提示词」或在空输入框键入 `/` 即可呼出，支持 `#标签` 过滤、`{{}}` / `{{提示}}` 光标定位，以及置顶优先 + 当前对话关联文件夹模板紧随其后。 |
-| **右侧时间线导航栏** | 完整标出 `1..N` 每一轮对话，支持悬停预览、`↑` 跳转首轮、`↓` 一键回底与本地导出 Markdown / 纯文本；Grok 版针对虚拟滚动（`plane` 渲染器）额外提供滚出视口轮次的内存缓存累加。 |
+| **右侧时间线导航栏** | 完整标出 `1..N` 每一轮对话，支持悬停预览、`↑` 跳转首轮、`↓` 一键回底与本地导出 Markdown / 纯文本；全面覆盖 Gemini Chat、Task 与 `/agent` 模式，Grok 版针对虚拟滚动（`plane` 渲染器）额外提供滚出视口轮次的内存缓存累加。 |
 | **默认模型自动切换** | 新开对话时自动切换常用模型（Gemini 同步支持 `关闭 / 低 / 中 / 高` 思考深度；Grok 在 `Fast / Build / Auto / Expert / Heavy` 间自动过滤未解锁档位），弹窗内点击「扫描」即可从已打开标签页识别最新可用模型。 |
-| **原生适配 Gemini Task 模式** | 自动识别 Gemini 的 Chat 与 Task 会话（空白页与已展开的 Task 对话均生效），进入 Task 模式后将页面全套组件（`提示词`、底栏用量条、上下文胶囊与圆环、右侧时间线及侧边栏当前激活对话高亮）同步切为与原生一致的蓝紫色系，提供直观的模式视觉提示。 |
+| **原生适配 Gemini Task 与 Agent 模式** | 自动识别 Gemini Chat 与 Task 会话（进入 Task 模式后将全套页面组件同步切为原生蓝紫色系提示），并全面支持 Gemini **Agent 模式（`/agent`）**，完整提供底部额度条、提示词库、侧边栏文件夹、实时上下文计数、右侧时间线、宽屏/铺满模式、回车反转与超长粘贴。 |
 | **输入增强与云端/本地备份** | 超长粘贴自动转 `.txt` 附件、`Enter` 换行 / `Ctrl+Enter` 发送（保护中文输入法选词）、宽屏阅读（`标准 / 宽屏 / 铺满`）、可选 **Google Drive 云端备份（`Exslr Orbit / Gemini` 与 `Exslr Orbit / Grok` 独立目录，各保留最近 3 个快照）**，以及离线单文件 JSON 导入导出（`<= 2 MiB`）。 |
 
 ---

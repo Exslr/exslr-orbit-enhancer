@@ -193,11 +193,35 @@ function makeSidebarDom(c) {
 		t('buildAccountHref preserves active /u/1 account prefix',
 			GC.folders.buildAccountHref('/app/bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb') === '/u/1/app/bbbbbbbbbbbbbbbb');
 
-		// Pinning, renaming, and disabling work cleanly.
+		// Pinning, renaming, delete confirmation modal, and disabling work cleanly.
 		folders.togglePinFolder(created.id);
 		t('pinning folder shows pin indicator icon', Boolean(folders.sectionEl.querySelector('.gc-folders__pin')));
 		folders.renameFolder(created.id, 'Core Systems');
 		t('renaming folder updates display and storage', chrome._store['gc:folders'].folders[0].name === 'Core Systems');
+
+		// Clicking Delete folder from ⋮ menu opens confirmation modal before deleting.
+		const delMoreBtn = folders.sectionEl.querySelector('.gc-folders__moreBtn');
+		delMoreBtn.click();
+		const delMenuItem = folders.menuEl.querySelector('.gc-folders__menuItem--danger');
+		delMenuItem.click();
+		t('clicking Delete folder opens centered confirmation modal without deleting yet',
+			!folders.batchBackdrop.classList.contains('gc-hidden') &&
+			folders.batchModal.classList.contains('gc-folders__modal--confirm') &&
+			chrome._store['gc:folders'].folders.length === 1);
+		// Clicking Cancel closes modal and keeps folder intact.
+		const cancelDelBtn = folders.batchModal.querySelectorAll('.gc-folders__modalBtn')[0];
+		cancelDelBtn.click();
+		t('canceling delete confirmation keeps folder intact',
+			folders.batchBackdrop.classList.contains('gc-hidden') &&
+			chrome._store['gc:folders'].folders.length === 1);
+		// Confirming deletes the folder and closes modal.
+		delMoreBtn.click();
+		folders.menuEl.querySelector('.gc-folders__menuItem--danger').click();
+		folders.batchModal.querySelector('.gc-folders__modalBtn--danger').click();
+		t('confirming delete removes folder and closes confirmation modal',
+			folders.batchBackdrop.classList.contains('gc-hidden') &&
+			chrome._store['gc:folders'].folders.length === 0);
+
 		folders.applySettings({ localFolders: false });
 		t('turning off localFolders hides the sidebar section', folders.sectionEl.classList.contains('gc-hidden'));
 	}

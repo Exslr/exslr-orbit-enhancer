@@ -204,6 +204,7 @@
 			this.menuEl = null;
 			this.batchBackdrop = null;
 			this.batchModal = null;
+			this.deleteConfirmFolderId = '';
 			this._toastEl = null;
 			this._toastTimer = null;
 			this._initialized = false;
@@ -250,7 +251,10 @@
 			this.batchBackdrop = document.createElement('div');
 			this.batchBackdrop.className = 'gc-folders__backdrop gc-hidden';
 			this.batchBackdrop.addEventListener('click', (e) => {
-				if (e.target === this.batchBackdrop) this._closeBatchModal();
+				if (e.target === this.batchBackdrop) {
+					if (this.deleteConfirmFolderId) this._closeDeleteConfirmModal();
+					else this._closeBatchModal();
+				}
 			});
 			this.batchModal = document.createElement('div');
 			this.batchModal.className = 'gc-folders__modal';
@@ -264,6 +268,7 @@
 			document.addEventListener('keydown', (e) => {
 				if (e.key === 'Escape') {
 					if (this.openMenuFolderId) this._closeMenu();
+					else if (this.deleteConfirmFolderId) this._closeDeleteConfirmModal();
 					else if (this.batchFolderId) this._closeBatchModal();
 					else if (this.creatingNew || this.renamingId) {
 						this.creatingNew = false;
@@ -311,6 +316,7 @@
 			this.enabled = settings?.localFolders !== false;
 			if (!this.enabled) {
 				this._closeMenu();
+				this._closeDeleteConfirmModal();
 				this._closeBatchModal();
 				this.sectionEl?.classList.add('gc-hidden');
 				return;
@@ -327,7 +333,9 @@
 				const folder = this.state.folders.find((f) => f.id === this.openMenuFolderId);
 				if (folder) this._renderMenu(folder);
 			}
-			if (this.batchFolderId) {
+			if (this.deleteConfirmFolderId) {
+				this._renderDeleteConfirmModal();
+			} else if (this.batchFolderId) {
 				const folder = this.state.folders.find((f) => f.id === this.batchFolderId);
 				if (folder) this._renderBatchModal(folder);
 			}
@@ -754,7 +762,7 @@
 				...(curChat?.id ? [{ label: tr('foldersMenuAddCurrent', 'Add current chat'), act: () => { this._closeMenu(); this._addChatToFolder(folder.id, curChat); } }] : []),
 				{ label: folder.pinned ? tr('foldersMenuUnpin', 'Unpin folder') : tr('foldersMenuPin', 'Pin folder'), act: () => { folder.pinned = !folder.pinned; this._closeMenu(); this._persist(); this._render(); } },
 				{ label: tr('foldersMenuRename', 'Rename'), act: () => { this.renamingId = folder.id; this._closeMenu(); this._render(); } },
-				{ label: tr('foldersMenuDelete', 'Delete folder'), danger: true, act: () => { this.state.folders = this.state.folders.filter((f) => f.id !== folder.id); this._closeMenu(); this._persist(); this._render(); } }
+				{ label: tr('foldersMenuDelete', 'Delete folder'), danger: true, act: () => { this._closeMenu(); this._openDeleteConfirmModal(folder.id); } }
 			];
 			this.menuEl.replaceChildren(...entries.map((item) => {
 				const btn = document.createElement('button');
@@ -770,8 +778,80 @@
 			}));
 		}
 
+		deleteFolder(folderId) {
+			const idx = this.state.folders.findIndex((f) => f.id === folderId);
+			if (idx < 0) return false;
+			this.state.folders.splice(idx, 1);
+			if (this.openMenuFolderId === folderId) this._closeMenu();
+			if (this.deleteConfirmFolderId === folderId) this._closeDeleteConfirmModal();
+			if (this.batchFolderId === folderId) this._closeBatchModal();
+			this._persist();
+			this._render();
+			return true;
+		}
+
+		_openDeleteConfirmModal(folderId) {
+			const folder = this.state.folders.find((f) => f.id === folderId);
+			if (!folder || !this.batchBackdrop || !this.batchModal) return;
+			this.batchFolderId = '';
+			this.deleteConfirmFolderId = folderId;
+			this._renderDeleteConfirmModal();
+			this.batchBackdrop.classList.remove('gc-hidden');
+		}
+
+		_closeDeleteConfirmModal() {
+			if (!this.deleteConfirmFolderId) return;
+			this.deleteConfirmFolderId = '';
+			this.batchModal?.classList.remove('gc-folders__modal--confirm');
+			this.batchBackdrop?.classList.add('gc-hidden');
+		}
+
+		_renderDeleteConfirmModal() {
+			const folder = this.state.folders.find((f) => f.id === this.deleteConfirmFolderId);
+			if (!folder || !this.batchModal) return;
+			this.batchModal.classList.add('gc-folders__modal--confirm');
+
+			const head = document.createElement('div');
+			head.className = 'gc-folders__modalHead';
+			const title = document.createElement('h2');
+			title.className = 'gc-folders__modalTitle';
+			title.textContent = tr('foldersDeleteTitle', 'Delete "{name}"?', { name: folder.name });
+			const xBtn = document.createElement('button');
+			xBtn.type = 'button';
+			xBtn.className = 'gc-folders__modalClose';
+			xBtn.setAttribute('aria-label', tr('btnCancel', 'Cancel'));
+			xBtn.appendChild(makeCloseIcon());
+			xBtn.addEventListener('click', () => this._closeDeleteConfirmModal());
+			head.append(title, xBtn);
+
+			const desc = document.createElement('p');
+			desc.className = 'gc-folders__modalDesc';
+			desc.textContent = folder.chats.length > 0
+				? tr('foldersDeleteDescWithChats', 'This removes the local folder and its {count} archived link(s). Your original chats are never deleted.', { count: folder.chats.length })
+				: tr('foldersDeleteDescEmpty', 'This removes this empty local folder. Your original chats are never affected.');
+
+			const footer = document.createElement('div');
+			footer.className = 'gc-folders__modalFoot';
+			const cancelBtn = document.createElement('button');
+			cancelBtn.type = 'button';
+			cancelBtn.className = 'gc-folders__modalBtn';
+			cancelBtn.textContent = tr('btnCancel', 'Cancel');
+			cancelBtn.addEventListener('click', () => this._closeDeleteConfirmModal());
+
+			const confirmBtn = document.createElement('button');
+			confirmBtn.type = 'button';
+			confirmBtn.className = 'gc-folders__modalBtn gc-folders__modalBtn--danger';
+			confirmBtn.textContent = tr('foldersDeleteConfirmBtn', 'Delete folder');
+			confirmBtn.addEventListener('click', () => this.deleteFolder(folder.id));
+
+			footer.append(cancelBtn, confirmBtn);
+			this.batchModal.replaceChildren(head, desc, footer);
+		}
+
 		_openBatchModal(folder) {
 			if (!this.batchBackdrop || !this.batchModal) return;
+			this.deleteConfirmFolderId = '';
+			this.batchModal.classList.remove('gc-folders__modal--confirm');
 			this.batchFolderId = folder.id;
 			this.batchSelected = new Set(folder.chats.map((c) => c.id));
 			this.batchQuery = '';

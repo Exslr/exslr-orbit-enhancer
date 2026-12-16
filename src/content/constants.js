@@ -5,7 +5,7 @@
 
 	GC.DOM = Object.freeze({
 		// The text box, Gemini's own custom element. Every composer variant seen has it.
-		CHAT_INPUT: 'rich-textarea',
+		CHAT_INPUT: 'rich-textarea, [data-test-id="prompt-input"][data-lexical-editor="true"], [data-test-id="prompt-input"]',
 		// The rounded input card (a flex row) and the plain block inside it that holds
 		// the text field. The usage dock goes last in that block, so the card grows to take it.
 		INPUT_AREA: 'input-area-v2',
@@ -27,7 +27,7 @@
 		// The stop button while a reply or thinking pass is still in flight.
 		STOP_BUTTON: 'button[aria-label*="Stop" i], button[data-test-id="stop-button"], .stop-icon',
 		// The submit / send button inside the composer.
-		SEND_BUTTON: 'button.send-button, button[data-test-id="send-button"], .send-button-container button, button[aria-label*="Send" i], button[aria-label*="\u53d1\u9001"]',
+		SEND_BUTTON: 'button.send-button, button[data-test-id="send-button"], .send-button-container button, button[aria-label*="Send" i], button[aria-label*="\u53d1\u9001"], form button[type="submit"], button[aria-label*="Submit" i]',
 		// The model switcher button and its menu options.
 		MODEL_PICKER: '[data-test-id="bard-mode-menu-button"], bard-mode-switcher button, .gds-mode-switch-button, .input-area-switch',
 		MODE_MENU: 'gem-menu[data-test-id="gem-mode-menu"]',
@@ -37,8 +37,8 @@
 		OVERLAY_CONTAINER: '.cdk-overlay-container',
 		// Conversation turn containers and user/model turn elements for the floating chat outline.
 		TURN_CONTAINER: '.conversation-container',
-		USER_TURN: 'user-query, [data-test-id="user-query"]',
-		MODEL_TURN: 'model-response, [data-test-id="model-response"]',
+		USER_TURN: 'user-query, [data-test-id="user-query"], [data-testid="user-query"]',
+		MODEL_TURN: 'model-response, [data-test-id="model-response"], [data-testid="vega-assistant-turn-stack"]',
 		// The account chip at the bottom of the sidebar. A paid plan adds a tier label
 		// ("Pro"); a free account has the chip and no label.
 		ACCOUNT_INFO: '.mavatar-user-info',
@@ -53,9 +53,17 @@
 	// Context window sizes by Gemini plan (Google's limits page).
 	GC.PLAN_WINDOWS = Object.freeze({ FREE: 32000, PLUS: 128000, PRO: 1000000, ULTRA: 1000000 });
 	// Weighted context overhead estimates for items Gemini does not expose as plain text.
-	GC.IMAGE_TOKEN_ESTIMATE = 1000;
-	GC.RICH_DOC_TOKEN_ESTIMATE = 12000;
-	GC.TEXT_FILE_TOKEN_ESTIMATE = 4000;
+	GC.IMAGE_TOKEN_ESTIMATE = 300;
+	GC.RICH_DOC_TOKEN_ESTIMATE = 3000;
+	GC.TEXT_FILE_TOKEN_ESTIMATE = 1500;
+	GC.ATTACHMENT_ESTIMATE_RANGES = Object.freeze({
+		image: Object.freeze({ min: 258, max: 480, step: 10 }),
+		richDoc: Object.freeze({ min: 1800, max: 4200, step: 50 }),
+		textFile: Object.freeze({ min: 800, max: 2200, step: 50 })
+	});
+	GC.CONV_CONTEXT_STORE_KEY = 'gc:convContextStore';
+	GC.CONV_CONTEXT_TTL_MS = 15 * 24 * 60 * 60 * 1000;
+	GC.CONV_CONTEXT_MAX_ENTRIES = 300;
 	GC.SYSTEM_BASE_TOKEN_ESTIMATE = 2000;
 	GC.TURN_OVERHEAD_TOKEN_ESTIMATE = 120;
 	GC.THINKING_OVERHEAD_MULTIPLIER = 2.5;
@@ -63,6 +71,295 @@
 	// Optimal attention redline (60% of the plan window) for ultra-long web-app contexts (>= 512K).
 	GC.CONTEXT_REDLINE_PCT = 60;
 	GC.CONTEXT_REDLINE_MIN_WINDOW = 512000;
+
+	GC.isAgentPath = (pathname) => /^\/(?:u\/\d{1,2}\/)?agent(?:\/|$)/i.test(String(pathname || '').trim());
+
+	GC.estimateAttachmentTokensFromSize = (kind, byteSize) => {
+		const size = typeof byteSize === 'number' && Number.isFinite(byteSize) ? byteSize : 0;
+		const round10 = (v) => Math.round(v / 10) * 10;
+		const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+		if (kind === 'image') {
+			if (size <= 0) return GC.IMAGE_TOKEN_ESTIMATE;
+			if (size <= 153600) return 258;
+			if (size <= 614400) return 320;
+			if (size <= 2097152) return 450;
+			return 600;
+		}
+		if (kind === 'richDoc') {
+			if (size <= 0) return GC.RICH_DOC_TOKEN_ESTIMATE;
+			const kb = size / 1024;
+			if (kb <= 50) return round10(clamp(800 + kb * 16, 800, 1600));
+			if (kb <= 500) return round10(1600 + (kb - 50) * 6.5);
+			if (kb <= 2048) return round10(4525 + (kb - 500) * 3.0);
+			return round10(Math.min(12000, 9170 + (kb - 2048) * 0.5));
+		}
+		if (size <= 0) return GC.TEXT_FILE_TOKEN_ESTIMATE;
+		return round10(clamp(Math.round(size / 3.8), 200, 12000));
+	};
+
+	GC.rollAttachmentEstimate = (kind, rng = Math.random) => {
+		const range = GC.ATTACHMENT_ESTIMATE_RANGES[kind] || GC.ATTACHMENT_ESTIMATE_RANGES.textFile;
+		const step = range.step || 10;
+		const steps = Math.max(0, Math.floor((range.max - range.min) / step));
+		let raw = 0.5;
+		try {
+			const val = typeof rng === 'function' ? Number(rng()) : Math.random();
+			if (Number.isFinite(val)) raw = Math.max(0, Math.min(0.999999, val));
+		} catch {
+			raw = 0.5;
+		}
+		const rolled = range.min + Math.floor(raw * (steps + 1)) * step;
+		return Math.max(range.min, Math.min(range.max, rolled));
+	};
+
+	GC.createConvContextStore = ({
+		storageKey = GC.CONV_CONTEXT_STORE_KEY,
+		ttlMs = GC.CONV_CONTEXT_TTL_MS,
+		maxEntries = GC.CONV_CONTEXT_MAX_ENTRIES
+	} = {}) => {
+		const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+		const MAX_PENDING = 120;
+		const hasOwn = (obj, k) => Boolean(obj && Object.prototype.hasOwnProperty.call(obj, k));
+		const state = {
+			convs: {},
+			pendingUploads: {}
+		};
+		let loaded = false;
+		let loadPromise = null;
+
+		const persist = () => {
+			const storage = GC.getStorage?.();
+			if (!storage || !storageKey) return;
+			try {
+				Promise.resolve(storage.set({
+					[storageKey]: {
+						v: 1,
+						convs: state.convs,
+						pendingUploads: state.pendingUploads
+					}
+				})).catch(() => {});
+			} catch {
+				// Ignore storage write errors.
+			}
+		};
+
+		const prune = (now = Date.now()) => {
+			let pruned = false;
+			for (const id of Object.keys(state.convs)) {
+				const entry = state.convs[id];
+				if (!entry || typeof entry !== 'object' || typeof entry.changedAt !== 'number' || !Number.isFinite(entry.changedAt) || (now - entry.changedAt) >= ttlMs) {
+					delete state.convs[id];
+					pruned = true;
+				}
+			}
+			const ids = Object.keys(state.convs);
+			if (ids.length > maxEntries) {
+				ids.sort((left, right) => (state.convs[left]?.changedAt || 0) - (state.convs[right]?.changedAt || 0));
+				const dropCount = ids.length - maxEntries;
+				for (let i = 0; i < dropCount; i++) {
+					delete state.convs[ids[i]];
+					pruned = true;
+				}
+			}
+			for (const name of Object.keys(state.pendingUploads)) {
+				const rec = state.pendingUploads[name];
+				if (!rec || typeof rec !== 'object' || typeof rec.ts !== 'number' || (now - rec.ts) >= PENDING_TTL_MS) {
+					delete state.pendingUploads[name];
+					pruned = true;
+				}
+			}
+			const pNames = Object.keys(state.pendingUploads);
+			if (pNames.length > MAX_PENDING) {
+				pNames.sort((left, right) => (state.pendingUploads[left]?.ts || 0) - (state.pendingUploads[right]?.ts || 0));
+				const dropP = pNames.length - MAX_PENDING;
+				for (let i = 0; i < dropP; i++) {
+					delete state.pendingUploads[pNames[i]];
+					pruned = true;
+				}
+			}
+			return pruned;
+		};
+
+		const sanitizeFilesMap = (rawFiles) => {
+			const out = {};
+			if (!rawFiles || typeof rawFiles !== 'object' || Array.isArray(rawFiles)) return out;
+			for (const [k, v] of Object.entries(rawFiles)) {
+				const key = String(k || '').trim().slice(0, 200);
+				if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype' || !v || typeof v !== 'object') continue;
+				const tokens = typeof v.tokens === 'number' && Number.isFinite(v.tokens) && v.tokens > 0 ? Math.round(v.tokens) : 0;
+				if (!tokens) continue;
+				out[key] = { tokens, exact: v.exact === true };
+			}
+			return out;
+		};
+
+		const buildSignature = (snapshot, lockedFiles) => {
+			const filesSig = Object.keys(lockedFiles || {}).sort()
+				.map((k) => `${k}:${lockedFiles[k].tokens}:${lockedFiles[k].exact ? 1 : 0}`)
+				.join('|');
+			return JSON.stringify({
+				t: snapshot.totalTokens || 0,
+				w: snapshot.weightedTotalTokens || 0,
+				n: snapshot.turns || 0,
+				tr: snapshot.truncated === true,
+				b: snapshot.breakdown || null,
+				a: snapshot.attachments || null,
+				m: snapshot.models || [],
+				lm: snapshot.latestModel || '',
+				f: filesSig
+			});
+		};
+
+		const load = async (now = Date.now()) => {
+			if (loaded) {
+				if (prune(now)) persist();
+				return;
+			}
+			if (loadPromise) return loadPromise;
+			loadPromise = (async () => {
+				if (!storageKey || typeof GC.storageGet !== 'function') {
+					loaded = true;
+					return;
+				}
+				const raw = (await GC.storageGet(storageKey))?.[storageKey];
+				if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+					if (raw.convs && typeof raw.convs === 'object' && !Array.isArray(raw.convs)) {
+						for (const [id, entry] of Object.entries(raw.convs)) {
+							const cid = String(id || '').trim();
+							if (!cid || cid === '__proto__' || cid === 'constructor' || cid === 'prototype') continue;
+							if (!entry || typeof entry !== 'object' || typeof entry.changedAt !== 'number') continue;
+							if (!entry.snapshot || typeof entry.snapshot !== 'object') continue;
+							if (!hasOwn(state.convs, cid)) {
+								state.convs[cid] = {
+									changedAt: entry.changedAt,
+									signature: typeof entry.signature === 'string' ? entry.signature : '',
+									files: sanitizeFilesMap(entry.files),
+									snapshot: entry.snapshot
+								};
+							}
+						}
+					}
+					if (raw.pendingUploads && typeof raw.pendingUploads === 'object' && !Array.isArray(raw.pendingUploads)) {
+						for (const [name, rec] of Object.entries(raw.pendingUploads)) {
+							const clean = String(name || '').trim();
+							if (!clean || clean === '__proto__' || clean === 'constructor' || clean === 'prototype') continue;
+							const tokens = typeof rec?.tokens === 'number' && Number.isFinite(rec.tokens) && rec.tokens > 0 ? Math.round(rec.tokens) : 0;
+							const ts = typeof rec?.ts === 'number' && Number.isFinite(rec.ts) ? rec.ts : 0;
+							if (!tokens || !ts || hasOwn(state.pendingUploads, clean)) continue;
+							state.pendingUploads[clean] = {
+								tokens,
+								exact: rec.exact === true,
+								kind: rec.kind === 'image' || rec.kind === 'richDoc' ? rec.kind : 'textFile',
+								ts
+							};
+						}
+					}
+				}
+				loaded = true;
+				if (prune(now)) persist();
+			})().finally(() => {
+				loadPromise = null;
+			});
+			return loadPromise;
+		};
+
+		const recordPendingUpload = (filename, { tokens, exact = false, kind = 'textFile', now = Date.now() } = {}) => {
+			const clean = String(filename || '').trim();
+			const count = typeof tokens === 'number' && Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : 0;
+			if (!clean || clean === '__proto__' || clean === 'constructor' || clean === 'prototype' || !count) return;
+			state.pendingUploads[clean] = {
+				tokens: count,
+				exact: exact === true,
+				kind: kind === 'image' || kind === 'richDoc' ? kind : 'textFile',
+				ts: now
+			};
+			prune(now);
+			persist();
+		};
+
+		const removePendingUpload = (filename) => {
+			const clean = String(filename || '').trim();
+			if (!clean || !hasOwn(state.pendingUploads, clean)) return;
+			delete state.pendingUploads[clean];
+			persist();
+		};
+
+		const getPendingUpload = (filename, now = Date.now()) => {
+			const clean = String(filename || '').trim();
+			if (!clean || !hasOwn(state.pendingUploads, clean)) return null;
+			const rec = state.pendingUploads[clean];
+			if ((now - rec.ts) >= PENDING_TTL_MS) {
+				delete state.pendingUploads[clean];
+				return null;
+			}
+			return { tokens: rec.tokens, exact: rec.exact === true, kind: rec.kind };
+		};
+
+		const getValidEntry = (convId, now = Date.now()) => {
+			const cid = String(convId || '').trim();
+			if (!cid || !hasOwn(state.convs, cid)) return null;
+			const entry = state.convs[cid];
+			if ((now - entry.changedAt) >= ttlMs) {
+				delete state.convs[cid];
+				persist();
+				return null;
+			}
+			return entry;
+		};
+
+		const getLockedFiles = (convId, now = Date.now()) => {
+			const entry = getValidEntry(convId, now);
+			return entry ? entry.files : null;
+		};
+
+		const getSnapshot = (convId, now = Date.now()) => {
+			const entry = getValidEntry(convId, now);
+			return entry ? entry.snapshot : null;
+		};
+
+		const saveConversation = (convId, snapshot, lockedFiles = {}, now = Date.now()) => {
+			const cid = String(convId || '').trim();
+			if (!cid || cid === '__proto__' || cid === 'constructor' || cid === 'prototype') return false;
+			if (!snapshot || typeof snapshot !== 'object' || !(snapshot.turns > 0)) return false;
+			const cleanFiles = sanitizeFilesMap(lockedFiles);
+			const cleanSnapshot = {
+				totalTokens: snapshot.totalTokens || 0,
+				weightedTotalTokens: snapshot.weightedTotalTokens || 0,
+				turns: snapshot.turns || 0,
+				truncated: snapshot.truncated === true,
+				breakdown: snapshot.breakdown || null,
+				attachments: snapshot.attachments || null,
+				models: Array.isArray(snapshot.models) ? snapshot.models : [],
+				latestModel: snapshot.latestModel || ''
+			};
+			const sig = buildSignature(cleanSnapshot, cleanFiles);
+			const existing = hasOwn(state.convs, cid) ? state.convs[cid] : null;
+			if (existing && (now - existing.changedAt) < ttlMs && existing.signature === sig) {
+				return false;
+			}
+			state.convs[cid] = {
+				changedAt: now,
+				signature: sig,
+				files: cleanFiles,
+				snapshot: cleanSnapshot
+			};
+			prune(now);
+			persist();
+			return true;
+		};
+
+		return {
+			load,
+			prune,
+			recordPendingUpload,
+			removePendingUpload,
+			getPendingUpload,
+			getLockedFiles,
+			getSnapshot,
+			saveConversation,
+			_readRawState: () => state
+		};
+	};
 
 	GC.hasAttentionRedline = (windowLimit) => (
 		typeof windowLimit === 'number' && Number.isFinite(windowLimit) && windowLimit >= GC.CONTEXT_REDLINE_MIN_WINDOW
@@ -123,6 +420,26 @@
 	GC.DIAG_KEY = 'gc:diag';
 
 	const GEMINI_RELEASE_NOTES = Object.freeze([
+		Object.freeze({
+			version: '1.4.4',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Agent Mode Support, Folder Delete Guard & Per-Chat Context Memory',
+				items: Object.freeze([
+					'Added full Gemini Agent mode (/agent) support: usage dock, Prompt Library, sidebar Folders, live context counting, right-edge Chat Timeline, Wide/Max reading width, Swap Enter, and Smart Paste.',
+					'Added a confirmation modal before deleting local sidebar folders so archived links are never lost to a misclick.',
+					'Calibrated attachment token estimates using real local file measurements and per-conversation memory with automatic 15-day cleanup for inactive chats.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u9002\u914d Agent \u6a21\u5f0f\u3001\u6587\u4ef6\u5939\u5220\u9664\u786e\u8ba4\u4e0e\u5bf9\u8bdd\u7ea7\u4e0a\u4e0b\u6587\u8bb0\u5fc6',
+				items: Object.freeze([
+					'\u5168\u9762\u9002\u914d Gemini Agent \u6a21\u5f0f\uff08/agent\uff09\uff0c\u652f\u6301\u5e95\u90e8\u989d\u5ea6\u6761\u3001\u63d0\u793a\u8bcd\u5e93\u3001\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u3001\u5b9e\u65f6\u4e0a\u4e0b\u6587\u8ba1\u6570\u3001\u53f3\u4fa7\u65f6\u95f4\u7ebf\u3001\u5bbd\u5c4f/\u94fa\u6ee1\u6a21\u5f0f\u3001\u56de\u8f66\u53cd\u8f6c\u4e0e\u8d85\u957f\u7c98\u8d34\u3002',
+					'\u5220\u9664\u4fa7\u8fb9\u680f\u672c\u5730\u6587\u4ef6\u5939\u524d\u65b0\u589e\u5c45\u4e2d\u786e\u8ba4\u5f39\u7a97\uff0c\u6e05\u6670\u63d0\u793a\u5f52\u6863\u6761\u6570\u4e14\u4e0d\u5f71\u54cd\u539f\u59cb\u5bf9\u8bdd\uff0c\u5f7b\u5e95\u907f\u514d\u8bef\u5220\u3002',
+					'\u91cd\u6784\u9644\u4ef6\u8bcd\u5143\u9884\u4f30\u5e76\u65b0\u589e\u5bf9\u8bdd\u7ea7\u4e0a\u4e0b\u6587\u8bb0\u5fc6\uff1a\u672c\u673a\u4e0a\u4f20\u6587\u4ef6\u6309\u771f\u5b9e\u5185\u5bb9\u6216\u4f53\u79ef\u6d4b\u7b97\uff0c\u672a\u6d4b\u7b97\u65e7\u9644\u4ef6\u5728\u5408\u7406\u533a\u95f4\u5185\u9501\u5b9a\uff0c\u4e14 15 \u5929\u65e0\u53d8\u5316\u7684\u5bf9\u8bdd\u8bb0\u5f55\u81ea\u52a8\u6e05\u7406\u3002'
+				])
+			})
+		}),
 		Object.freeze({
 			version: '1.4.3',
 			date: '2026-12',

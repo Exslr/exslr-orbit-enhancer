@@ -56,10 +56,18 @@
 
 	function readDomPromptText(el) {
 		if (!el) return '';
+		if (typeof el.querySelector === 'function') {
+			const vegaBubble = el.querySelector('[data-testid="user-prompt-bubble"]');
+			if (vegaBubble) return String(vegaBubble.textContent || '').replace(/\s+/g, ' ').trim();
+		}
 		const userSel = GC.DOM?.USER_TURN;
 		if (userSel && typeof el.querySelector === 'function') {
 			const userEl = el.querySelector(userSel);
-			if (userEl) return String(userEl.textContent || '').replace(/\s+/g, ' ').trim();
+			if (userEl) {
+				const innerBubble = typeof userEl.querySelector === 'function' ? userEl.querySelector('[data-testid="user-prompt-bubble"]') : null;
+				if (innerBubble) return String(innerBubble.textContent || '').replace(/\s+/g, ' ').trim();
+				return String(userEl.textContent || '').replace(/\s+/g, ' ').trim();
+			}
 		}
 		return String(el.textContent || '').replace(/\s+/g, ' ').trim();
 	}
@@ -289,6 +297,7 @@
 	class ChatOutline {
 		constructor() {
 			this.enabled = true;
+			this.suppressed = false;
 			this.turns = [];
 			this.entries = [];
 			this.totalTurns = 0;
@@ -543,6 +552,22 @@
 			this._syncScrollBottom();
 		}
 
+		setSuppressed(suppressed) {
+			const next = suppressed === true;
+			if (this.suppressed === next) return;
+			this.suppressed = next;
+			if (next) {
+				this._cancelUpwardLoad();
+				this._hideCard();
+				this.rail?.classList.add('gc-hidden');
+				this.scrollBottomBtn?.classList.remove('gc-scrollBottom--visible');
+				this.scrollBottomBtn?.classList.add('gc-hidden');
+				return;
+			}
+			this._syncVisibility();
+			this._syncScrollBottom();
+		}
+
 		setTurns(turns) {
 			const list = Array.isArray(turns) ? turns.filter((t) => t && typeof t === 'object') : [];
 			const prevFirstId = this.turns[0]?.id || '';
@@ -787,6 +812,11 @@
 
 		_syncVisibility({ checkChatInput = false } = {}) {
 			if (!this.rail) return false;
+			if (this.suppressed) {
+				this.rail.classList.add('gc-hidden');
+				this._hideCard();
+				return false;
+			}
 			const missingChat = checkChatInput && Boolean(GC.DOM?.CHAT_INPUT) && !document.querySelector(GC.DOM.CHAT_INPUT);
 			const show = this.enabled && this.entries.length >= 2 && !this._isNarrow() && !missingChat;
 			this.rail.classList.toggle('gc-hidden', !show);
@@ -1250,8 +1280,15 @@
 
 		_syncScrollBottom() {
 			if (!this.scrollBottomBtn) return;
+			if (this.suppressed) {
+				this.scrollBottomBtn.classList.add('gc-hidden');
+				this.scrollBottomBtn.classList.remove('gc-scrollBottom--visible');
+				return;
+			}
 			const composer = (GC.DOM?.INPUT_AREA && document.querySelector(GC.DOM.INPUT_AREA))
-				|| (GC.DOM?.INPUT_CONTAINER && document.querySelector(GC.DOM.INPUT_CONTAINER));
+				|| (GC.DOM?.INPUT_CONTAINER && document.querySelector(GC.DOM.INPUT_CONTAINER))
+				|| document.querySelector('[data-testid="vega-composer"]')
+				|| (GC.DOM?.CHAT_INPUT && document.querySelector(GC.DOM.CHAT_INPUT)?.closest?.('form'));
 			if (!composer) {
 				this.scrollBottomBtn.classList.add('gc-hidden');
 				this.scrollBottomBtn.classList.remove('gc-scrollBottom--visible');

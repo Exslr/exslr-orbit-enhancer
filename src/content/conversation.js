@@ -82,6 +82,38 @@
 
 	const MAX_PASTED_TOKEN_RECORDS = 100;
 	const pastedFileTokens = new Map();
+	const contextStore = typeof GC.createConvContextStore === 'function' ? GC.createConvContextStore() : null;
+
+	function classifyFileKind(f) {
+		if (isImageFile(f)) return 'image';
+		if (isRichDocFile(f)) return 'richDoc';
+		return 'textFile';
+	}
+
+	function baselineEstimateForKind(kind) {
+		if (kind === 'image') return GC.IMAGE_TOKEN_ESTIMATE || 300;
+		if (kind === 'richDoc') return GC.RICH_DOC_TOKEN_ESTIMATE || 3000;
+		return GC.TEXT_FILE_TOKEN_ESTIMATE || 1500;
+	}
+
+	function recordUploadedFile(filename, info) {
+		contextStore?.recordPendingUpload?.(filename, info);
+		turnTokenCache.clear();
+	}
+
+	function removeUploadedFile(filename) {
+		contextStore?.removePendingUpload?.(filename);
+		turnTokenCache.clear();
+	}
+
+	async function loadContextStore(now) {
+		await contextStore?.load?.(now);
+		turnTokenCache.clear();
+	}
+
+	function getCachedConversation(convId, now) {
+		return contextStore?.getSnapshot?.(convId, now) || null;
+	}
 
 	function persistPastedFileTokens() {
 		const storage = GC.getStorage?.();
@@ -183,23 +215,21 @@
 		return `${len}:${s.slice(0, 32)}|${s.slice(mid - 16, mid + 16)}|${s.slice(-32)}`;
 	}
 
-	function turnCacheKey(id, prompt, reply, thinking, docs, files) {
+	function turnCacheKey(id, prompt, reply, thinking, docs) {
 		const docsFp = docs.length ? `${docs.length}:${docs.map((d) => textFingerprint(typeof d?.text === 'string' ? d.text : '')).join(',')}` : '0';
-		const filesFp = files.length ? `${files.length}:${files.map((f) => `${f?.name || ''}/${f?.mime || ''}`).join(',')}` : '0';
-		return `${id}\0${textFingerprint(prompt)}\0${textFingerprint(reply)}\0${textFingerprint(thinking)}\0${docsFp}\0${filesFp}`;
+		return `${id}\0${textFingerprint(prompt)}\0${textFingerprint(reply)}\0${textFingerprint(thinking)}\0${docsFp}`;
 	}
 
-	function measureTurn(t) {
+	function measureTurnText(t) {
 		const id = typeof t.id === 'string' && t.id ? t.id : '';
 		const prompt = typeof t.prompt === 'string' ? t.prompt : '';
 		const reply = typeof t.reply === 'string' ? t.reply : '';
 		const thinking = typeof t.thinking === 'string' ? t.thinking : '';
 		const docs = Array.isArray(t.docs) ? t.docs : [];
-		const files = Array.isArray(t.files) ? t.files : [];
 
 		let key = '';
 		if (id) {
-			key = turnCacheKey(id, prompt, reply, thinking, docs, files);
+			key = turnCacheKey(id, prompt, reply, thinking, docs);
 			const cached = turnTokenCache.get(key);
 			if (cached) {
 				turnTokenCache.delete(key);
@@ -214,39 +244,11 @@
 		for (const d of docs) docsTokens += countTokens(typeof d?.text === 'string' ? d.text : '');
 		const thinkingTokens = countTokens(thinking);
 
-		let imageCount = 0;
-		let richDocCount = 0;
-		let textFileCount = 0;
-		let pastedExactCount = 0;
-		let pastedExactTokens = 0;
-		for (const f of files) {
-			if (isImageFile(f)) {
-				imageCount++;
-				continue;
-			}
-			const exact = getPastedFileTokens(f?.name);
-			if (exact > 0) {
-				pastedExactCount++;
-				pastedExactTokens += exact;
-			} else if (isRichDocFile(f)) {
-				richDocCount++;
-			} else {
-				textFileCount++;
-			}
-		}
-		const otherFileCount = richDocCount + textFileCount + pastedExactCount;
-
 		const measured = {
 			promptTokens,
 			replyTokens,
 			docsTokens,
-			thinkingTokens,
-			imageCount,
-			richDocCount,
-			textFileCount,
-			pastedExactCount,
-			pastedExactTokens,
-			otherFileCount
+			thinkingTokens
 		};
 		if (key && globalThis.GPTTokenizer_o200k_base?.countTokens) {
 			if (turnTokenCache.size >= MAX_TURN_CACHE) {
@@ -262,11 +264,18 @@
 	 * - `totalTokens` is the exact local o200k_base count of visible text (prompts,
 	 *   replies, and Canvas/Deep Research documents).
 	 * - `weightedTotalTokens` adds estimated overhead for images, PDFs/rich docs,
-	 *   plain-text files (or exact recorded counts for Orbit smart-pasted .txt files),
-	 *   system/turn framing, and hidden reasoning when thinking summaries are present.
+	 *   plain-text files (using exact/size-derived local records or per-chat locked
+	 *   estimates), system/turn framing, and hidden reasoning.
 	 */
-	function computeMetrics(turns) {
+	function computeMetrics(turns, options = {}) {
 		const list = Array.isArray(turns) ? turns : [];
+		const opts = options && typeof options === 'object' ? options : {};
+		const convId = typeof opts.conversationId === 'string' ? opts.conversationId.trim() : '';
+		const now = typeof opts.now === 'number' && Number.isFinite(opts.now) ? opts.now : Date.now();
+		const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+		const prevLocked = convId && contextStore ? (contextStore.getLockedFiles(convId, now) || {}) : null;
+		const nextLocked = convId ? {} : null;
+
 		let promptTokens = 0;
 		let replyTokens = 0;
 		let docsTokens = 0;
@@ -275,6 +284,9 @@
 		let richDocCount = 0;
 		let textFileCount = 0;
 		let pastedExactCount = 0;
+		let imageEstimatedTokens = 0;
+		let richDocEstimatedTokens = 0;
+		let textFileEstimatedTokens = 0;
 		let pastedFileExactTokens = 0;
 		let otherFileCount = 0;
 		let reasoningEstimatedTokens = 0;
@@ -284,19 +296,60 @@
 		const thinkingMul = typeof GC.THINKING_OVERHEAD_MULTIPLIER === 'number' ? GC.THINKING_OVERHEAD_MULTIPLIER : 2.5;
 		const thinkingCap = typeof GC.THINKING_OVERHEAD_TURN_CAP === 'number' ? GC.THINKING_OVERHEAD_TURN_CAP : 16000;
 
-		for (const t of list) {
+		for (let ti = 0; ti < list.length; ti++) {
+			const t = list[ti];
 			if (!t || typeof t !== 'object') continue;
-			const m = measureTurn(t);
+			const m = measureTurnText(t);
 			promptTokens += m.promptTokens;
 			replyTokens += m.replyTokens;
 			docsTokens += m.docsTokens;
 			thinkingTokens += m.thinkingTokens;
-			imageCount += m.imageCount;
-			richDocCount += m.richDocCount;
-			textFileCount += m.textFileCount;
-			pastedExactCount += m.pastedExactCount;
-			pastedFileExactTokens += m.pastedExactTokens;
-			otherFileCount += m.otherFileCount;
+
+			const files = Array.isArray(t.files) ? t.files : [];
+			const turnSlotPrefix = (typeof t.id === 'string' && t.id) ? t.id : `i${ti}`;
+			for (let fi = 0; fi < files.length; fi++) {
+				const f = files[fi];
+				const kind = classifyFileKind(f);
+				const fname = typeof f?.name === 'string' && f.name.trim() ? f.name.trim() : 'file';
+				const slotKey = `${turnSlotPrefix}::${fi}::${fname}`;
+
+				let resolved = prevLocked && Object.prototype.hasOwnProperty.call(prevLocked, slotKey) ? prevLocked[slotKey] : null;
+				if (!resolved) {
+					const pastedExact = kind !== 'image' ? getPastedFileTokens(fname) : 0;
+					if (pastedExact > 0) {
+						resolved = { tokens: pastedExact, exact: true };
+					} else {
+						const pending = contextStore?.getPendingUpload?.(fname, now) || null;
+						if (pending && pending.tokens > 0) {
+							resolved = { tokens: pending.tokens, exact: pending.exact === true };
+						} else if (convId && typeof GC.rollAttachmentEstimate === 'function') {
+							resolved = { tokens: GC.rollAttachmentEstimate(kind, rng), exact: false };
+						} else {
+							resolved = { tokens: baselineEstimateForKind(kind), exact: false };
+						}
+					}
+				}
+				if (nextLocked) {
+					nextLocked[slotKey] = { tokens: resolved.tokens, exact: resolved.exact === true };
+				}
+
+				if (kind === 'image') {
+					imageCount++;
+					imageEstimatedTokens += resolved.tokens;
+				} else if (resolved.exact) {
+					pastedExactCount++;
+					pastedFileExactTokens += resolved.tokens;
+					otherFileCount++;
+				} else if (kind === 'richDoc') {
+					richDocCount++;
+					richDocEstimatedTokens += resolved.tokens;
+					otherFileCount++;
+				} else {
+					textFileCount++;
+					textFileEstimatedTokens += resolved.tokens;
+					otherFileCount++;
+				}
+			}
 
 			if (m.thinkingTokens > 0) {
 				reasoningEstimatedTokens += Math.min(Math.round(m.thinkingTokens * thinkingMul), thinkingCap);
@@ -312,9 +365,6 @@
 		}
 
 		const totalTokens = promptTokens + replyTokens + docsTokens;
-		const imageEstimatedTokens = imageCount * (GC.IMAGE_TOKEN_ESTIMATE || 1000);
-		const richDocEstimatedTokens = richDocCount * (GC.RICH_DOC_TOKEN_ESTIMATE || 12000);
-		const textFileEstimatedTokens = textFileCount * (GC.TEXT_FILE_TOKEN_ESTIMATE || 4000);
 		const systemOverheadTokens = list.length > 0
 			? (GC.SYSTEM_BASE_TOKEN_ESTIMATE || 2000) + list.length * (GC.TURN_OVERHEAD_TOKEN_ESTIMATE || 120)
 			: 0;
@@ -325,7 +375,7 @@
 		const weightedTotalTokens = list.length > 0 ? totalTokens + hiddenOverheadTokens : 0;
 		const models = Array.from(modelCounts, ([name, count]) => ({ name, turns: count })).reverse();
 
-		return {
+		const result = {
 			totalTokens,
 			weightedTotalTokens,
 			turns: list.length,
@@ -354,6 +404,12 @@
 			models,
 			latestModel
 		};
+
+		if (opts.persist === true && convId && list.length > 0 && contextStore) {
+			contextStore.saveConversation(convId, { ...result, truncated: opts.truncated === true }, nextLocked, now);
+		}
+
+		return result;
 	}
 
 	/**
@@ -403,8 +459,86 @@
 		return out;
 	}
 
+	/**
+	 * Read visible turns directly from Gemini `/agent` (Vega) DOM transcript
+	 * (`[data-testid="vega-turn-list"]`). Pairs `[data-testid="user-query"]` with
+	 * following `[data-testid="vega-assistant-turn-stack"]` reply bubbles.
+	 */
+	function parseAgentDomTurns(root = document) {
+		const list = root?.querySelector?.('[data-testid="vega-turn-list"]');
+		if (!list || typeof list.querySelectorAll !== 'function') return [];
+		const nodes = Array.from(list.querySelectorAll('[data-testid="user-query"], [data-testid="vega-assistant-turn-stack"]'));
+		if (nodes.length === 0) return [];
+
+		const readUserText = (el) => {
+			const bubbles = typeof el.querySelectorAll === 'function'
+				? Array.from(el.querySelectorAll('[data-testid="user-prompt-bubble"]'))
+				: [];
+			if (bubbles.length > 0) {
+				return bubbles.map((b) => String(b.textContent || '').trim()).filter(Boolean).join('\n');
+			}
+			return String(el.textContent || '').replace(/(?:reply|more_horiz)+$/gi, '').trim();
+		};
+
+		const readAssistantText = (el) => {
+			const bubbles = typeof el.querySelectorAll === 'function'
+				? Array.from(el.querySelectorAll('[data-testid="vega-response-bubble"]'))
+				: [];
+			if (bubbles.length > 0) {
+				return bubbles.map((b) => String(b.textContent || '').trim()).filter(Boolean).join('\n\n');
+			}
+			return String(el.textContent || '').replace(/(?:reply|more_horiz)+/gi, ' ').replace(/\s+/g, ' ').trim();
+		};
+
+		const turns = [];
+		let pending = null;
+		for (const node of nodes) {
+			const tid = node.getAttribute?.('data-testid') || '';
+			if (tid === 'user-query') {
+				if (pending) turns.push(pending);
+				const prompt = readUserText(node);
+				if (!prompt) {
+					pending = null;
+					continue;
+				}
+				pending = {
+					id: `agent_${turns.length}`,
+					prompt,
+					files: [],
+					reply: '',
+					docs: [],
+					thinking: '',
+					model: 'Agent',
+					createdAt: null
+				};
+			} else if (tid === 'vega-assistant-turn-stack') {
+				const reply = readAssistantText(node);
+				if (!reply) continue;
+				if (pending) {
+					pending.reply = pending.reply ? `${pending.reply}\n\n${reply}` : reply;
+					turns.push(pending);
+					pending = null;
+				} else {
+					turns.push({
+						id: `agent_${turns.length}`,
+						prompt: '',
+						files: [],
+						reply,
+						docs: [],
+						thinking: '',
+						model: 'Agent',
+						createdAt: null
+					});
+				}
+			}
+		}
+		if (pending) turns.push(pending);
+		return turns;
+	}
+
 	GC.conversation = {
 		parseConversation,
+		parseAgentDomTurns,
 		computeMetrics,
 		cleanReply,
 		countDraftTokens,
@@ -412,6 +546,11 @@
 		recordPastedFileTokens,
 		removePastedFileTokens,
 		getPastedFileTokens,
-		loadPastedFileTokens
+		loadPastedFileTokens,
+		recordUploadedFile,
+		removeUploadedFile,
+		loadContextStore,
+		getCachedConversation,
+		_contextStore: contextStore
 	};
 })();

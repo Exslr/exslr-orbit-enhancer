@@ -547,6 +547,7 @@
 			this.headerTier = 'none';
 			this.chipTier = 'none';
 			this.usageTier = 'none';
+			this.suppressContextUi = false;
 			this.unseen = { chip: 0, usage: 0 };
 			this.floatRetryAt = { chip: 0, usage: 0 };
 		}
@@ -1092,8 +1093,9 @@
 			planSec.appendChild(strip);
 			nodes.push(planSec);
 
-			// Task mode transparency note (only when Gemini Task mode is active).
-			if (isTaskMode) {
+			// Task / Agent mode transparency note when background agent steps cannot be measured.
+			const isAgentRoute = document.documentElement?.dataset?.gcRoute === 'agent';
+			if (isTaskMode || isAgentRoute) {
 				nodes.push(Object.assign(document.createElement('div'), {
 					className: 'gc-popover__taskNote',
 					textContent: tr('taskContextNote', 'Task mode note: Many background agent steps and tool outputs cannot be counted from the page, and Gemini may compact context automatically, so this context window count is only a rough reference.')
@@ -1293,13 +1295,29 @@
 		 * under the card, right under whatever ancestor of the text box looks like a
 		 * card. Only the first is inside.
 		 */
+		setContextUiSuppressed(suppressed) {
+			const next = suppressed === true;
+			if (this.suppressContextUi === next) return;
+			this.suppressContextUi = next;
+			if (next) {
+				this._closeFloaters();
+				if (this.chipBox?.classList?.contains('gc-floating')) {
+					this.chipBox.classList.remove('gc-floating');
+					this.chipBox.remove();
+					this.chipTier = 'none';
+				}
+			}
+			this._renderHeader();
+		}
+
 		attachUsageLine() {
 			const input = document.querySelector(GC.DOM.CHAT_INPUT);
 			if (!input) return;
 			const area = GC.DOM.INPUT_AREA ? input.closest(GC.DOM.INPUT_AREA) : null;
 			const body = GC.DOM.INPUT_AREA_BODY ? input.closest(GC.DOM.INPUT_AREA_BODY) : null;
 			const container = GC.DOM.INPUT_CONTAINER ? area?.closest(GC.DOM.INPUT_CONTAINER) : null;
-			const card = area || findComposerCard(input);
+			const form = !area && typeof input.closest === 'function' ? input.closest('form') : null;
+			const card = area || findComposerCard(input) || form;
 			this.usageCard = card;
 			this.usageLine.classList.remove('gc-floating');
 			this.usageLine.classList.toggle('gc-usageRow--inCard', !!body);
@@ -1309,9 +1327,9 @@
 				this._alignToCard();
 				return;
 			}
-			const anchor = container || card;
+			const anchor = container || form || card;
 			if (!anchor?.parentElement) return;
-			this.usageTier = container ? 'container' : area ? 'input-area' : 'shape';
+			this.usageTier = container ? 'container' : area ? 'input-area' : form ? 'form' : 'shape';
 			if (anchor.nextElementSibling !== this.usageLine) anchor.after(this.usageLine);
 			this._alignToCard();
 		}
@@ -1483,9 +1501,9 @@
 				if (show && !has) host.prepend(el);
 				else if (!show && has) el.remove();
 			};
-			const showChip = (this._activeChatTokens() > 0 || this.draftTokens > 0) && this.settings.tokenCounter;
+			const showChip = !this.suppressContextUi && (this._activeChatTokens() > 0 || this.draftTokens > 0) && this.settings.tokenCounter;
 			sync(this.chipBox, this.chip, showChip);
-			sync(this.headerContainer, this.exportBtn, (this.turnCount > 0 || this.totalTokens > 0) && this.settings.exportButton);
+			sync(this.headerContainer, this.exportBtn, !this.suppressContextUi && (this.turnCount > 0 || this.totalTokens > 0) && this.settings.exportButton);
 			if (!showChip && this.contextPopover && !this.contextPopover.classList.contains('gc-hidden')) {
 				this.contextPopover.classList.add('gc-hidden');
 				this.chip?.setAttribute('aria-expanded', 'false');
@@ -1572,7 +1590,7 @@
 		 */
 		_ensureShown() {
 			if (GC.PLATFORM?.chipMode !== 'fixed-header') {
-				const chipWanted = Boolean(this.chipBox.contains(this.chip) || this.headerContainer.children.length > 0);
+				const chipWanted = !this.suppressContextUi && Boolean(this.chipBox.contains(this.chip) || this.headerContainer.children.length > 0);
 				this._keepSeen('chip', this.chipBox, chipWanted);
 			}
 			this._keepSeen('usage', this.usageLine, !this.usageLine.classList.contains('gc-hidden'));

@@ -163,10 +163,29 @@
 		}
 
 		const existing = String(editor.textContent || '');
-		if (stripLeadingSlash && existing.trim() === '/') {
-			editor.textContent = resolved.text;
-			setContentEditableSelection(editor, resolved.selStart, resolved.selEnd);
-			editor.dispatchEvent?.(makeInputEvent());
+		if (stripLeadingSlash && existing.trim().startsWith('/')) {
+			let replacedViaExec = false;
+			if (typeof document.execCommand === 'function') {
+				try {
+					if (typeof document.createRange === 'function' && typeof window.getSelection === 'function') {
+						const range = document.createRange();
+						range.selectNodeContents(editor);
+						const sel = window.getSelection();
+						sel.removeAllRanges();
+						sel.addRange(range);
+					}
+					replacedViaExec = Boolean(document.execCommand('insertText', false, resolved.text));
+				} catch {
+					replacedViaExec = false;
+				}
+			}
+			if (!replacedViaExec) {
+				editor.textContent = resolved.text;
+				setContentEditableSelection(editor, resolved.selStart, resolved.selEnd);
+				editor.dispatchEvent?.(makeInputEvent());
+			} else if (resolved.selStart < resolved.text.length || resolved.selEnd < resolved.text.length) {
+				setContentEditableSelection(editor, resolved.selStart, resolved.selEnd);
+			}
 			return { ...resolved, start: resolved.selStart, end: resolved.selEnd };
 		}
 
@@ -546,6 +565,7 @@
 			if (!this.panel) return;
 			const anchor = (GC.DOM?.INPUT_AREA && document.querySelector?.(GC.DOM.INPUT_AREA))
 				|| (GC.DOM?.INPUT_CONTAINER && document.querySelector?.(GC.DOM.INPUT_CONTAINER))
+				|| findComposerEditor()?.closest?.('form')
 				|| this.pillBtn;
 			if (!anchor || typeof anchor.getBoundingClientRect !== 'function') return;
 			const a = anchor.getBoundingClientRect();
