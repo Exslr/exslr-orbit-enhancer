@@ -1752,41 +1752,20 @@
 	let lastAgentTurns = [];
 	let lastAgentSig = '';
 
-	async function refreshAgentConversation({ force = false } = {}) {
-		if (!GC.isAgentPath?.(window.location?.pathname)) return null;
-		const agentConvId = `agent:${account()}`;
-		await GC.conversation?.loadContextStore?.();
+	function refreshAgentConversation({ force = false } = {}) {
 		if (!GC.isAgentPath?.(window.location?.pathname)) return null;
 		const turns = GC.conversation?.parseAgentDomTurns ? GC.conversation.parseAgentDomTurns(document) : [];
 		let sigLen = 0;
 		for (const turn of turns) {
 			sigLen += (turn.prompt?.length || 0) + (turn.reply?.length || 0);
 		}
-		const sig = `${agentConvId}:${turns.length}:${sigLen}`;
-		if (!force && sig === lastAgentSig && (turns.length > 0 || countSeen)) return turns;
+		const sig = `${turns.length}:${sigLen}`;
+		if (!force && sig === lastAgentSig) return turns;
 		lastAgentSig = sig;
 		lastAgentTurns = turns;
-		if (turns.length > 0) {
-			const metrics = GC.conversation.computeMetrics(turns, {
-				conversationId: agentConvId,
-				persist: true,
-				truncated: false
-			});
-			if (metrics.totalTokens > 0) countSeen = true;
-			lastTurnCount = turns.length;
-			ui.setConversationMetrics({ ...metrics, truncated: false });
-			outline?.setTurns(turns.filter((turn) => Boolean(turn.prompt)));
-			return turns;
-		}
-		const cached = GC.conversation?.getCachedConversation?.(agentConvId) || null;
-		if (cached) {
-			if (cached.totalTokens > 0) countSeen = true;
-			lastTurnCount = cached.turns || 0;
-			ui.setConversationMetrics(cached);
-		} else {
-			ui.setConversationMetrics();
-		}
-		outline?.setTurns([]);
+		lastTurnCount = turns.length;
+		ui.setConversationMetrics({ turns: turns.length });
+		outline?.setTurns(turns.filter((turn) => Boolean(turn.prompt)));
 		return turns;
 	}
 
@@ -1874,6 +1853,11 @@
 	}
 
 	function syncDraftTokens(force = false) {
+		if (GC.isAgentPath?.(window.location?.pathname)) {
+			lastDraftText = '';
+			applyDraftTokens(0);
+			return;
+		}
 		const raw = readDraftRaw();
 		if (!force && raw === lastDraftText) return;
 		lastDraftText = raw;
@@ -1901,6 +1885,7 @@
 
 	function watchDraft() {
 		const onEdit = (e) => {
+			if (GC.isAgentPath?.(window.location?.pathname)) return;
 			const target = e?.target;
 			const el = target?.closest ? target : target?.parentElement;
 			if (!GC.DOM.CHAT_INPUT || !el?.closest?.(GC.DOM.CHAT_INPUT)) return;
@@ -2064,7 +2049,7 @@
 				delete root.dataset.gcRoute;
 			}
 		}
-		ui.setContextUiSuppressed?.(false);
+		ui.setContextUiSuppressed?.(isAgent);
 		outline?.setSuppressed?.(false);
 		return isAgent;
 	}
@@ -2271,8 +2256,6 @@
 				lastTurnCount = cached.turns || 0;
 				ui.setConversationMetrics(cached);
 			}
-		} else if (GC.isAgentPath?.(window.location?.pathname)) {
-			refreshAgentConversation();
 		}
 	}).catch(() => {});
 	watchReplies();

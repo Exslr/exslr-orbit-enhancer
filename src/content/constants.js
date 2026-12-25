@@ -421,6 +421,24 @@
 
 	const GEMINI_RELEASE_NOTES = Object.freeze([
 		Object.freeze({
+			version: '1.4.5',
+			date: '2026-12',
+			en: Object.freeze({
+				title: 'Cleaner Agent Mode Workspace',
+				items: Object.freeze([
+					'Removed the top-left Context Window pill and background token caching on Gemini Agent (/agent) pages so inaccurate visible-text counts never clutter Agent sessions.',
+					'Kept local Markdown / TXT conversation export, right-edge Chat Timeline, Wide/Max reading width, Prompt Library, usage bars, and sidebar Folders fully available in Agent mode.'
+				])
+			}),
+			zh: Object.freeze({
+				title: '\u7cbe\u7b80 Agent \u6a21\u5f0f\u5de5\u4f5c\u533a',
+				items: Object.freeze([
+					'\u5728 Gemini Agent\uff08/agent\uff09\u9875\u9762\u79fb\u9664\u5de6\u4e0a\u89d2\u4e0a\u4e0b\u6587\u7a97\u53e3\u80f6\u56ca\u4e0e\u540e\u53f0\u8bcd\u5143\u7f13\u5b58\uff0c\u907f\u514d\u56e0\u5927\u91cf\u540e\u53f0\u5de5\u5177\u8c03\u7528\u5bfc\u81f4\u53ef\u89c1\u6587\u672c\u4f30\u7b97\u504f\u79bb\u5b9e\u9645\u3002',
+					'\u5b8c\u6574\u4fdd\u7559 Agent \u6a21\u5f0f\u4e0b\u7684\u672c\u5730 Markdown / \u7eaf\u6587\u672c\u5bfc\u51fa\u3001\u53f3\u4fa7\u65f6\u95f4\u7ebf\u3001\u5bbd\u5c4f/\u94fa\u6ee1\u9605\u8bfb\u3001\u63d0\u793a\u8bcd\u5e93\u3001\u989d\u5ea6\u5e95\u680f\u4e0e\u4fa7\u8fb9\u680f\u6587\u4ef6\u5939\u3002'
+				])
+			})
+		}),
+		Object.freeze({
 			version: '1.4.4',
 			date: '2026-12',
 			en: Object.freeze({

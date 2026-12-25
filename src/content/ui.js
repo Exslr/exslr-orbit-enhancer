@@ -1093,9 +1093,8 @@
 			planSec.appendChild(strip);
 			nodes.push(planSec);
 
-			// Task / Agent mode transparency note when background agent steps cannot be measured.
-			const isAgentRoute = document.documentElement?.dataset?.gcRoute === 'agent';
-			if (isTaskMode || isAgentRoute) {
+			// Task mode transparency note when background agent steps cannot be measured.
+			if (isTaskMode) {
 				nodes.push(Object.assign(document.createElement('div'), {
 					className: 'gc-popover__taskNote',
 					textContent: tr('taskContextNote', 'Task mode note: Many background agent steps and tool outputs cannot be counted from the page, and Gemini may compact context automatically, so this context window count is only a rough reference.')
@@ -1300,8 +1299,10 @@
 			if (this.suppressContextUi === next) return;
 			this.suppressContextUi = next;
 			if (next) {
-				this._closeFloaters();
-				if (this.chipBox?.classList?.contains('gc-floating')) {
+				this.contextPopover?.classList.add('gc-hidden');
+				this.chip?.setAttribute('aria-expanded', 'false');
+				const hasExportInChipBox = this.headerContainer?.parentElement === this.chipBox && this.headerContainer.children.length > 0;
+				if (this.chipBox?.classList?.contains('gc-floating') && !hasExportInChipBox) {
 					this.chipBox.classList.remove('gc-floating');
 					this.chipBox.remove();
 					this.chipTier = 'none';
@@ -1503,7 +1504,7 @@
 			};
 			const showChip = !this.suppressContextUi && (this._activeChatTokens() > 0 || this.draftTokens > 0) && this.settings.tokenCounter;
 			sync(this.chipBox, this.chip, showChip);
-			sync(this.headerContainer, this.exportBtn, !this.suppressContextUi && (this.turnCount > 0 || this.totalTokens > 0) && this.settings.exportButton);
+			sync(this.headerContainer, this.exportBtn, (this.turnCount > 0 || this.totalTokens > 0) && this.settings.exportButton);
 			if (!showChip && this.contextPopover && !this.contextPopover.classList.contains('gc-hidden')) {
 				this.contextPopover.classList.add('gc-hidden');
 				this.chip?.setAttribute('aria-expanded', 'false');
@@ -1590,7 +1591,7 @@
 		 */
 		_ensureShown() {
 			if (GC.PLATFORM?.chipMode !== 'fixed-header') {
-				const chipWanted = !this.suppressContextUi && Boolean(this.chipBox.contains(this.chip) || this.headerContainer.children.length > 0);
+				const chipWanted = Boolean((!this.suppressContextUi && this.chipBox.contains(this.chip)) || (this.headerContainer.parentElement === this.chipBox && this.headerContainer.children.length > 0));
 				this._keepSeen('chip', this.chipBox, chipWanted);
 			}
 			this._keepSeen('usage', this.usageLine, !this.usageLine.classList.contains('gc-hidden'));

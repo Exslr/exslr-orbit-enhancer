@@ -30,7 +30,7 @@
 
 <p>
   <a href="https://orbit.exslr.com/gemini">
-    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.4.4-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
+    <img src="https://img.shields.io/badge/Orbit_for_Gemini-v1.4.5-0ea5e9?style=for-the-badge" alt="Exslr Orbit for Gemini" />
   </a>
   &nbsp;
   <a href="https://chromewebstore.google.com/detail/jfpimokgjcihbgegenmpdpnpnciplmnb">
@@ -88,12 +88,12 @@
 | Module | What Both Extensions Provide |
 | :--- | :--- |
 | **Orbital Cockpit Popup** | 3-tab control center (`Cockpit` · `Enhance` · `Settings`) with real-time quota gauges, reset countdowns, account switcher, default model picker, and Reading Width selector. |
-| **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, calibrated local file-size & text-file measurement, per-conversation context memory (auto-pruned after 15 days of inactivity), live Gemini `/agent` transcript counting, and unsent draft count. **60% optimal attention redline** triggers selectively on ultra-long windows (`>= 512K`, i.e. Gemini `1M` and Grok `2M`), while `32K–256K` tiers show clean `75% / 90%` capacity alerts. |
+| **Live Token & Context Meter** | Local `o200k_base` counting with **Weighted** & **Exact** modes, calibrated local file-size & text-file measurement, per-conversation context memory (auto-pruned after 15 days of inactivity), and unsent draft count. **60% optimal attention redline** triggers selectively on ultra-long windows (`>= 512K`, i.e. Gemini `1M` and Grok `2M`), while `32K–256K` tiers show clean `75% / 90%` capacity alerts. |
 | **Sidebar Local Folders** | Native-aligned local folders inside the left sidebar (`Notebooks ↔ All` on Gemini with drag/drop & `⋮` Batch Archive; below `Projects` on Grok with `⋯` menu & Batch Archive), isolated per account via irreversible local hash buckets, with pinning, centered delete confirmation modal, and smooth navigation. |
 | **Prompt Library (`/`)** | Open via the bottom dock pill or by typing `/` in an empty composer, with `#tag` filtering, `{{}}` / `{{hint}}` cursor placeholders, and pinned-first + active-folder prioritization. |
 | **Chat Timeline Navigator** | Full `1..N` right-edge timeline with hover previews, smooth jump-to-turn, `↑` jump-to-first, centered `↓` scroll-to-bottom, and one-click local Markdown / Plain Text export. Works across Gemini Chat, Task, and `/agent` workspaces, plus virtual-scroller turn caching on Grok (`plane` renderer). |
 | **Zero-Flash Default Model Switcher** | Automatically selects your preferred default model on new chats with one-click `Scan` (plus Thinking Level `Off / Low / Medium / High` on Gemini; auto-filters locked paid models across `Fast / Build / Auto / Expert / Heavy` on Grok). |
-| **Gemini Task & Agent Mode Support** | Automatically detects Gemini Chat vs. Task sessions (shifting every on-page widget into Gemini Task's native violet palette as a clear visual cue) and fully supports Gemini **Agent mode (`/agent`)** with bottom usage bars, Prompt Library, sidebar Folders, live context counting, right-edge Chat Timeline, Wide/Max reading mode, Swap Enter, and Smart Paste. |
+| **Gemini Task & Agent Mode Support** | Automatically detects Gemini Chat vs. Task sessions (shifting every on-page widget into Gemini Task's native violet palette as a clear visual cue) and supports Gemini **Agent mode (`/agent`)** with bottom usage bars, Prompt Library, sidebar Folders, local Markdown/TXT export, right-edge Chat Timeline, Wide/Max reading mode, Swap Enter, and Smart Paste. |
 | **Composer & Cloud / Local Backup** | Smart Paste to `.txt` attachment, Swap `Enter` / `Ctrl+Enter` send (with CJK IME protection), Widescreen Reading Mode (`Standard / Wide / Max`), optional **Google Drive cloud backup** (`Exslr Orbit/Gemini` or `Exslr Orbit/Grok`, 3 rolling snapshots), and offline JSON backup (`<= 2 MiB`). |
 
 ---

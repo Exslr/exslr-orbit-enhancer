@@ -1999,12 +1999,13 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 			`${zhNote?.textContent} | ${JSON.stringify(zhBadges)}`);
 	}
 
-	section('Gemini /agent mode enables Vega token counting, timeline, usage dock & default blue');
+	section('Gemini /agent mode hides context window while keeping export, timeline, usage dock & default blue');
 	{
 		let agentForm;
 		let agentEditor;
 		const { ctx, GC } = await page({
 			pathname: '/agent',
+			store: { 'gc:settings': { exportButton: true } },
 			build: (c) => {
 				c.document.body.children = [];
 				const mainCol = new El('div').answers('.main-content');
@@ -2069,10 +2070,14 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 				c.document.body.append(mainCol);
 			}
 		});
+		// Typing draft text on /agent must not surface the context chip or count draft tokens.
+		agentEditor.textContent = 'Draft message inside agent mode';
+		ctx.document.fire('input', { target: agentEditor });
 		GC.main.tick();
-		await waitFor(() => Boolean(ctx.document.body.querySelector('.gc-chip')), 1000);
+		for (let i = 0; i < 5; i++) await flush();
 		const usageRow = agentForm.parentElement.children.find((el) => el.classList?.contains?.('gc-usageRow'));
 		const chipEl = ctx.document.body.querySelector('.gc-chip');
+		const exportBtn = ctx.document.body.querySelector('.gc-exportBtn');
 		const railDots = ctx.document.body.querySelectorAll('.gc-outline__dot');
 		t('/agent marks data-gc-route="agent" and stays in default blue (not Task violet)',
 			ctx.document.documentElement.dataset.gcRoute === 'agent' &&
@@ -2081,13 +2086,33 @@ async function page({ pathname = '/u/1/app/80eeb4ca73c8a8fa', store = {}, usage 
 		t('/agent mounts usage dock + Prompts pill directly after <form> and aligns width',
 			Boolean(usageRow) && usageRow.style.maxWidth === '660px',
 			`usageRow=${Boolean(usageRow)}, maxWidth=${usageRow?.style?.maxWidth}`);
-		t('/agent counts visible Vega turns into context chip and caches under agent:0',
-			Boolean(chipEl && chipEl.textContent) &&
-			Boolean(GC.conversation.getCachedConversation('agent:0')?.turns === 3),
-			`chip=${chipEl?.textContent}, cached=${JSON.stringify(GC.conversation.getCachedConversation('agent:0')?.turns)}`);
+		t('/agent hides context chip, skips draft counting, and does not cache agent:0',
+			!chipEl &&
+			GC.main.readState().draftTokens === 0 &&
+			!GC.conversation.getCachedConversation('agent:0'),
+			`chip=${Boolean(chipEl)}, draft=${GC.main.readState().draftTokens}, cached=${JSON.stringify(GC.conversation.getCachedConversation('agent:0'))}`);
 		t('/agent enables right-side Chat Timeline with dots for user turns',
 			railDots.length === 2,
 			`dots=${railDots.length}`);
+
+		let downloaded = null;
+		ctx.URL = { createObjectURL: (blob) => { downloaded = blob.text; return 'blob:agent'; }, revokeObjectURL() {} };
+		const menu = ctx.document.body.children.find((c) => c.classList.contains('gc-menu'));
+		t('/agent keeps Export button visible when enabled', Boolean(exportBtn));
+		exportBtn.click();
+		menu.children[0].click();
+		for (let i = 0; i < 10; i++) await flush();
+		t('/agent Markdown export includes Vega prompts and replies',
+			Boolean(downloaded && downloaded.includes('Can you handle Gmail?') && downloaded.includes('triage and summarize Gmail')),
+			String(downloaded).slice(0, 200));
+
+		// Navigating back from /agent to a normal chat restores context chip rendering.
+		ctx.window.location.pathname = '/app/80eeb4ca73c8a8fa';
+		GC.main.tick();
+		await waitFor(() => Boolean(ctx.document.body.querySelector('.gc-chip')), 1000);
+		t('navigating from /agent back to /app/<id> restores context chip',
+			!ctx.document.documentElement.dataset.gcRoute &&
+			Boolean(ctx.document.body.querySelector('.gc-chip')));
 	}
 
 	process.exit(report('page'));
